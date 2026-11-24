@@ -60,6 +60,16 @@ export function FloatingEmbedDialog({
 
   return (
     <>
+      {/* Lớp trong suốt phủ trang phía sau khi panel thu gọn: bấm ra ngoài (kể cả bấm vào iframe công cụ, nơi trang cha
+          không bắt được sự kiện) thì đóng cửa sổ chat. Nút chat nổi (z-[9998]) và panel (z-[9999]) nằm trên lớp này. */}
+      {!panelExpanded ? (
+        <div
+          data-floating-chat-outside=""
+          className="fixed inset-0 z-[9990]"
+          onPointerDown={() => _onClose()}
+          aria-hidden="true"
+        />
+      ) : null}
       {/* Dim + blur the page behind the panel while it is expanded */}
       {panelExpanded ? (
         <div

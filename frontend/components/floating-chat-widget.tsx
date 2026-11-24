@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { Bot, History, SquarePen } from "lucide-react";
+import { Bot, History, MessageSquarePlus } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -316,7 +316,7 @@ export function FloatingChatWidget({
               aria-label={t("chat.newChat")}
               title={t("chat.newChat")}
             >
-              <SquarePen className="h-4 w-4" />
+              <MessageSquarePlus className="h-4 w-4" />
             </button>
           </>
         }
