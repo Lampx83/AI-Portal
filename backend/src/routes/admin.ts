@@ -21,6 +21,10 @@ import pagesRouter from "./admin/pages"
 import systemRouter from "./admin/system"
 import surveysRouter from "./admin/surveys"
 import { usageStatsRouter, monitoringRouter } from "./admin/monitoring"
+import profileSyncRouter from "./admin/profile-sync"
+import researchDataRouter from "./admin/research-data"
+import literatureAdminRouter from "./admin/literature"
+import deadlinesAdminRouter from "./admin/deadlines"
 
 const router = Router()
 
@@ -50,5 +54,9 @@ router.use("/pages", adminOnly, pagesRouter)
 router.use("/surveys", adminOnly, surveysRouter)
 router.use("/usage-stats", adminOnly, usageStatsRouter)
 router.use("/monitoring", adminOnly, monitoringRouter)
+router.use("/profile-sync", adminOnly, profileSyncRouter)
+router.use("/research-data", adminOnly, researchDataRouter)
+router.use("/literature", adminOnly, literatureAdminRouter)
+router.use("/deadlines", adminOnly, deadlinesAdminRouter)
 
 export default router

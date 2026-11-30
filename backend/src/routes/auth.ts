@@ -197,6 +197,12 @@ function getNextAuthOptions() {
             [uid, provider]
           )
         } catch (_) {}
+        // Cá nhân hoá: làm mới hồ sơ từ HRM/API sinh viên sau khi đăng nhập SSO (nền, không chặn đăng nhập).
+        if (isSSO) {
+          import("../lib/profile")
+            .then((m) => m.syncUserProfileInBackground(uid))
+            .catch(() => {})
+        }
       }
       if (token.id) {
         const email = (token.email as string) ?? (user?.email as string)

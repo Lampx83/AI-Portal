@@ -1,0 +1,304 @@
+{
+ "hitCount": 69293,
+ "resultList": {
+  "result": [
+   {
+    "id": "PPR1373986",
+    "source": "PPR",
+    "doi": "10.12688/f1000research.182418.2",
+    "title": "SmartFlex Learning Ecosystem: Integrating AI and Learning Analytics in Vocational Mathematics Education",
+    "authorString": "Mursyida L, Farman F, Budiastuti P, Cahyaningtyas DES, Hasan N.",
+    "authorList": {
+     "author": [
+      {
+       "fullName": "Mursyida L",
+       "lastName": "Mursyida",
+       "firstName": "Lativa",
+       "initials": "L"
+      },
+      {
+       "fullName": "Farman F",
+       "lastName": "Farman",
+       "firstName": "Farman",
+       "initials": "F"
+      },
+      {
+       "fullName": "Budiastuti P",
+       "lastName": "Budiastuti",
+       "firstName": "Pramudita",
+       "initials": "P"
+      },
+      {
+       "fullName": "Cahyaningtyas DES",
+       "lastName": "Cahyaningtyas",
+       "firstName": "Dhestyn Ervina Sigit",
+       "initials": "DES"
+      },
+      {
+       "fullName": "Hasan N",
+       "lastName": "Hasan",
+       "firstName": "Nursakilah",
+       "initials": "N"
+      }
+     ]
+    },
+    "pubYear": "2026",
+    "abstractText": "Background The increasing adoption of artificial intelligence and learning analytics has accelerated the transformation of vocational education toward more adaptive and data-informed learning environments. However, existing approaches are often implemented as isolated technologies rather than integrated learning ecosystems. This study developed and evaluated a SmartFlex Learning Ecosystem that combines artificial intelligence, learning analytics, and flexible learning design to support vocational mathematics education. Methods This development-and-implementation study examined the SmartFlex Learning Ecosystem, which combines AI-driven personalization, learning analytics, and flexible learning design, in a vocational mathematics course over 12 weeks with 172 vocational high school students. Questionnaire data and system logs were collected, and hypothesized relationships were examined using Partial Least Squares Structural Equation Modeling (PLS-SEM). Results SmartFlex was positively associated with learning engagement (β = 0.62, p < 0.001) and adaptive learning (β = 0.58, p < 0.001). AI-driven personalization showed a strong association with adaptive learning (β = 0.65), and learning analytics capability was positively associated with learning engagement (β = 0.53). Learning engagement (β = 0.61) and adaptive learning (β = 0.64) were positively associated with perceived mathematical competence, which in turn was positively associated with perceived vocational skill readiness (β = 0.67). The model explained 71% of the variance in vocational skill readiness (R  2  = 0.71) with predictive relevance (Q  2  = 0.52). Descriptive system records showed a 142% increase in login frequency and an increase in assignment completion rates from 64% to 88%; no comparison group was available. Conclusions The findings suggest that the integrated SmartFlex Learning Ecosystem is associated with students’ perceived engagement, adaptive learning experiences, mathematical competence, and vocational skill readiness. These associations are context-specific, based largely on self-reported data from a single implementation, and do not establish causal effects.",
+    "pubTypeList": {
+     "pubType": [
+      "Preprint"
+     ]
+    },
+    "bookOrReportDetails": {
+     "publisher": "F1000Res",
+     "yearOfPublication": 2026
+    },
+    "fullTextUrlList": {
+     "fullTextUrl": [
+      {
+       "availability": "Free",
+       "availabilityCode": "F",
+       "documentStyle": "doi",
+       "site": "DOI",
+       "url": "https://doi.org/10.12688/f1000research.182418.2"
+      }
+     ]
+    },
+    "isOpenAccess": "N",
+    "inEPMC": "N",
+    "citedByCount": 0
+   },
+   {
+    "id": "43036271",
+    "source": "MED",
+    "pmid": "43036271",
+    "doi": "10.1111/medu.70354",
+    "title": "Learning analytics dashboards in medical education: A scoping review towards precision education.",
+    "authorString": "Ng O, Tan EX, Lim HJM, Ng BK, Tan E.",
+    "authorList": {
+     "author": [
+      {
+       "fullName": "Ng O",
+       "lastName": "Ng",
+       "firstName": "Olivia",
+       "initials": "O",
+       "authorId": {
+        "type": "ORCID",
+        "value": "0000-0001-7573-3725"
+       },
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "Lee Kong Chian School of Medicine, Nanyang Technological University, Singapore."
+         },
+         {
+          "affiliation": "National Healthcare Group, Singapore."
+         }
+        ]
+       }
+      },
+      {
+       "fullName": "Tan EX",
+       "lastName": "Tan",
+       "firstName": "En Xuan",
+       "initials": "EX",
+       "authorId": {
+        "type": "ORCID",
+        "value": "0009-0005-2249-6398"
+       },
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "Lee Kong Chian School of Medicine, Nanyang Technological University, Singapore."
+         }
+        ]
+       }
+      },
+      {
+       "fullName": "Lim HJM",
+       "lastName": "Lim",
+       "firstName": "Hannah Joo Min",
+       "initials": "HJM",
+       "authorId": {
+        "type": "ORCID",
+        "value": "0009-0008-9958-5024"
+       },
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "Lee Kong Chian School of Medicine, Nanyang Technological University, Singapore."
+         }
+        ]
+       }
+      },
+      {
+       "fullName": "Ng BK",
+       "lastName": "Ng",
+       "firstName": "Bee Kee",
+       "initials": "BK",
+       "authorId": {
+        "type": "ORCID",
+        "value": "0000-0002-9105-3014"
+       },
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "Independent Researcher, Malaysia."
+         }
+        ]
+       }
+      },
+      {
+       "fullName": "Tan E",
+       "lastName": "Tan",
+       "firstName": "Emmanuel",
+       "initials": "E",
+       "authorId": {
+        "type": "ORCID",
+        "value": "0000-0002-0204-0079"
+       },
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "Lee Kong Chian School of Medicine, Nanyang Technological University, Singapore."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "pubYear": "2026",
+    "abstractText": "<h4>Introduction</h4>Medical education is increasingly expected to support personalised, adaptive and lifelong learning. In response, learning analytics dashboards (LAD) have been introduced to visualise learner data and support decision making. However, despite growing interest, little is known about how these dashboards are used in practice and their contributions to broader educational approaches. This study uses two complementary frameworks, Daniel's analytics classification (descriptive, predictive and prescriptive) and Cook et al.'s typology of educational research (description, justification and clarification) to examine the landscape of LAD research in the medical education and understand how it supports personalised, data-informed learning.<h4>Methods</h4>We conducted a scoping review of the literature on LAD in medical education by applying the framework described by Arksey and O'Malley and as informed by Levac et al. We performed a search across multiple databases of English-language studies of LAD in undergraduate medical education, published up to July 2025. Data were extracted and organised according to dashboard functionality and research orientation. The studies were analysed according to dashboard functionality and research orientation within their educational contexts. We reported these findings following PRISMA-ScR guidelines.<h4>Results</h4>A total of 20 studies were included. The included studies were predominantly descriptive in both analytics' functionality (n = 16) and research orientation (n = 16), with most reporting the design, development and/or implementation of LAD in medical education. Dashboards were mainly used for assessment and performance monitoring (n = 11), feedback (n = 5) and curriculum and engagement monitoring (n = 4). Only three studies examined whether LAD improved learner or programme outcomes, and none clearly explained the mechanisms through which LAD influenced learning.<h4>Discussion</h4>LAD research and functionality in medical education appear to remain at an early stage of educational maturity. Although LAD are often positioned as tools for personalised and data-informed learning, the current literature remains focused mainly on data visibility, monitoring and usability. This suggests a gap between the intended educational potential of LAD and how they are currently designed and evaluated in relation to precision education.",
+    "pubTypeList": {
+     "pubType": [
+      "Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journalIssueId": 4309243,
+     "dateOfPublication": "2026 Nov",
+     "monthOfPublication": 11,
+     "yearOfPublication": 2026,
+     "journal": {
+      "medlineAbbreviation": "Med Educ",
+      "title": "Medical education",
+      "essn": "1365-2923",
+      "issn": "0308-0110",
+      "nlmid": "7605655",
+      "isoabbreviation": "Med Educ"
+     },
+     "printPublicationDate": "2026-11-01"
+    },
+    "fullTextUrlList": {
+     "fullTextUrl": [
+      {
+       "availability": "Subscription required",
+       "availabilityCode": "S",
+       "documentStyle": "doi",
+       "site": "DOI",
+       "url": "https://doi.org/10.1111/medu.70354"
+      }
+     ]
+    },
+    "isOpenAccess": "N",
+    "inEPMC": "N",
+    "citedByCount": 0,
+    "language": "eng",
+    "pubModel": "Print-Electronic"
+   },
+   {
+    "id": "42807126",
+    "source": "MED",
+    "pmid": "42807126",
+    "doi": "10.3389/fpsyg.2026.1908197",
+    "title": "Learning behavior, student engagement, and academic performance in learning analytics.",
+    "authorString": "Huang W, Yue C.",
+    "authorList": {
+     "author": [
+      {
+       "fullName": "Huang W",
+       "lastName": "Huang",
+       "firstName": "Wenwei",
+       "initials": "W",
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "School of Marxism, HeNan Geology Mineral College, Zhengzhou, Henan, China."
+         }
+        ]
+       }
+      },
+      {
+       "fullName": "Yue C",
+       "lastName": "Yue",
+       "firstName": "Cui",
+       "initials": "C",
+       "authorAffiliationDetailsList": {
+        "authorAffiliation": [
+         {
+          "affiliation": "School of Marxism, Xuchang University, Xuchang, Henan, China."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "pubYear": "2026",
+    "abstractText": "<h4>Introduction</h4>Learning behavior and student engagement are important educational constructs that are associated with academic performance. Learning analytics provides opportunities to examine these relationships using large educational datasets. However, clear construct separation, appropriate statistical validation, and comparison with alternative predictive models remain necessary.<h4>Methods</h4>We analyzed a publicly available educational analytics dataset containing 14,003 records. After removing 1,534 exact duplicate records, we retained 12,469 unique records. Learning behavior was represented by study hours, online course participation, and assignment completion. Student engagement was represented by attendance, discussion participation, and extracurricular involvement. Academic performance was represented by examination score, while final grade was excluded because its calculation procedure was not documented. We used ordinary least squares regression to examine the statistical associations. We also included an observed variable path model and machine learning models as alternative specifications. We used an 80% training and 20% held-out test split for predictive validation.<h4>Results</h4>Learning behavior showed a small and nonsignificant association with student engagement (β₁ = 0.0017, <i>p</i> = 0.8112). Student engagement showed a negative association with academic performance (γ₁ = -1.2485, <i>p</i> = 0.0014), whereas learning behavior showed a positive association (γ₂ = 1.0075, <i>p</i> = 0.0009). The baseline model showed limited explanatory power (R<sup>2</sup> = 0.004). On the held-out test set, the random forest model provided the strongest predictive performance (R<sup>2</sup> = 0.564, RMSE = 11.719, MAE = 8.896, and MAPE = 14.013%). The robustness analysis showed similar coefficient magnitudes across the alternative static specifications.<h4>Discussion</h4>The findings indicate statistical associations among learning behavior, student engagement, and academic performance within the analytical dataset. They do not establish causal relationships or temporal relationships because the dataset is cross-sectional and contains no documented temporal ordering or repeated observations. The results support transparent construct definition, comparative model evaluation, and out-of-sample validation in learning analytics research.",
+    "pubTypeList": {
+     "pubType": [
+      "research-article",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "volume": "17",
+     "journalIssueId": 4112159,
+     "dateOfPublication": "2026 ",
+     "monthOfPublication": 0,
+     "yearOfPublication": 2026,
+     "journal": {
+      "medlineAbbreviation": "Front Psychol",
+      "title": "Frontiers in psychology",
+      "essn": "1664-1078",
+      "issn": "1664-1078",
+      "nlmid": "101550902",
+      "isoabbreviation": "Front Psychol"
+     },
+     "printPublicationDate": "2026-01-01"
+    },
+    "fullTextUrlList": {
+     "fullTextUrl": [
+      {
+       "availability": "Subscription required",
+       "availabilityCode": "S",
+       "documentStyle": "doi",
+       "site": "DOI",
+       "url": "https://doi.org/10.3389/fpsyg.2026.1908197"
+      },
+      {
+       "availability": "Open access",
+       "availabilityCode": "OA",
+       "documentStyle": "html",
+       "site": "Europe_PMC",
+       "url": "https://europepmc.org/articles/PMC13617089"
+      },
+      {
+       "availability": "Open access",
+       "availabilityCode": "OA",
+       "documentStyle": "pdf",
+       "site": "Europe_PMC",
+       "url": "https://europepmc.org/articles/PMC13617089?pdf=render"
+      }
+     ]
+    },
+    "isOpenAccess": "Y",
+    "inEPMC": "Y",
+    "citedByCount": 0,
+    "language": "eng",
+    "pubModel": "Electronic-eCollection"
+   }
+  ]
+ }
+}

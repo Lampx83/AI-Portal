@@ -31,6 +31,9 @@ import { ProjectLifecyclePanel } from "@/components/project-lifecycle-panel"
 import { ProjectMembersPanel, type MemberDraft } from "@/components/project-members-panel"
 import { ProjectFilesPanel } from "@/components/project-files-panel"
 import { ProjectActivityPanel } from "@/components/project-activity-panel"
+import { ProjectResearchContext } from "@/components/project-research-context"
+import { ProjectAdvicePanel } from "@/components/project-advice-panel"
+import { usePadvText } from "@/lib/padv-text"
 import { useTeamText } from "@/lib/team-text"
 import { normalizeLifecycle, lifecycleEquals, type ProjectLifecycle } from "@/lib/project-lifecycle"
 import { PROJECT_ICON_LIST, getProjectIcon, type ProjectIconName } from "@/lib/project-icons"
@@ -50,12 +53,13 @@ interface EditProjectDialogProps {
   initialTab?: DialogTab
 }
 
-type DialogTab = "info" | "lifecycle" | "members" | "files" | "activity"
-const TAB_VALUES: DialogTab[] = ["info", "lifecycle", "members", "files", "activity"]
+type DialogTab = "info" | "lifecycle" | "context" | "members" | "files" | "activity"
+const TAB_VALUES: DialogTab[] = ["info", "lifecycle", "context", "members", "files", "activity"]
 
 export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onSuccess, initialTab = "info" }: EditProjectDialogProps) {
   const { t } = useLanguage()
   const tt = useTeamText()
+  const pt = usePadvText()
   const { data: session } = useSession()
   const currentEmail = String((session?.user as { email?: string | null } | undefined)?.email ?? "").toLowerCase()
   const router = useRouter()
@@ -64,6 +68,9 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
   const [description, setDescription] = useState("")
   const [live, setLive] = useState<Project | null>(null)
   const [activityVersion, setActivityVersion] = useState(0)
+  // Bối cảnh nghiên cứu lưu riêng ở tab của nó; ctxVersion làm mới gợi ý, ctxSaved báo danh sách dự án cần tải lại khi đóng.
+  const [ctxVersion, setCtxVersion] = useState(0)
+  const [ctxSaved, setCtxSaved] = useState(false)
   const [members, setMembers] = useState<MemberDraft[]>([])
   const [tags, setTags] = useState<string[]>([])
   const [newTag, setNewTag] = useState("")
@@ -93,6 +100,10 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
   useEffect(() => {
     if (isOpen) setTab(initialTab)
   }, [isOpen, initialTab])
+
+  useEffect(() => {
+    if (isOpen) setCtxSaved(false)
+  }, [isOpen])
 
   const cur = live ?? project
   const myRole = cur?.my_role ?? (cur?.is_shared ? "viewer" : "owner")
@@ -188,6 +199,15 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
     router.push(`/tools/${encodeURIComponent(alias)}`)
   }
 
+  /** Đóng/mở hộp thoại; nếu bối cảnh nghiên cứu đã lưu ở tab riêng thì báo danh sách dự án tải lại. */
+  const handleOpenChange = (open: boolean) => {
+    if (!open && ctxSaved) {
+      setCtxSaved(false)
+      onSuccess?.()
+    }
+    onOpenChange(open)
+  }
+
   const handleDeleteClick = () => setDeleteConfirmOpen(true)
 
   const handleDeleteConfirm = async () => {
@@ -210,7 +230,7 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
   if (!project) return null
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[880px] max-h-[90vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
           <DialogTitle>{t("projectEdit.title")}</DialogTitle>
@@ -223,6 +243,7 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
         <TabsList className="mx-6 shrink-0">
           <TabsTrigger value="info" className="normal-case" data-testid="edit-project-tab-info">{t("lifecycle.infoTab")}</TabsTrigger>
           <TabsTrigger value="lifecycle" className="normal-case" data-testid="edit-project-tab-lifecycle">{t("lifecycle.tab")}</TabsTrigger>
+          <TabsTrigger value="context" className="normal-case" data-testid="edit-project-tab-context">{pt("padv.tab")}</TabsTrigger>
           <TabsTrigger value="members" className="normal-case" data-testid="edit-project-tab-members">{tt("tab.members")}</TabsTrigger>
           <TabsTrigger value="files" className="normal-case" data-testid="edit-project-tab-files">{tt("tab.files")}</TabsTrigger>
           <TabsTrigger value="activity" className="normal-case" data-testid="edit-project-tab-activity">{tt("tab.activity")}</TabsTrigger>
@@ -241,6 +262,23 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
             assignees={assignees}
             currentEmail={currentEmail}
           />
+        </TabsContent>
+        <TabsContent value="context" className="mt-0 min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          {cur && (
+            <div className="space-y-8">
+              <ProjectResearchContext
+                projectId={String(cur.id)}
+                value={cur.research_context}
+                readOnly={!canEditContent}
+                onSaved={(ctx) => {
+                  setLive({ ...cur, research_context: ctx } as Project)
+                  setCtxVersion((v) => v + 1)
+                  setCtxSaved(true)
+                }}
+              />
+              <ProjectAdvicePanel projectId={String(cur.id)} refreshKey={ctxVersion} onNavigate={() => handleOpenChange(false)} />
+            </div>
+          )}
         </TabsContent>
         <TabsContent value="members" className="mt-0 min-h-0 flex-1 overflow-y-auto px-6 py-4">
           <ProjectMembersPanel
@@ -371,7 +409,7 @@ export function EditProjectDialog({ isOpen, onOpenChange, project, onDelete, onS
             <span />
           )}
           <div className="flex gap-2 order-1 sm:order-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {t("common.cancel")}
             </Button>
             <Button type="button" onClick={handleSave} disabled={saving || !canEditContent} className={canEditContent ? "" : "hidden"}>

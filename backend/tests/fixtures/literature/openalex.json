@@ -1,0 +1,1145 @@
+{
+ "meta": {
+  "count": 3569048
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W2088512750",
+   "doi": "https://doi.org/10.1080/13562517.2013.827653",
+   "title": "An overview of learning analytics",
+   "display_name": "An overview of learning analytics",
+   "publication_year": 2013,
+   "type": "article",
+   "cited_by_count": 582,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://oro.open.ac.uk/38237/2/__userdata_documents7_am37_Documents_Downloads_LearningAnalytics-TiHE-full%5B1%5D.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1080/13562517.2013.827653",
+    "pdf_url": null,
+    "source": {
+     "display_name": "Teaching in Higher Education"
+    }
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Doug Clow"
+     }
+    }
+   ],
+   "abstract_inverted_index": {
+    "Learning": [
+     0
+    ],
+    "analytics,": [
+     1
+    ],
+    "the": [
+     2,
+     29,
+     33,
+     97,
+     115
+    ],
+    "analysis": [
+     3
+    ],
+    "and": [
+     4,
+     39,
+     86,
+     104,
+     123
+    ],
+    "representation": [
+     5
+    ],
+    "of": [
+     6,
+     35,
+     57,
+     77,
+     90,
+     92,
+     113,
+     121
+    ],
+    "data": [
+     7,
+     36
+    ],
+    "about": [
+     8,
+     37
+    ],
+    "learners": [
+     9,
+     38
+    ],
+    "in": [
+     10,
+     28,
+     32
+    ],
+    "order": [
+     11
+    ],
+    "to": [
+     12,
+     41,
+     53,
+     67,
+     73,
+     95,
+     124
+    ],
+    "improve": [
+     13,
+     125
+    ],
+    "learning,": [
+     14
+    ],
+    "is": [
+     15,
+     26
+    ],
+    "a": [
+     16,
+     88,
+     111
+    ],
+    "new": [
+     17,
+     63
+    ],
+    "lens": [
+     18
+    ],
+    "through": [
+     19
+    ],
+    "which": [
+     20,
+     49
+    ],
+    "teachers": [
+     21,
+     66,
+     102
+    ],
+    "can": [
+     22,
+     103
+    ],
+    "understand": [
+     23,
+     68
+    ],
+    "education.": [
+     24
+    ],
+    "It": [
+     25,
+     99
+    ],
+    "rooted": [
+     27
+    ],
+    "dramatic": [
+     30
+    ],
+    "increase": [
+     31
+    ],
+    "quantity": [
+     34
+    ],
+    "linked": [
+     40
+    ],
+    "management": [
+     42
+    ],
+    "approaches": [
+     43
+    ],
+    "that": [
+     44,
+     101
+    ],
+    "focus": [
+     45
+    ],
+    "on": [
+     46
+    ],
+    "quantitative": [
+     47
+    ],
+    "metrics,": [
+     48
+    ],
+    "are": [
+     50
+    ],
+    "sometimes": [
+     51
+    ],
+    "antithetical": [
+     52
+    ],
+    "an": [
+     54
+    ],
+    "educational": [
+     55
+    ],
+    "sense": [
+     56
+    ],
+    "teaching.": [
+     58,
+     127
+    ],
+    "However,": [
+     59
+    ],
+    "learning": [
+     60,
+     93,
+     108,
+     122
+    ],
+    "analytics": [
+     61,
+     94,
+     109
+    ],
+    "offers": [
+     62
+    ],
+    "routes": [
+     64
+    ],
+    "for": [
+     65
+    ],
+    "their": [
+     69,
+     78,
+     126
+    ],
+    "students": [
+     70
+    ],
+    "and,": [
+     71
+    ],
+    "hence,": [
+     72
+    ],
+    "make": [
+     74
+    ],
+    "effective": [
+     75
+    ],
+    "use": [
+     76
+    ],
+    "limited": [
+     79
+    ],
+    "resources.": [
+     80
+    ],
+    "This": [
+     81
+    ],
+    "paper": [
+     82
+    ],
+    "explores": [
+     83
+    ],
+    "these": [
+     84
+    ],
+    "issues": [
+     85
+    ],
+    "describes": [
+     87
+    ],
+    "series": [
+     89
+    ],
+    "examples": [
+     91
+    ],
+    "illustrate": [
+     96
+    ],
+    "potential.": [
+     98
+    ],
+    "argues": [
+     100
+    ],
+    "should": [
+     105
+    ],
+    "engage": [
+     106
+    ],
+    "with": [
+     107
+    ],
+    "as": [
+     110
+    ],
+    "way": [
+     112
+    ],
+    "influencing": [
+     114
+    ],
+    "metrics": [
+     116
+    ],
+    "agenda": [
+     117
+    ],
+    "towards": [
+     118
+    ],
+    "richer": [
+     119
+    ],
+    "conceptions": [
+     120
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "id": "https://openalex.org/W2155925217",
+   "doi": null,
+   "title": "Social learning analytics",
+   "display_name": "Social learning analytics",
+   "publication_year": 2012,
+   "type": "article",
+   "cited_by_count": 692,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "diamond",
+    "oa_url": "https://opus.lib.uts.edu.au/bitstream/10453/19478/1/Ferguson.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "landing_page_url": "http://hdl.handle.net/10453/117200",
+    "pdf_url": null,
+    "source": {
+     "display_name": "OPUS - Open Publications of UTS Scholars (University of Technology Sydney)"
+    }
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Simon Buckingham Shum"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Rebecca Ferguson"
+     }
+    }
+   ],
+   "abstract_inverted_index": {
+    "We": [
+     0,
+     89,
+     143,
+     163
+    ],
+    "propose": [
+     1
+    ],
+    "that": [
+     2,
+     30,
+     119,
+     123,
+     149,
+     155,
+     174
+    ],
+    "the": [
+     3,
+     31,
+     68,
+     113,
+     147,
+     167
+    ],
+    "design": [
+     4
+    ],
+    "and": [
+     5,
+     16,
+     21,
+     83,
+     87,
+     126,
+     134,
+     153,
+     170,
+     182
+    ],
+    "implementation": [
+     6
+    ],
+    "of": [
+     7,
+     59,
+     70,
+     81,
+     93,
+     120,
+     140,
+     146,
+     188
+    ],
+    "effective": [
+     8
+    ],
+    "Social": [
+     9,
+     156
+    ],
+    "Learning": [
+     10,
+     157
+    ],
+    "Analytics": [
+     11,
+     158
+    ],
+    "(SLA)": [
+     12
+    ],
+    "present": [
+     13
+    ],
+    "significant": [
+     14,
+     54
+    ],
+    "challenges": [
+     15
+    ],
+    "opportunities": [
+     17
+    ],
+    "for": [
+     18,
+     56,
+     115
+    ],
+    "both": [
+     19
+    ],
+    "research": [
+     20
+    ],
+    "enterprise,": [
+     22
+    ],
+    "in": [
+     23,
+     39,
+     64,
+     95,
+     129
+    ],
+    "three": [
+     24
+    ],
+    "important": [
+     25
+    ],
+    "respects.": [
+     26
+    ],
+    "The": [
+     27,
+     73
+    ],
+    "first": [
+     28
+    ],
+    "is": [
+     29,
+     34,
+     50,
+     76
+    ],
+    "learning": [
+     32,
+     49,
+     150
+    ],
+    "landscape": [
+     33
+    ],
+    "extraordinarily": [
+     35
+    ],
+    "turbulent": [
+     36
+    ],
+    "at": [
+     37
+    ],
+    "present,": [
+     38
+    ],
+    "no": [
+     40
+    ],
+    "small": [
+     41
+    ],
+    "part": [
+     42
+    ],
+    "due": [
+     43
+    ],
+    "to": [
+     44,
+     66,
+     77,
+     97
+    ],
+    "technological": [
+     45
+    ],
+    "drivers.": [
+     46
+    ],
+    "Online": [
+     47
+    ],
+    "social": [
+     48,
+     71,
+     99,
+     106
+    ],
+    "emerging": [
+     51
+    ],
+    "as": [
+     52,
+     179
+    ],
+    "a": [
+     53,
+     57,
+     116,
+     130
+    ],
+    "phenomenon": [
+     55
+    ],
+    "variety": [
+     58
+    ],
+    "reasons,": [
+     60
+    ],
+    "which": [
+     61
+    ],
+    "we": [
+     62,
+     175
+    ],
+    "review,": [
+     63
+    ],
+    "order": [
+     65
+    ],
+    "motivate": [
+     67
+    ],
+    "concept": [
+     69
+    ],
+    "learning.": [
+     72
+    ],
+    "second": [
+     74
+    ],
+    "challenge": [
+     75
+    ],
+    "identify": [
+     78
+    ],
+    "different": [
+     79
+    ],
+    "types": [
+     80
+    ],
+    "SLA": [
+     82,
+     180
+    ],
+    "their": [
+     84
+    ],
+    "associated": [
+     85
+    ],
+    "technologies": [
+     86
+    ],
+    "uses.": [
+     88
+    ],
+    "discuss": [
+     90
+    ],
+    "five": [
+     91
+    ],
+    "categories": [
+     92
+    ],
+    "analytic": [
+     94
+    ],
+    "relation": [
+     96
+    ],
+    "online": [
+     98
+    ],
+    "learning;": [
+     100
+    ],
+    "these": [
+     101
+    ],
+    "analytics": [
+     102,
+     122,
+     151
+    ],
+    "are": [
+     103,
+     138
+    ],
+    "either": [
+     104
+    ],
+    "inherently": [
+     105
+    ],
+    "or": [
+     107
+    ],
+    "can": [
+     108
+    ],
+    "be": [
+     109
+    ],
+    "socialised.": [
+     110
+    ],
+    "This": [
+     111
+    ],
+    "sets": [
+     112
+    ],
+    "scene": [
+     114
+    ],
+    "third": [
+     117
+    ],
+    "challenge,": [
+     118
+    ],
+    "implementing": [
+     121
+    ],
+    "have": [
+     124
+    ],
+    "pedagogical": [
+     125
+    ],
+    "ethical": [
+     127
+    ],
+    "integrity": [
+     128
+    ],
+    "context": [
+     131
+    ],
+    "where": [
+     132
+    ],
+    "power": [
+     133
+    ],
+    "control": [
+     135
+    ],
+    "over": [
+     136
+    ],
+    "data": [
+     137
+    ],
+    "now": [
+     139
+    ],
+    "primary": [
+     141
+    ],
+    "importance.": [
+     142
+    ],
+    "consider": [
+     144,
+     171
+    ],
+    "some": [
+     145
+    ],
+    "concerns": [
+     148
+    ],
+    "provoke,": [
+     152
+    ],
+    "suggest": [
+     154
+    ],
+    "may": [
+     159,
+     176
+    ],
+    "provide": [
+     160
+    ],
+    "ways": [
+     161
+    ],
+    "forward.": [
+     162
+    ],
+    "conclude": [
+     164
+    ],
+    "by": [
+     165
+    ],
+    "revisiting": [
+     166
+    ],
+    "drivers": [
+     168
+    ],
+    "andtrends,": [
+     169
+    ],
+    "future": [
+     172
+    ],
+    "scenarios": [
+     173
+    ],
+    "see": [
+     177
+    ],
+    "unfold": [
+     178
+    ],
+    "tools": [
+     181
+    ],
+    "services": [
+     183
+    ],
+    "mature.": [
+     184
+    ],
+    "©": [
+     185
+    ],
+    "International": [
+     186
+    ],
+    "Forum": [
+     187
+    ],
+    "Educational": [
+     189
+    ],
+    "Technology": [
+     190
+    ],
+    "&": [
+     191
+    ],
+    "Society": [
+     192
+    ],
+    "(IFETS).": [
+     193
+    ]
+   },
+   "language": "en"
+  },
+  {
+   "id": "https://openalex.org/W2611176525",
+   "doi": "https://doi.org/10.18608/hla17",
+   "title": "Handbook of Learning Analytics",
+   "display_name": "Handbook of Learning Analytics",
+   "publication_year": 2017,
+   "type": "book",
+   "cited_by_count": 430,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://www.research.ed.ac.uk/files/456313745/LangEtal2017HandbookOfLearningAnalytics.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.18608/hla17",
+    "pdf_url": null,
+    "source": {
+     "display_name": "Society for Learning Analytics Research (SoLAR) eBooks"
+    }
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Lang, Charles editor"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Siemens, George editor"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Wise, Alyssa editor"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Dragan Gašević"
+     }
+    }
+   ],
+   "abstract_inverted_index": {
+    "The": [
+     0,
+     42,
+     69
+    ],
+    "Handbook": [
+     1,
+     43,
+     109
+    ],
+    "of": [
+     2,
+     11,
+     27,
+     40,
+     47,
+     56,
+     77,
+     87,
+     110
+    ],
+    "Learning": [
+     3,
+     92,
+     111
+    ],
+    "Analytics": [
+     4,
+     93,
+     112
+    ],
+    "is": [
+     5,
+     44
+    ],
+    "designed": [
+     6
+    ],
+    "to": [
+     7,
+     19,
+     32,
+     36
+    ],
+    "meet": [
+     8
+    ],
+    "the": [
+     9,
+     37,
+     48,
+     60,
+     85,
+     89,
+     96,
+     108
+    ],
+    "needs": [
+     10
+    ],
+    "a": [
+     12,
+     45,
+     54,
+     113
+    ],
+    "new": [
+     13
+    ],
+    "and": [
+     14,
+     25,
+     29,
+     52,
+     63,
+     80,
+     95,
+     115
+    ],
+    "growing": [
+     15
+    ],
+    "field.": [
+     16
+    ],
+    "It": [
+     17
+    ],
+    "aims": [
+     18
+    ],
+    "balance": [
+     20
+    ],
+    "rigor,": [
+     21
+    ],
+    "quality,": [
+     22
+    ],
+    "open": [
+     23
+    ],
+    "access": [
+     24
+    ],
+    "breadth": [
+     26
+    ],
+    "appeal": [
+     28
+    ],
+    "was": [
+     30
+    ],
+    "devised": [
+     31
+    ],
+    "be": [
+     33
+    ],
+    "an": [
+     34
+    ],
+    "introduction": [
+     35
+    ],
+    "current": [
+     38
+    ],
+    "state": [
+     39
+    ],
+    "research.": [
+     41
+    ],
+    "snapshot": [
+     46
+    ],
+    "field": [
+     49
+    ],
+    "in": [
+     50
+    ],
+    "2017": [
+     51
+    ],
+    "features": [
+     53
+    ],
+    "range": [
+     55
+    ],
+    "prominent": [
+     57
+    ],
+    "authors": [
+     58
+    ],
+    "from": [
+     59
+    ],
+    "learning": [
+     61
+    ],
+    "analytics": [
+     62
+    ],
+    "educational": [
+     64
+    ],
+    "data": [
+     65
+    ],
+    "mining": [
+     66
+    ],
+    "research": [
+     67
+    ],
+    "communities.": [
+     68
+    ],
+    "chapters": [
+     70
+    ],
+    "have": [
+     71
+    ],
+    "been": [
+     72
+    ],
+    "peer-reviewed": [
+     73
+    ],
+    "by": [
+     74
+    ],
+    "committed": [
+     75
+    ],
+    "members": [
+     76
+    ],
+    "these": [
+     78
+    ],
+    "fields": [
+     79
+    ],
+    "are": [
+     81
+    ],
+    "being": [
+     82
+    ],
+    "published": [
+     83
+    ],
+    "with": [
+     84
+    ],
+    "endorsement": [
+     86
+    ],
+    "both": [
+     88
+    ],
+    "Society": [
+     90,
+     98
+    ],
+    "for": [
+     91,
+     99
+    ],
+    "Research": [
+     94
+    ],
+    "International": [
+     97
+    ],
+    "Educational": [
+     100
+    ],
+    "Data": [
+     101
+    ],
+    "Mining.": [
+     102
+    ],
+    "We": [
+     103
+    ],
+    "hope": [
+     104
+    ],
+    "you": [
+     105
+    ],
+    "will": [
+     106
+    ],
+    "find": [
+     107
+    ],
+    "useful": [
+     114
+    ],
+    "informative": [
+     116
+    ],
+    "resource.": [
+     117
+    ]
+   },
+   "language": "en"
+  }
+ ]
+}

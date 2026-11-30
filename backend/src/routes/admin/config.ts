@@ -151,6 +151,26 @@ router.get("/config", adminOnly, async (req: Request, res: Response) => {
           addItemKeys({ key: "ADMIN_EMAILS", value: getSetting("ADMIN_EMAILS") || notSet, descriptionKey: CONFIG_KEYS.desc.ADMIN_EMAILS }),
         ],
       },
+      {
+        titleKey: CONFIG_KEYS.section.personalization,
+        descriptionKey: CONFIG_KEYS.section.personalizationDesc,
+        items: [
+          addItemKeys({ key: "HRM_API_BASE_URL", value: getSetting("HRM_API_BASE_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.HRM_API_BASE_URL }),
+          addItemKeys({ key: "HRM_API_KEY", value: mask(!!getSetting("HRM_API_KEY")), descriptionKey: CONFIG_KEYS.desc.HRM_API_KEY, secret: true }),
+          addItemKeys({ key: "profile_sync_enabled", value: getSetting("profile_sync_enabled") || notSet, descriptionKey: CONFIG_KEYS.desc.profile_sync_enabled }),
+          addItemKeys({ key: "STUDENT_API_BASE_URL", value: getSetting("STUDENT_API_BASE_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_API_BASE_URL }),
+          addItemKeys({ key: "STUDENT_API_KEY", value: mask(!!getSetting("STUDENT_API_KEY")), descriptionKey: CONFIG_KEYS.desc.STUDENT_API_KEY, secret: true }),
+          addItemKeys({ key: "STUDENT_API_AUTH_HEADER", value: getSetting("STUDENT_API_AUTH_HEADER") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_API_AUTH_HEADER }),
+          addItemKeys({ key: "STUDENT_FIELD_MAP", value: getSetting("STUDENT_FIELD_MAP") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_FIELD_MAP }),
+          addItemKeys({ key: "SEMANTIC_SCHOLAR_API_KEY", value: mask(!!getSetting("SEMANTIC_SCHOLAR_API_KEY")), descriptionKey: CONFIG_KEYS.desc.SEMANTIC_SCHOLAR_API_KEY, secret: true }),
+          addItemKeys({ key: "OPENALEX_API_KEY", value: mask(!!getSetting("OPENALEX_API_KEY")), descriptionKey: CONFIG_KEYS.desc.OPENALEX_API_KEY, secret: true }),
+          addItemKeys({ key: "CORE_API_KEY", value: mask(!!getSetting("CORE_API_KEY")), descriptionKey: CONFIG_KEYS.desc.CORE_API_KEY, secret: true }),
+          addItemKeys({ key: "LITERATURE_CONTACT_EMAIL", value: getSetting("LITERATURE_CONTACT_EMAIL") || notSet, descriptionKey: CONFIG_KEYS.desc.LITERATURE_CONTACT_EMAIL }),
+          addItemKeys({ key: "LIBRARY_SEARCH_URL", value: getSetting("LIBRARY_SEARCH_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.LIBRARY_SEARCH_URL }),
+          addItemKeys({ key: "LIBRARY_SEARCH_KEY", value: mask(!!getSetting("LIBRARY_SEARCH_KEY")), descriptionKey: CONFIG_KEYS.desc.LIBRARY_SEARCH_KEY, secret: true }),
+          addItemKeys({ key: "RESEARCH_EXPORT_SALT", value: mask(!!getSetting("RESEARCH_EXPORT_SALT")), descriptionKey: CONFIG_KEYS.desc.RESEARCH_EXPORT_SALT, secret: true }),
+        ],
+      },
     ]
     res.json({ sections })
   } catch (err: any) {

@@ -294,6 +294,14 @@ import toolAssistantsRouter from "./routes/tool-assistants"
 import shortUrlRouter from "./routes/short-url"
 import centralFollowupsRouter from "./routes/central-followups"
 import desktopRouter from "./routes/desktop"
+import researchProfileRouter from "./routes/research-profile"
+import eventsRouter from "./routes/events"
+import interestsRouter from "./routes/interests"
+import savedPapersRouter from "./routes/saved-papers"
+import privacyRouter from "./routes/privacy"
+import literatureRouter from "./routes/literature"
+import projectContextRouter from "./routes/project-context"
+import deadlinesRouter from "./routes/deadlines"
 import { mountAllBundledApps, mountedAppsDispatcher, createEmbedStaticRouter } from "./lib/mounted-apps"
 
 // Load agents from src/agents (each dir has manifest.json + index.ts)
@@ -363,6 +371,15 @@ app.use("/api/tool-assistants", toolAssistantsRouter)
 app.use("/api/short", shortUrlRouter)
 // Ứng dụng máy tính NEU Research (token riêng của app + LLM cho trợ lý thư mục) — xem routes/desktop.ts
 app.use("/api/desktop", desktopRouter)
+// Cá nhân hoá: hồ sơ nghiên cứu, sự kiện hành vi, sở thích, bài báo đã lưu, quyền riêng tư.
+app.use("/api/research-profile", researchProfileRouter)
+app.use("/api/events", eventsRouter)
+app.use("/api/interests", interestsRouter)
+app.use("/api/saved-papers", savedPapersRouter)
+app.use("/api/privacy", privacyRouter)
+app.use("/api/literature", literatureRouter)
+app.use("/api/project-context", projectContextRouter)
+app.use("/api/deadlines", deadlinesRouter)
 // Đặt dưới tiền tố /api/chat để đi qua sẵn rewrite của frontend (chatRouter không có POST /followups nên chuyển tiếp xuống đây).
 app.use("/api/chat/followups", centralFollowupsRouter)
 app.use("/embed", createEmbedStaticRouter())
@@ -410,6 +427,18 @@ async function startServer() {
     import("./lib/lifecycle-due-notifier")
       .then((m) => m.startLifecycleDueNotifier())
       .catch((e) => console.warn("[lifecycle-due] không khởi động được:", e?.message ?? e))
+    // Đồng bộ hồ sơ từ HRM/API sinh viên (hằng ngày; tắt bằng app_settings.profile_sync_enabled=false).
+    import("./lib/profile")
+      .then((m) => m.startProfileSyncJob())
+      .catch((e) => console.warn("[profile-sync] không khởi động được:", e?.message ?? e))
+    // Suy luận sở thích từ hành vi (hằng ngày; tắt bằng app_settings.interest_job_enabled=false).
+    import("./lib/interests/store")
+      .then((m) => m.startInterestJob())
+      .catch((e) => console.warn("[interests] tác vụ nền không khởi động được:", e?.message ?? e))
+    // Nhắc hạn theo lịch khoa/viện/trường (mỗi giờ; tắt bằng app_settings.deadline_calendar_notifications_enabled=false).
+    import("./lib/deadline-calendar-notifier")
+      .then((m) => m.startDeadlineCalendarNotifier())
+      .catch((e) => console.warn("[deadline-calendar] không khởi động được:", e?.message ?? e))
   })
 }
 startServer()

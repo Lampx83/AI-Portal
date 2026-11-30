@@ -23,6 +23,8 @@ import { AssistantsDialog } from "@/components/assistants-dialog"
 import { ToolsDialog } from "@/components/tools-dialog"
 import { ProjectsDialog } from "@/components/projects-dialog"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { EventBridge } from "@/components/event-bridge"
+import { ResearchProfileReminder } from "@/components/research-profile-reminder"
 import { EditProjectDialog } from "@/components/edit-project-dialog"
 import { ProjectChatHistoryDialog } from "@/components/project-chat-history-dialog"
 import { ActiveProjectProvider } from "@/contexts/active-project-context"
@@ -302,6 +304,8 @@ function DashboardLayoutInner({
         onOpenChange={setIsChatHistoryOpen}
         project={selectedProjectForChat}
       />
+      <EventBridge />
+      <ResearchProfileReminder />
     </div>
     </ActiveProjectProvider>
   )

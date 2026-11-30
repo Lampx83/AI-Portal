@@ -33,6 +33,10 @@ import { PagesTab } from "@/components/admin/PagesTab"
 import { UsageStatsTab } from "@/components/admin/UsageStatsTab"
 import { ServiceHealthTab } from "@/components/admin/ServiceHealthTab"
 import { CentralRegressionTab } from "@/components/admin/CentralRegressionTab"
+import { ProfileSyncTab } from "@/components/admin/ProfileSyncTab"
+import { ResearchDataTab } from "@/components/admin/ResearchDataTab"
+import { LiteratureTab } from "@/components/admin/LiteratureTab"
+import { DeadlinesTab } from "@/components/admin/DeadlinesTab"
 import { AdminAlertsBadge } from "@/components/admin/AdminAlerts"
 
 const baseTabs = [
@@ -51,6 +55,10 @@ const baseTabs = [
   { value: "plugins", labelKey: "admin.tabs.plugins", icon: "🧩" },
   { value: "qdrant", labelKey: "admin.tabs.qdrant", icon: "🔮" },
   { value: "pages", labelKey: "admin.tabs.pages", icon: "📄" },
+  { value: "profilesync", labelKey: "admin.tabs.profileSync", icon: "🪪" },
+  { value: "researchdata", labelKey: "admin.tabs.researchData", icon: "🔬" },
+  { value: "literature", labelKey: "admin.tabs.literature", icon: "📚" },
+  { value: "deadlines", labelKey: "admin.tabs.deadlines", icon: "🗓️" },
   { value: "settings", labelKey: "admin.tabs.settings", icon: "⚙️" },
 ] as const
 
@@ -214,6 +222,10 @@ export default function AdminPage() {
               {activeTab === "plugins" && <PluginsTab />}
               {pluginQdrantEnabled && activeTab === "qdrant" && <QdrantTab />}
               {activeTab === "pages" && <PagesTab />}
+              {activeTab === "profilesync" && <ProfileSyncTab />}
+              {activeTab === "researchdata" && <ResearchDataTab />}
+              {activeTab === "literature" && <LiteratureTab />}
+              {activeTab === "deadlines" && <DeadlinesTab />}
               {activeTab === "settings" && <SettingsTab />}
             </>
           )}
