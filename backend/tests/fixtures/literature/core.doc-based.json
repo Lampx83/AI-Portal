@@ -1,0 +1,39 @@
+{
+  "_ghi_chu": "Dựng THEO TÀI LIỆU CÔNG KHAI của CORE API v3 (/v3/search/works); CHƯA kiểm chứng bằng khoá thật. Nội dung là dữ liệu giả để kiểm thử.",
+  "totalHits": 2,
+  "limit": 10,
+  "offset": 0,
+  "results": [
+    {
+      "id": 123456,
+      "doi": "10.1000/example.core.2019",
+      "title": "Student engagement and learning analytics in open universities",
+      "abstract": "This paper studies engagement indicators in open universities.",
+      "authors": [{ "name": "C. Le" }, { "name": "D. Pham" }],
+      "yearPublished": 2019,
+      "publishedDate": "2019-05-01T00:00:00",
+      "downloadUrl": "https://core.example.test/download/123456.pdf",
+      "links": [
+        { "type": "download", "url": "https://core.example.test/download/123456.pdf" },
+        { "type": "display", "url": "https://core.example.test/display/123456" }
+      ],
+      "journals": [{ "title": "Open Learning Journal" }],
+      "documentType": "research",
+      "language": { "code": "en", "name": "English" },
+      "citationCount": 7
+    },
+    {
+      "id": 654321,
+      "doi": null,
+      "title": "Phân tích học tập trong giáo dục đại học",
+      "abstract": null,
+      "authors": [],
+      "yearPublished": null,
+      "downloadUrl": null,
+      "links": [],
+      "journals": [],
+      "documentType": null,
+      "language": null
+    }
+  ]
+}

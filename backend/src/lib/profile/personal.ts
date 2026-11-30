@@ -1,0 +1,119 @@
+/**
+ * Ánh xạ hồ sơ nghiên cứu → các trường của PersonalContext (thuần, không truy cập DB).
+ * Nơi dùng (tra cứu, gợi ý, Central) tự ghép với các phần còn lại của PersonalContext (stage, projectKeywords, arm…).
+ */
+import type { InterestItem, PersonalContext } from "../personalization/types"
+import { CATALOG_FIELDS, getCatalogField } from "./catalog"
+import { foldText } from "./text"
+import type { DeclaredProfile, ProfileRole, ResearchProfile } from "./types"
+
+export type PersonalFields = Pick<PersonalContext, "role" | "unit" | "level" | "languages" | "experience" | "interests">
+
+/** Tách chủ đề tự do: ngăn cách bởi dấu phẩy/chấm phẩy/xuống dòng; tối đa 20 chủ đề, mỗi chủ đề ≤ 80 ký tự. */
+export function splitTopics(text: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of text.split(/[,;\n]+/)) {
+    const label = part.replace(/\s+/g, " ").trim().slice(0, 80)
+    const key = foldText(label)
+    if (key.length < 2 || seen.has(key)) continue
+    seen.add(key)
+    out.push(label)
+    if (out.length >= 20) break
+  }
+  return out
+}
+
+/** Khoá sở thích chuẩn hoá: bỏ dấu, chữ thường, gọn khoảng trắng (cùng quy ước với InterestItem.key). */
+export function interestKey(label: string): string {
+  return foldText(label)
+}
+
+/** Sở thích tự khai (thô): lĩnh vực chọn sẵn + chủ đề tự do. */
+export function declaredInterests(declared: DeclaredProfile): InterestItem[] {
+  const out: InterestItem[] = []
+  const seen = new Set<string>()
+  const push = (label: string, weight: number) => {
+    const key = interestKey(label)
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    out.push({ key, label, weight, source: "declared" })
+  }
+  // chủ đề cụ thể quan trọng hơn lĩnh vực rộng
+  const topics = declared.interest_topics
+  if (typeof topics === "string") for (const t of splitTopics(topics)) push(t, 0.9)
+  const fields = declared.interest_fields
+  const def = getCatalogField("interest_fields")
+  if (Array.isArray(fields)) {
+    for (const v of fields) {
+      if (v === "other") continue // "Lĩnh vực khác" không mang nghĩa chủ đề
+      const label = def?.options?.find((o) => o.value === v)?.labelVi
+      if (label) push(label, 0.7)
+    }
+  }
+  return out
+}
+
+const LEVEL_BY_POSITION: Record<string, string> = {
+  "sinh vien": "undergrad",
+  "cu nhan": "undergrad",
+  "thac si": "master",
+  "tien si": "phd",
+  "giang vien": "staff",
+}
+
+/** Vai trò: ưu tiên dữ liệu nhập; dự phòng theo trình độ người dùng tự chọn trong hồ sơ cơ bản. */
+export function inferRole(importedRole: ProfileRole | undefined, userPosition: string | undefined): ProfileRole {
+  if (importedRole && importedRole !== "unknown") return importedRole
+  const p = foldText(userPosition)
+  if (p === "giang vien") return "lecturer"
+  if (p === "sinh vien" || p === "hoc vien sau dai hoc") return "student"
+  return "unknown"
+}
+
+function strOf(v: unknown): string | undefined {
+  return typeof v === "string" && v ? v : undefined
+}
+
+export function profileToPersonalFields(
+  profile: Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition">
+): PersonalFields {
+  const d = profile.declared ?? {}
+  const imp = profile.imported
+  const experience: Record<string, string> = {}
+  const set = (k: string, v: string | undefined) => {
+    if (v) experience[k] = v
+  }
+  set("researchExperience", strOf(d.research_experience))
+  if (typeof d.research_years === "number") experience.researchYears = String(d.research_years)
+  set("reportWriting", strOf(d.report_writing))
+  set("searchSkill", strOf(d.search_skill))
+  set("analysisSkill", strOf(d.analysis_skill))
+  set("aiSkill", strOf(d.ai_skill))
+  set("orientation", strOf(d.orientation))
+  if (Array.isArray(d.method_knowledge) && d.method_knowledge.length) experience.methodKnowledge = d.method_knowledge.join(",")
+  if (Array.isArray(d.analysis_tools) && d.analysis_tools.length) experience.analysisTools = d.analysis_tools.join(",")
+  if (Array.isArray(d.goals) && d.goals.length) experience.goals = d.goals.join(",")
+  // đã công bố: ưu tiên tự khai; nếu chưa khai thì suy từ số liệu HRM (nếu có)
+  let published = strOf(d.published_before)
+  if (!published && imp?.publications && imp.publications.count > 0) published = imp.publications.q1q2 > 0 ? "ranked" : "published"
+  set("publishedBefore", published)
+
+  let level = strOf(d.study_level)
+  if (!level) level = LEVEL_BY_POSITION[foldText(profile.userPosition)]
+  if (!level && profile.role === "lecturer") level = "staff"
+
+  const languages = Array.isArray(d.doc_languages) ? d.doc_languages.filter((x): x is string => typeof x === "string") : []
+
+  return {
+    role: profile.role,
+    unit: imp?.unit || profile.userUnit || undefined,
+    level,
+    languages,
+    experience,
+    interests: declaredInterests(d),
+  }
+}
+
+/** Danh sách id trường (để nơi khác kiểm tra nhanh). */
+export const CATALOG_FIELD_IDS: readonly string[] = CATALOG_FIELDS.map((f) => f.id)

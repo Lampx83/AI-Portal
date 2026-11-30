@@ -1,0 +1,95 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/fmTU4rLD5uBMmAVS8zI5YTd7kXo</id>
+  <title>arXiv Query: search_query=all:learning OR all:analytics&amp;id_list=&amp;start=0&amp;max_results=3</title>
+  <updated>2026-11-30T03:16:05Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:learning+OR+all:analytics&amp;start=0&amp;max_results=3&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>3</opensearch:itemsPerPage>
+  <opensearch:totalResults>682052</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2601.05082v1</id>
+    <title>Exploring Student Expectations and Confidence in Learning Analytics</title>
+    <updated>2026-01-08T16:27:09Z</updated>
+    <link href="https://arxiv.org/abs/2601.05082v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2601.05082v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Learning Analytics (LA) is nowadays ubiquitous in many educational systems, providing the ability to collect and analyze student data in order to understand and optimize learning and the environments in which it occurs. On the other hand, the collection of data requires to comply with the growing demand regarding privacy legislation. In this paper, we use the Student Expectation of Learning Analytics Questionnaire (SELAQ) to analyze the expectations and confidence of students from different faculties regarding the processing of their data for Learning Analytics purposes. This allows us to identify four clusters of students through clustering algorithms: Enthusiasts, Realists, Cautious and Indifferents. This structured analysis provides valuable insights into the acceptance and criticism of Learning Analytics among students.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-01-08T16:27:09Z</published>
+    <arxiv:comment>7 pages, Keywords: Learning Analytics, Survey, Data Protection, Clustering</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <arxiv:journal_ref>LAK 2024: Proceedings of the 14th Learning Analytics and Knowledge Conference, Pages 892 - 898</arxiv:journal_ref>
+    <author>
+      <name>Hayk Asatryan</name>
+    </author>
+    <author>
+      <name>Basile Tousside</name>
+    </author>
+    <author>
+      <name>Janis Mohr</name>
+    </author>
+    <author>
+      <name>Malte Neugebauer</name>
+    </author>
+    <author>
+      <name>Hildo Bijl</name>
+    </author>
+    <author>
+      <name>Paul Spiegelberg</name>
+    </author>
+    <author>
+      <name>Claudia Frohn-Schauf</name>
+    </author>
+    <author>
+      <name>Jörg Frochte</name>
+    </author>
+    <arxiv:doi>10.1145/3636555.3636923</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1145/3636555.3636923" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1812.08335v2</id>
+    <title>Towards Value-Sensitive Learning Analytics Design</title>
+    <updated>2019-01-28T16:59:32Z</updated>
+    <link href="https://arxiv.org/abs/1812.08335v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1812.08335v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>To support ethical considerations and system integrity in learning analytics, this paper introduces two cases of applying the Value Sensitive Design methodology to learning analytics design. The first study applied two methods of Value Sensitive Design, namely stakeholder analysis and value analysis, to a conceptual investigation of an existing learning analytics tool. This investigation uncovered a number of values and value tensions, leading to design trade-offs to be considered in future tool refinements. The second study holistically applied Value Sensitive Design to the design of a recommendation system for the Wikipedia WikiProjects. To proactively consider values among stakeholders, we derived a multi-stage design process that included literature analysis, empirical investigations, prototype development, community engagement, iterative testing and refinement, and continuous evaluation. By reporting on these two cases, this paper responds to a need of practical means to support ethical considerations and human values in learning analytics systems. These two cases demonstrate that Value Sensitive Design could be a viable approach for balancing a wide range of human values, which tend to encompass and surpass ethical issues, in learning analytics design.</summary>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-12-20T02:45:34Z</published>
+    <arxiv:comment>The 9th International Learning Analytics &amp; Knowledge Conference (LAK19)</arxiv:comment>
+    <arxiv:primary_category term="cs.HC"/>
+    <author>
+      <name>Bodong Chen</name>
+    </author>
+    <author>
+      <name>Haiyi Zhu</name>
+    </author>
+    <arxiv:doi>10.1145/3303772.3303798</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1145/3303772.3303798" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2303.12392v1</id>
+    <title>The LAVA Model: Learning Analytics Meets Visual Analytics</title>
+    <updated>2023-03-22T08:57:42Z</updated>
+    <link href="https://arxiv.org/abs/2303.12392v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2303.12392v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Human-Centered learning analytics (HCLA) is an approach that emphasizes the human factors in learning analytics and truly meets user needs. User involvement in all stages of the design, analysis, and evaluation of learning analytics is the key to increase value and drive forward the acceptance and adoption of learning analytics. Visual analytics is a multidisciplinary data science research field that follows a human-centered approach and thus has the potential to foster the acceptance of learning analytics. Although various domains have already made use of visual analytics, it has not been considered much with respect to learning analytics. This paper explores the benefits of incorporating visual analytics concepts into the learning analytics process by (a) proposing the Learning Analytics and Visual Analytics (LAVA) model as enhancement of the learning analytics process with human in the loop, (b) applying the LAVA model in the Open Learning Analytics Platform (OpenLAP) to support humancentered indicator design, and (c) evaluating how blending learning analytics and visual analytics can enhance the acceptance and adoption of learning analytics, based on the technology acceptance model (TAM).</summary>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-03-22T08:57:42Z</published>
+    <arxiv:comment>In D. Ifenthaler &amp; D. Gibson (Eds.), Adoption of Data Analytics in Higher Education Learning and Teaching (pp. 71-93). Cham: Springer</arxiv:comment>
+    <arxiv:primary_category term="cs.CY"/>
+    <author>
+      <name>Mohamed Amine Chatti</name>
+    </author>
+    <author>
+      <name>Arham Muslim</name>
+    </author>
+    <author>
+      <name>Manpriya Guliani</name>
+    </author>
+    <author>
+      <name>Mouadh Guesmi</name>
+    </author>
+  </entry>
+</feed>

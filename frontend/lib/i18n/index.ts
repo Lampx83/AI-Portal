@@ -7,6 +7,11 @@ import { es } from "./locales/es"
 import { monitoringVi, monitoringEn } from "./locales/monitoring"
 import { desktopFolderVi, desktopFolderEn } from "./locales/desktop"
 import { desktopDownloadVi, desktopDownloadEn } from "./locales/desktop-download"
+import { rprofileVi, rprofileEn } from "./locales/research-profile"
+import { pdataVi, pdataEn } from "./locales/personal-data"
+import { pnavVi, pnavEn } from "./locales/personalization-nav"
+import { litVi, litEn } from "./locales/literature"
+import { padvVi, padvEn } from "./locales/project-advice"
 
 export const BUILTIN_LOCALES = ["en", "zh", "hi", "es", "vi"] as const
 export type BuiltinLocale = (typeof BUILTIN_LOCALES)[number]
@@ -37,8 +42,8 @@ export function setStoredLocale(locale: Locale) {
 }
 
 export const translations: Record<BuiltinLocale, Record<string, string>> = {
-  vi: { ...monitoringVi, ...desktopFolderVi, ...desktopDownloadVi, ...vi },
-  en: { ...monitoringEn, ...desktopFolderEn, ...desktopDownloadEn, ...en },
+  vi: { ...monitoringVi, ...desktopFolderVi, ...desktopDownloadVi, ...rprofileVi, ...pdataVi, ...pnavVi, ...litVi, ...padvVi, ...vi },
+  en: { ...monitoringEn, ...desktopFolderEn, ...desktopDownloadEn, ...rprofileEn, ...pdataEn, ...pnavEn, ...litEn, ...padvEn, ...en },
   zh,
   hi,
   es,

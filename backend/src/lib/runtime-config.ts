@@ -24,6 +24,12 @@ const ALLOWED_KEYS = new Set([
   "DEBUG",
   "OLLAMA_BASE_URL",
   "FEEDBACK_HUB_URL", "FEEDBACK_HUB_PROJECT", "FEEDBACK_HUB_SECRET",
+  // Cá nhân hoá: đồng bộ hồ sơ (HRM/sinh viên), tra cứu bài báo, xuất dữ liệu nghiên cứu
+  "HRM_API_BASE_URL", "HRM_API_KEY", "profile_sync_enabled",
+  "STUDENT_API_BASE_URL", "STUDENT_API_KEY", "STUDENT_API_AUTH_HEADER", "STUDENT_FIELD_MAP",
+  "SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY", "CORE_API_KEY",
+  "LITERATURE_CONTACT_EMAIL", "LIBRARY_SEARCH_URL", "LIBRARY_SEARCH_KEY",
+  "RESEARCH_EXPORT_SALT",
 ])
 
 /** Env container (Docker/Deploy.sh) phải thắng DB khi admin/DB còn giá trị dev hoặc URL nội bộ — không thì SSO redirect_uri vẫn là localhost, upload vẫn trả http://minio:9000/... */

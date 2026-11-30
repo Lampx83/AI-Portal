@@ -1,4 +1,5 @@
 import type { ProjectLifecycle } from "@/lib/project-lifecycle"
+import type { ProjectResearchContext } from "@/lib/api/project-context"
 export interface ProjectMember {
   email: string
   role: "editor" | "viewer"
@@ -24,6 +25,8 @@ export interface Project {
   icon?: string | null
   /** Vòng đời nghiên cứu (null = chưa có dữ liệu → 6 giai đoạn «chưa bắt đầu») */
   lifecycle?: ProjectLifecycle | null
+  /** Bối cảnh nghiên cứu có cấu trúc (null = chưa khai) */
+  research_context?: ProjectResearchContext | null
   created_at?: string
   updated_at?: string
   /** true khi dự án được chia sẻ cho user hiện tại (không phải chủ sở hữu) */

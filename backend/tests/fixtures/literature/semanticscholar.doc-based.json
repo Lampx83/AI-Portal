@@ -1,0 +1,36 @@
+{
+  "_ghi_chu": "Dựng THEO TÀI LIỆU CÔNG KHAI của Semantic Scholar Graph API (/graph/v1/paper/search); CHƯA kiểm chứng bằng khoá thật. Nội dung bài báo là dữ liệu giả để kiểm thử.",
+  "total": 2,
+  "offset": 0,
+  "next": 2,
+  "data": [
+    {
+      "paperId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "url": "https://www.semanticscholar.org/paper/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "A systematic review of learning analytics dashboards",
+      "abstract": "We review 55 studies on learning analytics dashboards and synthesise design guidelines.",
+      "venue": "Computers & Education",
+      "year": 2021,
+      "citationCount": 312,
+      "isOpenAccess": true,
+      "openAccessPdf": { "url": "https://example.test/la-dashboards.pdf", "status": "GREEN" },
+      "publicationTypes": ["JournalArticle", "Review"],
+      "externalIds": { "DOI": "10.1000/Example.LA.2021", "ArXiv": "2101.00001" },
+      "authors": [{ "authorId": "1", "name": "An Nguyen" }, { "authorId": "2", "name": "B. Tran" }]
+    },
+    {
+      "paperId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "url": "https://www.semanticscholar.org/paper/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "title": "Predicting dropout with interpretable models",
+      "abstract": null,
+      "venue": "",
+      "year": null,
+      "citationCount": 0,
+      "isOpenAccess": false,
+      "openAccessPdf": null,
+      "publicationTypes": null,
+      "externalIds": {},
+      "authors": []
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 // routes/orchestrator.ts
+import { buildCentralPersonalLines } from "../lib/central-personal"
+import { ensureResearchContextColumn, formatResearchContextForCentral } from "../lib/project-context"
+import { getAdviceForProject } from "../lib/project-advisor/rules"
 import { Router, Request, Response } from "express"
 import { sanitizeExternalAskBody } from "../lib/chat/access"
 import OpenAI from "openai"
@@ -55,6 +58,7 @@ async function fetchUserProfileForCentral(userUrl?: string): Promise<string> {
   if (!email.includes("@")) return ""
   try {
     const r = await query<{
+      id: string
       email: string
       full_name: string | null
       display_name: string | null
@@ -64,7 +68,7 @@ async function fetchUserProfileForCentral(userUrl?: string): Promise<string> {
       direction: unknown
       department_id: string | null
     }>(
-      `SELECT email, full_name, display_name, position, academic_title, academic_degree, direction, department_id
+      `SELECT id, email, full_name, display_name, position, academic_title, academic_degree, direction, department_id
        FROM ai_portal.users WHERE LOWER(email) = $1 LIMIT 1`,
       [email]
     )
@@ -90,6 +94,7 @@ async function fetchUserProfileForCentral(userUrl?: string): Promise<string> {
       dept ? `- Đơn vị: ${dept}` : "",
       dirs ? `- Hướng nghiên cứu: ${dirs}` : "",
       u.email ? `- Email đăng nhập: ${u.email}` : "",
+      ...(await buildCentralPersonalLines(u.id)),
     ].filter(Boolean)
     if (!lines.length) return ""
     return (
@@ -103,6 +108,19 @@ async function fetchUserProfileForCentral(userUrl?: string): Promise<string> {
   }
 }
 
+/** Tối đa 3 cảnh báo/gợi ý phương pháp (dựa luật) để Central nhắc người dùng khi phù hợp. */
+function buildAdviceForCentral(researchContext: unknown, lifecycle: unknown): string {
+  try {
+    const items = getAdviceForProject({ research_context: researchContext, lifecycle })
+      .filter((a) => a.severity !== "info")
+      .slice(0, 3)
+    if (!items.length) return ""
+    return "Lưu ý phương pháp (luật tự động, chỉ nhắc khi liên quan câu hỏi):\n" + items.map((a) => `- ${a.titleVi}: ${a.detailVi}`).join("\n")
+  } catch {
+    return ""
+  }
+}
+
 /**
  * Hỗ trợ Project: người dùng đã chọn một dự án ("DỰ ÁN CỦA TÔI").
  * Portal gửi context.project_id (UUID) và context.project (tên). Ưu tiên tra DB theo project_id
@@ -112,7 +130,7 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
   const id = typeof projectId === "string" && UUID_RE.test(projectId.trim()) ? projectId.trim() : null
   if (id) {
     try {
-      let r: { rows: { name: string; description: string | null; lifecycle?: unknown }[] }
+      let r: { rows: { name: string; description: string | null; lifecycle?: unknown; research_context?: unknown }[] }
       try {
         await ensureProjectLifecycleColumn()
         // Vòng đời nghiên cứu chỉ đưa vào ngữ cảnh khi người hỏi là chủ dự án hoặc thành viên được chia sẻ
@@ -120,11 +138,15 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
         const seg = extractLastPathSegment(userUrl)
         let callerEmail = ""
         try { callerEmail = seg ? decodeURIComponent(seg).trim().toLowerCase() : "" } catch { callerEmail = (seg || "").trim().toLowerCase() }
-        r = await query<{ name: string; description: string | null; lifecycle?: unknown }>(
+        await ensureResearchContextColumn()
+        r = await query<{ name: string; description: string | null; lifecycle?: unknown; research_context?: unknown }>(
           `SELECT p.name, p.description,
                   CASE WHEN $2::text <> '' AND (LOWER(u.email) = $2::text
                          OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.team_members) m WHERE LOWER(m) = $2::text))
-                       THEN p.lifecycle ELSE NULL END AS lifecycle
+                       THEN p.lifecycle ELSE NULL END AS lifecycle,
+                  CASE WHEN $2::text <> '' AND (LOWER(u.email) = $2::text
+                         OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.team_members) m WHERE LOWER(m) = $2::text))
+                       THEN p.research_context ELSE NULL END AS research_context
            FROM ai_portal.projects p LEFT JOIN ai_portal.users u ON u.id = p.user_id
            WHERE p.id = $1::uuid LIMIT 1`,
           [id, callerEmail]
@@ -140,10 +162,14 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
       if (p) {
         const desc = (p.description || "").trim()
         const lifecycleText = describeLifecycleForCentral(p.lifecycle)
+        const researchText = formatResearchContextForCentral({ name: p.name, research_context: p.research_context })
+        const adviceText = buildAdviceForCentral(p.research_context, p.lifecycle)
         return (
           `\n\n---\nDỰ ÁN NGƯỜI DÙNG ĐANG CHỌN (bối cảnh công việc hiện tại — ưu tiên gắn câu trả lời với dự án này khi phù hợp):\n` +
           `- Tên dự án: ${p.name}${desc ? `\n- Mô tả: ${desc}` : ""}` +
-          (lifecycleText ? `\n${lifecycleText}` : "")
+          (lifecycleText ? `\n${lifecycleText}` : "") +
+          (researchText ? `\n${researchText}` : "") +
+          (adviceText ? `\n${adviceText}` : "")
         )
       }
     } catch (e: any) {

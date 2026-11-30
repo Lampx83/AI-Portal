@@ -2,6 +2,7 @@
 import { API_CONFIG } from "@/lib/config"
 import { portalRootForStorageDownload } from "@/lib/storage-url-browser"
 import type { ProjectLifecycle } from "@/lib/project-lifecycle"
+import type { ProjectResearchContext } from "@/lib/api/project-context"
 import type { ProjectFileMeta, ProjectMember } from "@/types"
 
 const base = () => API_CONFIG.baseUrl.replace(/\/+$/, "")
@@ -23,6 +24,8 @@ export type ProjectRow = {
   icon?: string | null
   /** null = chưa có dữ liệu vòng đời nghiên cứu */
   lifecycle?: ProjectLifecycle | null
+  /** Bối cảnh nghiên cứu có cấu trúc (null = chưa khai) */
+  research_context?: ProjectResearchContext | null
   created_at: string
   updated_at: string
   my_role?: "owner" | "editor" | "viewer"
@@ -48,6 +51,7 @@ function normalizeProject(row: Record<string, unknown>): ProjectRow {
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
     icon: row.icon != null ? String(row.icon) : null,
     lifecycle: row.lifecycle && typeof row.lifecycle === "object" ? (row.lifecycle as ProjectLifecycle) : null,
+    research_context: row.research_context && typeof row.research_context === "object" ? (row.research_context as ProjectResearchContext) : null,
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
     is_shared: !!row.is_shared,
@@ -79,6 +83,8 @@ export async function postProject(body: {
   icon?: string | null
   /** null = đặt lại về chưa có dữ liệu */
   lifecycle?: ProjectLifecycle | null
+  /** Bối cảnh nghiên cứu: object = thay toàn bộ; null hoặc {} = xoá. Chủ và biên tập viên được gửi. */
+  research_context?: ProjectResearchContext | null
 }): Promise<ProjectRow> {
   const res = await fetch(`${base()}/api/users/projects`, {
     method: "POST",
@@ -102,6 +108,8 @@ export async function patchProject(id: string, body: {
   icon?: string | null
   /** null = đặt lại về chưa có dữ liệu */
   lifecycle?: ProjectLifecycle | null
+  /** Bối cảnh nghiên cứu: object = thay toàn bộ; null hoặc {} = xoá. Chủ và biên tập viên được gửi. */
+  research_context?: ProjectResearchContext | null
 }): Promise<ProjectRow> {
   const res = await fetch(`${base()}/api/users/projects/${id}`, {
     method: "PATCH",

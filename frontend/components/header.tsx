@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { User, Bell, Settings, HelpCircle, LogOut, Shield, MessageSquare, FileText, LogIn, MessageSquarePlus, Download } from "lucide-react"
+import { User, Bell, Settings, HelpCircle, LogOut, Shield, MessageSquare, FileText, LogIn, MessageSquarePlus, Download, Search, UserCog, Heart, Bookmark, CalendarClock, ShieldCheck } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -223,6 +223,37 @@ export function Header() {
                                             </span>
                                         )}
                                     </DropdownMenuItem>
+                                    )}
+                                    {!isGuest && (
+                                        <>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("pnav.group")}</DropdownMenuLabel>
+                                            <DropdownMenuItem onClick={() => router.push("/literature")}>
+                                                <Search className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.literature")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => router.push("/research-profile")}>
+                                                <UserCog className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.researchProfile")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => router.push("/interests")}>
+                                                <Heart className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.interests")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => router.push("/saved-papers")}>
+                                                <Bookmark className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.savedPapers")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => router.push("/deadlines")}>
+                                                <CalendarClock className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.deadlines")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => router.push("/privacy-data")}>
+                                                <ShieldCheck className="mr-2 h-4 w-4" />
+                                                <span>{t("pnav.privacyData")}</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                        </>
                                     )}
                                     {!isGuest && !branding?.hideMenuSettings && (
                                     <DropdownMenuItem onClick={() => setIsSettingsDialogOpen(true)}>

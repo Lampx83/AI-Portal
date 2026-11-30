@@ -1,0 +1,232 @@
+/**
+ * Tra cứu bài báo nhiều nguồn (mount /api/literature):
+ *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
+ *   GET  /recommend  ?projectId=  gợi ý theo sở thích + từ khoá dự án (cache theo người 6 giờ, tối đa 10 bài)
+ *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
+ * Yêu cầu đăng nhập (khách dùng chung không tra cứu). Giới hạn 20 truy vấn/phút/người.
+ */
+import { Router, Request, Response } from "express"
+import { getCaller } from "../lib/chat/access"
+import { GUEST_USER_ID, SYSTEM_USER_ID } from "../lib/chat/constants"
+import { query as dbQuery } from "../lib/db"
+import { recordEvent } from "../lib/events/record"
+import { getProjectAccess } from "../lib/project-access"
+import { isStageId, type ExperimentArm, type StageId } from "../lib/personalization/types"
+import { searchLiterature } from "../lib/literature/aggregate"
+import { makeCacheKey, pgCache, RECOMMEND_TTL_MS } from "../lib/literature/cache"
+import { getPersonalContextForSearch } from "../lib/literature/context"
+import { breakerSnapshot } from "../lib/literature/circuit"
+import { createLimiter } from "../lib/literature/ratelimit"
+import { ALL_SOURCES } from "../lib/literature/sources"
+import { isLitSourceId, isLitType, type LitSourceId, type LitType, type RankedPaper, type SearchFilters } from "../lib/literature/types"
+
+const router = Router()
+
+const MAX_QUERY_LEN = 300
+const searchLimiter = createLimiter(20, 60_000)
+const recommendLimiter = createLimiter(6, 60_000)
+export const EXPERIMENT_KEY = "personalized_search"
+
+function paramInt(v: unknown, min: number, max: number): number | undefined {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined
+}
+
+export interface ParsedSearchBody {
+  query: string
+  stage?: StageId
+  projectId?: string
+  filters: SearchFilters
+  sources?: LitSourceId[]
+  page: number
+  pageSize: number
+}
+
+/** Kiểm tra và chuẩn hoá body /search. Trả { error } nếu không hợp lệ. */
+export function parseSearchBody(body: unknown): ParsedSearchBody | { error: string } {
+  const b = (body ?? {}) as Record<string, unknown>
+  const query = typeof b.query === "string" ? b.query.replace(/\s+/g, " ").trim() : ""
+  if (query.length < 2) return { error: "Truy vấn quá ngắn (tối thiểu 2 ký tự)" }
+  if (query.length > MAX_QUERY_LEN) return { error: `Truy vấn quá dài (tối đa ${MAX_QUERY_LEN} ký tự)` }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F]/.test(query)) return { error: "Truy vấn chứa ký tự không hợp lệ" }
+  const yearFrom = paramInt(b.yearFrom, 1900, 2100)
+  const yearTo = paramInt(b.yearTo, 1900, 2100)
+  if (yearFrom && yearTo && yearFrom > yearTo) return { error: "Khoảng năm không hợp lệ" }
+  const types = Array.isArray(b.types) ? (b.types.filter(isLitType) as LitType[]).slice(0, 6) : undefined
+  const sources = Array.isArray(b.sources) ? (b.sources.filter(isLitSourceId) as LitSourceId[]).slice(0, 7) : undefined
+  const projectId = typeof b.projectId === "string" && /^[0-9a-f-]{36}$/i.test(b.projectId) ? b.projectId : undefined
+  if (typeof b.projectId === "string" && b.projectId && !projectId) return { error: "projectId không hợp lệ" }
+  return {
+    query,
+    stage: isStageId(b.stage) ? b.stage : undefined,
+    projectId,
+    filters: { oaOnly: b.oaOnly === true, yearFrom, yearTo, ...(types && types.length ? { types } : {}) },
+    sources: sources && sources.length ? sources : undefined,
+    page: paramInt(b.page, 1, 10) ?? 1,
+    pageSize: paramInt(b.pageSize, 1, 50) ?? 20,
+  }
+}
+
+async function requireUser(req: Request, res: Response): Promise<{ id: string; email: string | null } | null> {
+  const caller = await getCaller(req)
+  if (!caller.id || caller.id === GUEST_USER_ID || caller.id === SYSTEM_USER_ID) {
+    res.status(401).json({ error: "Cần đăng nhập để tra cứu bài báo" })
+    return null
+  }
+  return { id: caller.id, email: caller.email }
+}
+
+/** Nhánh thử nghiệm (đọc qua import động để không phụ thuộc cứng). Người tắt cá nhân hoá luôn ở nhánh control. */
+async function resolveArm(userId: string, personalizationOff: boolean): Promise<{ arm: ExperimentArm; experimentOn: boolean }> {
+  if (personalizationOff) return { arm: "control", experimentOn: false }
+  try {
+    const mod = await import("../lib/experiments")
+    const arm = (await mod.getExperimentArm(userId, EXPERIMENT_KEY)) as ExperimentArm
+    let on = false
+    try {
+      on = !!(await mod.getExperimentConfig()).enabled
+    } catch {
+      /* bỏ qua */
+    }
+    return { arm: arm === "control" ? "control" : "personalized", experimentOn: on }
+  } catch {
+    return { arm: "personalized", experimentOn: false }
+  }
+}
+
+router.post("/search", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    if (!searchLimiter.take(user.id)) return res.status(429).json({ error: "Bạn tra cứu quá nhanh, vui lòng thử lại sau một phút" })
+    const p = parseSearchBody(req.body)
+    if ("error" in p) return res.status(400).json({ error: p.error })
+
+    // Dự án: chỉ chủ/thành viên mới được dùng bối cảnh của dự án
+    let projectRow: { lifecycle?: unknown; research_context?: unknown; tags?: unknown } | null = null
+    if (p.projectId) {
+      const access = await getProjectAccess(p.projectId, user.id, user.email)
+      if (!access) return res.status(404).json({ error: "Không tìm thấy dự án" })
+      const r = await dbQuery(`SELECT lifecycle, research_context, tags FROM ai_portal.projects WHERE id = $1::uuid`, [p.projectId])
+      projectRow = (r.rows[0] as typeof projectRow) ?? null
+    }
+
+    const ctxRes = await getPersonalContextForSearch(user.id, { stage: p.stage, projectRow })
+    const { arm, experimentOn } = await resolveArm(user.id, ctxRes.personalizationOff)
+    ctxRes.ctx.arm = arm
+
+    const out = await searchLiterature({
+      query: p.query,
+      filters: p.filters,
+      sources: p.sources,
+      page: p.page,
+      pageSize: p.pageSize,
+      arm,
+      stage: ctxRes.ctx.stage,
+      personal: ctxRes.ctx,
+      targetVenue: ctxRes.targetVenue,
+    })
+
+    if (p.page === 1) {
+      void recordEvent({
+        userId: user.id,
+        type: "search",
+        arm,
+        objectType: "literature",
+        payload: {
+          query: p.query.slice(0, 200),
+          stage: ctxRes.ctx.stage ?? null,
+          filters: { ...p.filters, sources: p.sources ?? null },
+          resultCount: out.total,
+          translated: !!out.translatedQuery,
+          projectId: p.projectId ?? null,
+        },
+      })
+      if (experimentOn) void recordEvent({ userId: user.id, type: "experiment_exposure", arm, payload: { experiment: EXPERIMENT_KEY, arm, surface: "literature" } })
+    }
+    res.json({ ...out, stage: ctxRes.ctx.stage ?? null })
+  } catch (e) {
+    console.error("[literature] search lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không tra cứu được, vui lòng thử lại" })
+  }
+})
+
+router.get("/recommend", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    const projectId = typeof req.query.projectId === "string" && /^[0-9a-f-]{36}$/i.test(req.query.projectId) ? req.query.projectId : undefined
+    let projectRow: { lifecycle?: unknown; research_context?: unknown; tags?: unknown } | null = null
+    if (projectId) {
+      const access = await getProjectAccess(projectId, user.id, user.email)
+      if (!access) return res.status(404).json({ error: "Không tìm thấy dự án" })
+      const r = await dbQuery(`SELECT lifecycle, research_context, tags FROM ai_portal.projects WHERE id = $1::uuid`, [projectId])
+      projectRow = (r.rows[0] as typeof projectRow) ?? null
+    }
+    const ctxRes = await getPersonalContextForSearch(user.id, { projectRow })
+    const { arm } = await resolveArm(user.id, ctxRes.personalizationOff)
+    if (arm === "control") return res.json({ items: [], arm, reason: "control" })
+
+    const cacheKey = makeCacheKey("recommend", { user: user.id, project: projectId ?? null })
+    const hit = await pgCache.get<{ items: RankedPaper[]; basedOn: string[] }>(cacheKey)
+    if (hit && Array.isArray(hit.items)) return res.json({ ...hit, arm, cached: true })
+
+    if (!recommendLimiter.take(user.id)) return res.status(429).json({ error: "Quá nhiều yêu cầu, thử lại sau" })
+
+    const topics: string[] = []
+    for (const k of ctxRes.ctx.projectKeywords.slice(0, 3)) topics.push(k)
+    const projectQuery = topics.length ? topics.join(" ") : ""
+    const interestQueries = ctxRes.ctx.interests.slice(0, 2).map((i) => i.label)
+    const queries: string[] = []
+    for (const q of [...(projectQuery ? [projectQuery] : []), ...interestQueries]) {
+      if (!queries.some((x) => x.toLowerCase() === q.toLowerCase())) queries.push(q)
+    }
+    queries.splice(2)
+    if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
+
+    const seen = new Map<string, RankedPaper>()
+    for (const q of queries) {
+      const r = await searchLiterature({
+        query: q,
+        filters: { yearFrom: new Date().getFullYear() - 6 },
+        page: 1,
+        pageSize: 10,
+        arm,
+        stage: ctxRes.ctx.stage,
+        personal: ctxRes.ctx,
+        targetVenue: ctxRes.targetVenue,
+      })
+      for (const it of r.items) if (!seen.has(it.key)) seen.set(it.key, it)
+    }
+    const items = [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 10)
+    const payload = { items, basedOn: queries }
+    if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
+    void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })
+    res.json({ ...payload, arm })
+  } catch (e) {
+    console.error("[literature] recommend lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không lấy được gợi ý" })
+  }
+})
+
+router.get("/sources", async (req: Request, res: Response) => {
+  const user = await requireUser(req, res)
+  if (!user) return
+  res.json({
+    sources: ALL_SOURCES.map((s) => {
+      const configured = s.isConfigured()
+      const br = breakerSnapshot(s.id)
+      return {
+        id: s.id,
+        label: s.label,
+        requiresKey: s.requiresKey,
+        configured,
+        available: configured && !br.open,
+        note: !configured ? (s.requiresKey ? "needs_key" : "disabled") : br.open ? "paused" : "ok",
+      }
+    }),
+  })
+})
+
+export default router

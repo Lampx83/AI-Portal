@@ -10,6 +10,7 @@ import crypto from "crypto"
 import { getSetting, getBootstrapEnv } from "../lib/settings"
 import { GUEST_USER_ID } from "../lib/chat/constants"
 import { ensureProjectLifecycleColumn, parseLifecycleInput, LifecycleValidationError, normalizeLifecycle, diffLifecycle, LIFECYCLE_STAGES } from "../lib/project-lifecycle"
+import { ensureResearchContextColumn, parseResearchContextInput, ResearchContextValidationError } from "../lib/project-context"
 import {
   ensureProjectTeamwork, getProjectAccess, canEditContent, parseMembersInput, memberEmailsOf, memberRolesOf, roleOf, normEmail,
   cleanFolder, cleanFileName, fixUploadName, logProjectActivity, MAX_FILE_BYTES, MAX_FILES_PER_PROJECT,
@@ -460,7 +461,7 @@ async function decorateProjects(rows: any[], userId: string, userEmail: string |
   })
 }
 
-const PROJECT_COLUMNS = `id, user_id, name, description, team_members, member_roles, file_keys, file_meta, tags, icon, lifecycle, created_at, updated_at`
+const PROJECT_COLUMNS = `id, user_id, name, description, team_members, member_roles, file_keys, file_meta, tags, icon, lifecycle, research_context, created_at, updated_at`
 
 /** Thông báo mời cho email mới thêm (chỉ gửi cho người đã có tài khoản; người chưa có tài khoản sẽ thấy dự án khi đăng nhập). */
 async function notifyInvited(projectId: string, projectName: string, inviterId: string, newEmails: string[], roles: Record<string, MemberRole>) {
@@ -496,8 +497,9 @@ router.get("/projects", async (req: Request, res: Response) => {
     const userEmail = await getCurrentUserEmail(req)
     await ensureProjectLifecycleColumn()
     await ensureProjectTeamwork()
+    await ensureResearchContextColumn()
     const result = await query(
-      `SELECT p.id, p.user_id, p.name, p.description, p.team_members, p.member_roles, p.file_keys, p.file_meta, p.tags, p.icon, p.lifecycle, p.created_at, p.updated_at,
+      `SELECT p.id, p.user_id, p.name, p.description, p.team_members, p.member_roles, p.file_keys, p.file_meta, p.tags, p.icon, p.lifecycle, p.research_context, p.created_at, p.updated_at,
               (p.user_id != $1::uuid) AS is_shared,
               u.email AS owner_email,
               u.display_name AS owner_display_name
@@ -560,7 +562,7 @@ router.post("/projects", async (req: Request, res: Response) => {
     const userId = await getCurrentUserId(req)
     if (!userId) return res.status(401).json({ error: "Chưa đăng nhập" })
     if (userId === GUEST_USER_ID) return res.status(403).json({ error: "Tài khoản khách không thể tạo hay lưu dự án." })
-    const { name, description, file_keys, tags, icon, lifecycle } = req.body
+    const { name, description, file_keys, tags, icon, lifecycle, research_context } = req.body
     if (!name || typeof name !== "string" || !name.trim()) {
       return res.status(400).json({ error: "Tên dự án là bắt buộc" })
     }
@@ -582,15 +584,25 @@ router.post("/projects", async (req: Request, res: Response) => {
         throw e
       }
     }
+    let researchContextVal: ReturnType<typeof parseResearchContextInput> = null
+    if (research_context !== undefined && research_context !== null) {
+      try {
+        researchContextVal = parseResearchContextInput(research_context)
+      } catch (e) {
+        if (e instanceof ResearchContextValidationError) return res.status(400).json({ error: e.message })
+        throw e
+      }
+    }
     await ensureProjectLifecycleColumn()
     await ensureProjectTeamwork()
+    await ensureResearchContextColumn()
     const id = crypto.randomUUID()
     const tagsArr = Array.isArray(tags) ? tags.map((t: unknown) => String(t).trim()).filter(Boolean) : []
     const iconVal = typeof icon === "string" && icon.trim() ? icon.trim() : "FolderKanban"
     await query(
-      `INSERT INTO ai_portal.projects (id, user_id, name, description, team_members, member_roles, file_keys, tags, icon, lifecycle)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::text[], $9, $10::jsonb)`,
-      [id, userId, name.trim(), description ? String(description).trim() : null, JSON.stringify(parsed.emails), JSON.stringify(parsed.roles), JSON.stringify(fileKeysArr), tagsArr, iconVal, lifecycleVal ? JSON.stringify(lifecycleVal) : null]
+      `INSERT INTO ai_portal.projects (id, user_id, name, description, team_members, member_roles, file_keys, tags, icon, lifecycle, research_context)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::text[], $9, $10::jsonb, $11::jsonb)`,
+      [id, userId, name.trim(), description ? String(description).trim() : null, JSON.stringify(parsed.emails), JSON.stringify(parsed.roles), JSON.stringify(fileKeysArr), tagsArr, iconVal, lifecycleVal ? JSON.stringify(lifecycleVal) : null, researchContextVal ? JSON.stringify(researchContextVal) : null]
     )
     await notifyInvited(id, name.trim(), userId, parsed.emails, parsed.roles).catch((e) => console.warn("[projects] gửi thông báo mời lỗi:", e?.message))
     await logProjectActivity(id, ownerEmail, "project_created", { members: parsed.emails.length })
@@ -846,8 +858,9 @@ router.patch("/projects/:id", async (req: Request, res: Response) => {
     const userId = await getCurrentUserId(req)
     if (!userId) return res.status(401).json({ error: "Chưa đăng nhập" })
     const id = paramStr(req.params.id)
-    const { name, description, file_keys, tags, icon, lifecycle } = req.body
+    const { name, description, file_keys, tags, icon, lifecycle, research_context } = req.body
     await ensureProjectLifecycleColumn()
+    await ensureResearchContextColumn()
     const actorEmail = normEmail(await getCurrentUserEmail(req))
     const acc = await getProjectAccess(id, userId, actorEmail)
     if (!acc) return res.status(404).json({ error: "Không tìm thấy dự án" })
@@ -913,6 +926,21 @@ router.patch("/projects/:id", async (req: Request, res: Response) => {
           if (e instanceof LifecycleValidationError) return res.status(400).json({ error: e.message })
           throw e
         }
+      }
+    }
+    // Bối cảnh nghiên cứu: chủ và biên tập viên được sửa (là nội dung nghiên cứu, như vòng đời).
+    // Gửi object = thay toàn bộ bối cảnh; null hoặc object rỗng = xoá.
+    if (research_context !== undefined) {
+      try {
+        const rc = parseResearchContextInput(research_context)
+        if (rc === null) updates.push(`research_context = NULL`)
+        else {
+          updates.push(`research_context = $${idx++}::jsonb`)
+          values.push(JSON.stringify(rc))
+        }
+      } catch (e) {
+        if (e instanceof ResearchContextValidationError) return res.status(400).json({ error: e.message })
+        throw e
       }
     }
     if (updates.length <= 1) return res.status(400).json({ error: "Không có trường nào để cập nhật" })

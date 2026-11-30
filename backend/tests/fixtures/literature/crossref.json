@@ -1,0 +1,144 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "facets": {},
+  "total-results": 2894313,
+  "items": [
+   {
+    "license": [
+     {
+      "start": {
+       "date-parts": [
+        [
+         2014,
+         5,
+         1
+        ]
+       ],
+       "date-time": "2014-05-01T00:00:00Z",
+       "timestamp": 1398902400000
+      },
+      "content-version": "unspecified",
+      "delay-in-days": 0,
+      "URL": "http://creativecommons.org/licenses/by-nc-nd/4.0"
+     }
+    ],
+    "abstract": "<jats:p>The paper gives a brief overview of the main activities for the development of the emerging field of learning analytics led by the Society for Learning Analytics Research (SoLAR). The place of the Journal of Learning Analytics is identified Analytics is the most significant new initiative of SoLAR. </jats:p>",
+    "DOI": "10.18608/jla.2014.11.2",
+    "type": "journal-article",
+    "is-referenced-by-count": 30,
+    "title": [
+     "The Journal of Learning Analytics:  Supporting and Promoting Learning Analytics Research"
+    ],
+    "author": [
+     {
+      "given": "George",
+      "family": "Siemens",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Journal of Learning Analytics"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2014,
+       5,
+       1
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.18608/jla.2014.11.2"
+   },
+   {
+    "abstract": "<jats:p>This response to Neil Selwyn’s paper, ‘What’s the problem with learning analytics?’, relates his work to the ethical challenges associated with learning analytics and proposes six ethical challenges for the field.</jats:p>",
+    "DOI": "10.18608/jla.2019.63.5",
+    "type": "journal-article",
+    "is-referenced-by-count": 43,
+    "title": [
+     "Ethical Challenges for Learning Analytics"
+    ],
+    "author": [
+     {
+      "ORCID": "https://orcid.org/0000-0002-8566-8231",
+      "authenticated-orcid": false,
+      "given": "Rebecca",
+      "family": "Ferguson",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Journal of Learning Analytics"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2019,
+       12,
+       13
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.18608/jla.2019.63.5"
+   },
+   {
+    "abstract": "<jats:p>This article summarizes some emerging concerns as learning analytics become implemented throughout education. The article takes a sociotechnical perspective — positioning learning analytics as shaped by a range of social, cultural, political, and economic factors. In this manner, various concerns are outlined regarding the propensity of learning analytics to entrench and deepen the status quo, disempower and disenfranchise vulnerable groups, and further subjugate public education to the profit-led machinations of the burgeoning “data economy.” In light of these charges, the article briefly considers some possible areas of change. These include the design of analytics applications that are more open and accessible, that offer genuine control and oversight to users, and that better reflect students’ lived reality. The article also considers ways of rethinking the political economy of the learning analytics industry. Above all, learning analytics researchers need to begin talking more openly about the values and politics of data-driven analytics technologies as they are implemented along mass lines throughout school and university contexts.</jats:p>",
+    "DOI": "10.18608/jla.2019.63.3",
+    "type": "journal-article",
+    "is-referenced-by-count": 202,
+    "title": [
+     "What’s the Problem with Learning Analytics?"
+    ],
+    "author": [
+     {
+      "given": "Neil",
+      "family": "Selwyn",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Journal of Learning Analytics"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2019,
+       12,
+       13
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.18608/jla.2019.63.3"
+   }
+  ],
+  "items-per-page": 3,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

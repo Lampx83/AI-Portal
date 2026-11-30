@@ -1,0 +1,128 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import {
+  METHOD_CATALOG,
+  ResearchContextValidationError,
+  formatResearchContextForCentral,
+  isEmptyResearchContext,
+  normalizeMethodCode,
+  normalizeResearchContext,
+  parseResearchContextInput,
+} from "../src/lib/project-context"
+
+test("danh mục phương pháp: mã duy nhất, đủ nhãn Việt/Anh, gồm các mã trong brief", () => {
+  const codes = METHOD_CATALOG.map((m) => m.code)
+  assert.equal(new Set(codes).size, codes.length)
+  for (const m of METHOD_CATALOG) {
+    assert.match(m.code, /^[a-z0-9_]+$/)
+    assert.ok(m.labelVi && m.labelEn)
+  }
+  for (const c of [
+    "ols", "logit", "probit", "poisson", "fe", "re", "pooled", "gmm", "arima", "var", "vecm", "ecm", "garch", "ttest", "anova", "ancova",
+    "manova", "chi2", "correlation", "efa", "cfa", "cb_sem", "pls_sem", "mediation", "moderation", "cluster", "kmeans", "ml",
+    "content_analysis", "thematic_analysis", "sentiment", "did", "rdd", "iv", "psm", "bayesian",
+  ]) {
+    assert.ok(codes.includes(c), c)
+  }
+})
+
+test("chuẩn hoá mã phương pháp: chữ hoa, gạch, bí danh; mã lạ → null", () => {
+  assert.equal(normalizeMethodCode("OLS"), "ols")
+  assert.equal(normalizeMethodCode(" PLS-SEM "), "pls_sem")
+  assert.equal(normalizeMethodCode("Fixed effects"), "fe")
+  assert.equal(normalizeMethodCode("t-test"), "ttest")
+  assert.equal(normalizeMethodCode("khong-co"), null)
+  assert.equal(normalizeMethodCode(""), null)
+  assert.equal(normalizeMethodCode(5), null)
+  assert.equal(normalizeMethodCode(null), null)
+})
+
+test("parseResearchContextInput: làm sạch, bỏ trùng, cắt độ dài, ép kiểu cỡ mẫu", () => {
+  const out = parseResearchContextInput({
+    researchQuestion: "  Tác động của X đến Y?  ",
+    independentVars: ["Giá", " giá ", "Chất lượng", "", 5],
+    dependentVars: ["Sự hài lòng"],
+    dataType: "cross_section",
+    dependentType: "continuous",
+    methods: ["OLS", "ols", "PLS-SEM"],
+    plannedData: "Khảo sát 300 khách hàng",
+    keywords: ["loyalty", "Loyalty", "ngân hàng"],
+    sampleSize: "300",
+    rác: "bị bỏ",
+  })
+  assert.ok(out)
+  assert.equal(out!.researchQuestion, "Tác động của X đến Y?")
+  assert.deepEqual(out!.independentVars, ["Giá", "Chất lượng"])
+  assert.deepEqual(out!.methods, ["ols", "pls_sem"])
+  assert.deepEqual(out!.keywords, ["loyalty", "ngân hàng"])
+  assert.equal(out!.sampleSize, 300)
+  assert.equal("rác" in out!, false)
+})
+
+test("parseResearchContextInput: rỗng → null; null/undefined → null", () => {
+  assert.equal(parseResearchContextInput(null), null)
+  assert.equal(parseResearchContextInput(undefined), null)
+  assert.equal(parseResearchContextInput({}), null)
+  assert.equal(parseResearchContextInput({ researchQuestion: "   ", methods: [] }), null)
+})
+
+test("parseResearchContextInput: từ chối đầu vào sai", () => {
+  const bad: unknown[] = [
+    "chuỗi",
+    [1],
+    { dataType: "linh tinh" },
+    { dependentType: "linh tinh" },
+    { methods: ["ols", "phuong-phap-la"] },
+    { methods: "ols" },
+    { independentVars: "a" },
+    { independentVars: Array.from({ length: 30 }, (_, i) => `v${i}`) },
+    { keywords: Array.from({ length: 20 }, (_, i) => `k${i}`) },
+    { researchQuestion: "x".repeat(601) },
+    { sampleSize: -3 },
+    { sampleSize: "abc" },
+    { sampleSize: 1e12 },
+    { methods: Array.from({ length: 13 }, (_, i) => METHOD_CATALOG[i].code) },
+  ]
+  for (const b of bad) assert.throws(() => parseResearchContextInput(b), ResearchContextValidationError, JSON.stringify(b).slice(0, 60))
+})
+
+test("normalizeResearchContext (đọc từ DB) không ném lỗi, bỏ mã/kiểu lạ", () => {
+  assert.deepEqual(normalizeResearchContext(null), {})
+  assert.deepEqual(normalizeResearchContext("x"), {})
+  const c = normalizeResearchContext({ methods: ["ols", "lạ"], dataType: "panel", dependentType: "nope", sampleSize: 0, independentVars: ["a"] })
+  assert.deepEqual(c, { methods: ["ols"], dataType: "panel", independentVars: ["a"] })
+  assert.equal(isEmptyResearchContext(normalizeResearchContext({})), true)
+})
+
+test("ký tự điều khiển và NUL bị loại khỏi chuỗi", () => {
+  const out = parseResearchContextInput({ researchQuestion: "Câu\u0000 hỏi\u0007?" })
+  assert.equal(out!.researchQuestion, "Câu hỏi?")
+})
+
+test("formatResearchContextForCentral: tiếng Việt gọn, ≤ 800 ký tự, rỗng khi chưa có gì", () => {
+  assert.equal(formatResearchContextForCentral(null), "")
+  assert.equal(formatResearchContextForCentral({ name: "A", research_context: null }), "")
+  const s = formatResearchContextForCentral({
+    name: "Lòng trung thành",
+    research_context: {
+      researchQuestion: "Chất lượng dịch vụ ảnh hưởng thế nào đến lòng trung thành?",
+      independentVars: ["Chất lượng dịch vụ"],
+      dependentVars: ["Lòng trung thành"],
+      dependentType: "continuous",
+      dataType: "cross_section",
+      sampleSize: 300,
+      methods: ["ols", "mediation"],
+      keywords: ["loyalty"],
+    },
+  })
+  assert.match(s, /Lòng trung thành/)
+  assert.match(s, /Câu hỏi:/)
+  assert.match(s, /cỡ mẫu dự kiến 300/)
+  assert.match(s, /OLS/)
+  assert.ok(s.length <= 800)
+  const long = formatResearchContextForCentral({
+    research_context: { researchQuestion: "q".repeat(600), plannedData: "d".repeat(600), independentVars: Array.from({ length: 20 }, (_, i) => `biến độc lập số ${i}`) },
+  })
+  assert.ok(long.length <= 800)
+  assert.ok(long.endsWith("…"))
+})

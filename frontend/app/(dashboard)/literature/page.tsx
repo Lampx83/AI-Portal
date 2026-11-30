@@ -1,0 +1,38 @@
+"use client"
+
+import { Suspense, useEffect } from "react"
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
+import { LiteratureSearchView } from "@/components/literature-search-view"
+import { useLanguage } from "@/contexts/language-context"
+
+function LiteratureGate() {
+  const { status } = useSession()
+  const router = useRouter()
+  const { t } = useLanguage()
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace("/login?callbackUrl=/literature")
+  }, [status, router])
+
+  if (status === "loading" || status === "unauthenticated") {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <p className="text-muted-foreground">{t("lit.searching")}</p>
+      </div>
+    )
+  }
+  return (
+    <div className="container max-w-5xl py-6">
+      <LiteratureSearchView />
+    </div>
+  )
+}
+
+export default function LiteraturePage() {
+  return (
+    <Suspense fallback={null}>
+      <LiteratureGate />
+    </Suspense>
+  )
+}
