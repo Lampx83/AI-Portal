@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
+import { openProfileDialog } from "@/components/profile-settings-view"
 import { useSession } from "next-auth/react"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,6 @@ function snoozedUntil(): number {
 export function ResearchProfileReminder({ threshold = 60 }: { threshold?: number }) {
   const { t } = useLanguage()
   const { status } = useSession()
-  const router = useRouter()
   const pathname = usePathname() || ""
   const [percent, setPercent] = useState<number | null>(null)
   const [hidden, setHidden] = useState(true)
@@ -77,7 +77,7 @@ export function ResearchProfileReminder({ threshold = 60 }: { threshold?: number
       <p className="pr-6 text-sm font-semibold">{t("rprofile.remind.title")}</p>
       <p className="mt-1 text-sm text-muted-foreground">{t("rprofile.remind.body").split("{percent}").join(String(percent))}</p>
       <div className="mt-3 flex gap-2">
-        <Button size="sm" onClick={() => router.push("/research-profile")}>
+        <Button size="sm" onClick={() => openProfileDialog("research")}>
           {t("rprofile.remind.now")}
         </Button>
         <Button size="sm" variant="ghost" onClick={later}>

@@ -18,7 +18,7 @@ import { signOut } from "next-auth/react"
 import { useStableSession } from "@/lib/use-stable-session"
 import { GUEST_USER_ID } from "@/lib/chat"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { ProfileSettingsView } from "@/components/profile-settings-view"
+import { ProfileSettingsView, OPEN_PROFILE_DIALOG_EVENT, openProfileDialog, type ProfileTab } from "@/components/profile-settings-view"
 import { NotificationsView } from "@/components/notifications-view"
 import { SystemSettingsView } from "@/components/system-settings-view"
 import { HelpGuideView } from "@/components/help-guide-view"
@@ -58,6 +58,17 @@ export function Header() {
 
     // Dialog state
     const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false)
+    const [profileDialogTab, setProfileDialogTab] = useState<ProfileTab>("personal")
+    // Mở hộp Hồ sơ từ nơi khác (vd. banner nhắc hồ sơ nghiên cứu) đúng tab được yêu cầu.
+    useEffect(() => {
+        const onOpen = (e: Event) => {
+            const tab = (e as CustomEvent<{ tab?: ProfileTab }>).detail?.tab
+            setProfileDialogTab(tab === "research" ? "research" : "personal")
+            setIsProfileDialogOpen(true)
+        }
+        window.addEventListener(OPEN_PROFILE_DIALOG_EVENT, onOpen)
+        return () => window.removeEventListener(OPEN_PROFILE_DIALOG_EVENT, onOpen)
+    }, [])
     const [isNotificationsDialogOpen, setIsNotificationsDialogOpen] = useState(false)
     const [isSettingsDialogOpen, setIsSettingsDialogOpen] = useState(false)
     const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false)
@@ -208,7 +219,7 @@ export function Header() {
                                     </DropdownMenuLabel>
                                     <DropdownMenuSeparator />
                                     {!branding?.hideMenuProfile && (
-                                    <DropdownMenuItem onClick={() => setIsProfileDialogOpen(true)}>
+                                    <DropdownMenuItem onClick={() => openProfileDialog("personal")}>
                                         <User className="mr-2 h-4 w-4" />
                                         <span>{t("header.profile")}</span>
                                     </DropdownMenuItem>
@@ -232,7 +243,7 @@ export function Header() {
                                                 <Search className="mr-2 h-4 w-4" />
                                                 <span>{t("pnav.literature")}</span>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => router.push("/research-profile")}>
+                                            <DropdownMenuItem onClick={() => openProfileDialog("research")}>
                                                 <UserCog className="mr-2 h-4 w-4" />
                                                 <span>{t("pnav.researchProfile")}</span>
                                             </DropdownMenuItem>
@@ -319,7 +330,7 @@ export function Header() {
                     <DialogTitle className="sr-only">{t("header.profile")}</DialogTitle>
                     <DialogDescription id="profile-dialog-desc" className="sr-only">{t("header.profile")}</DialogDescription>
                     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                        <ProfileSettingsView onSaveSuccess={() => setIsProfileDialogOpen(false)} />
+                        <ProfileSettingsView initialTab={profileDialogTab} onSaveSuccess={() => setIsProfileDialogOpen(false)} />
                     </div>
                 </DialogContent>
             </Dialog>

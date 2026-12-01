@@ -186,7 +186,7 @@ function FieldInput({
   )
 }
 
-export function ResearchProfileView() {
+export function ResearchProfileView({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, locale } = useLanguage()
   const pick = useCallback((vi: string, en: string) => (locale === "vi" ? vi : en), [locale])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -276,8 +276,8 @@ export function ResearchProfileView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">{t("rprofile.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("rprofile.subtitle")}</p>
+        {!embedded && <h1 className="text-2xl font-semibold">{t("rprofile.title")}</h1>}
+        <p className={`${embedded ? "" : "mt-1 "}text-sm text-muted-foreground`}>{t("rprofile.subtitle")}</p>
       </div>
 
       <Card>
