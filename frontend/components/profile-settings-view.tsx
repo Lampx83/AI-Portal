@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -13,8 +13,18 @@ import { User, Target, Plus, X } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getProfile, getDepartments, patchProfile, type UserProfile, type Department } from "@/lib/api/users"
 import { useLanguage } from "@/contexts/language-context"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ResearchProfileView } from "@/components/research-profile-view"
 
-type ProfileSettingsViewProps = { onSaveSuccess?: () => void }
+export type ProfileTab = "personal" | "research"
+
+/** Sự kiện toàn cục để mở hộp Hồ sơ ở đúng tab (dùng từ header, banner nhắc hồ sơ…). */
+export const OPEN_PROFILE_DIALOG_EVENT = "open-profile-dialog"
+export function openProfileDialog(tab: ProfileTab = "personal") {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(OPEN_PROFILE_DIALOG_EVENT, { detail: { tab } }))
+}
+
+type ProfileSettingsViewProps = { onSaveSuccess?: () => void; initialTab?: ProfileTab }
 
 /** Giá trị sentinel cho "Chưa chọn" - Radix Select không cho phép value="" */
 const POSITION_NONE = "__none__"
@@ -32,9 +42,13 @@ const POSITION_OPTIONS: { value: string; labelKey: string }[] = [
   { value: "Giáo sư", labelKey: "profile.positionProf" },
 ]
 
-export function ProfileSettingsView({ onSaveSuccess }: ProfileSettingsViewProps) {
+export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettingsViewProps) {
   const { data: session } = useSession()
   const { t } = useLanguage()
+  const [tab, setTab] = useState<ProfileTab>(initialTab ?? "personal")
+  useEffect(() => {
+    if (initialTab) setTab(initialTab)
+  }, [initialTab])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -106,8 +120,25 @@ export function ProfileSettingsView({ onSaveSuccess }: ProfileSettingsViewProps)
   }
 
 
+  const renderTabs = (personal: ReactNode) => (
+    <Tabs value={tab} onValueChange={(v) => setTab(v as ProfileTab)} className="w-full">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="personal">{t("profile.personalInfo")}</TabsTrigger>
+          <TabsTrigger value="research">{t("rprofile.title")}</TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="personal" className="mt-0">{personal}</TabsContent>
+      <TabsContent value="research" className="mt-0">
+        <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+          <ResearchProfileView embedded />
+        </div>
+      </TabsContent>
+    </Tabs>
+  )
+
   if (loading) {
-    return (
+    return renderTabs(
       <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
         <p className="text-muted-foreground text-center py-8">{t("profile.loading")}</p>
       </div>
@@ -115,7 +146,7 @@ export function ProfileSettingsView({ onSaveSuccess }: ProfileSettingsViewProps)
   }
 
   if (error && !profile) {
-    return (
+    return renderTabs(
       <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
         <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-red-800 dark:text-red-200">
           {error}
@@ -124,7 +155,7 @@ export function ProfileSettingsView({ onSaveSuccess }: ProfileSettingsViewProps)
     )
   }
 
-  return (
+  return renderTabs(
     <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-4 mb-8">
