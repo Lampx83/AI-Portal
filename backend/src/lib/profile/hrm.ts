@@ -21,7 +21,7 @@
  * Quyền riêng tư: không log email/họ tên/khoá; thông báo lỗi không chứa URL.
  */
 import { getSetting } from "../settings"
-import type { ImportedProfile } from "./types"
+import type { ImportedProfile, ImportedWork } from "./types"
 import { foldText } from "./text"
 
 // ───────────────────────── cấu hình + client ─────────────────────────
@@ -186,6 +186,10 @@ export const HRM_PATHS = {
   trinhDo: "/api/HRMApi/Get_DanhSachTrinhDoChucDanh",
   donVi: "/api/HRMApi/Get_DanhSachDonVi",
   nckh: "/api/NCKHApi/Get_BaoCaoChiSoNCKH",
+  baiBao: "/api/NCKHApi/Get_BaiBao",
+  hoiThao: "/api/NCKHApi/Get_BaiVietHoiThao",
+  deTai: "/api/NCKHApi/Get_DeTai",
+  sach: "/api/NCKHApi/Get_GiaoTrinhSach",
 } as const
 
 export type HrmRow = Record<string, unknown>
@@ -201,6 +205,27 @@ export const fetchNckh = (cfg: HrmConfig, period: { from: string; to: string }, 
     { method: "POST", body: { ngayBatDau: `${period.from}T00:00:00`, ngayKetThuc: `${period.to}T23:59:59` } },
     deps
   )
+
+export interface WorksInput {
+  baiBao?: HrmRow[]
+  hoiThao?: HrmRow[]
+  deTai?: HrmRow[]
+  sach?: HrmRow[]
+}
+
+/** Nạp bốn danh sách công trình; danh sách nào lỗi thì bỏ qua (dữ liệu phụ). */
+export async function fetchWorks(cfg: HrmConfig, period: { from: string; to: string }, deps?: HrmDeps): Promise<WorksInput> {
+  const body = { ngayBatDau: `${period.from}T00:00:00`, ngayKetThuc: `${period.to}T23:59:59` }
+  const out: WorksInput = {}
+  for (const k of ["baiBao", "hoiThao", "deTai", "sach"] as const) {
+    try {
+      out[k] = await hrmRequest(cfg, HRM_PATHS[k], { method: "POST", body }, deps)
+    } catch {
+      /* bỏ qua danh sách này */
+    }
+  }
+  return out
+}
 
 // ───────────────────────── hàm thuần: chuẩn hoá + ánh xạ ─────────────────────────
 
@@ -237,7 +262,68 @@ export function isLecturerTitle(title: string | undefined): boolean {
   return !!title && foldText(title).includes("giang vien")
 }
 
+export const MAX_WORKS = 12
+
+/** Chuỗi "Họ tên (mã) - vai trò, …" → các thành viên có mã. */
+export function parseMembers(v: unknown): { name: string; code: string }[] {
+  if (typeof v !== "string") return []
+  return [...v.matchAll(/(?:^|,)\s*([^,()]+?)\s*\(([^()]{1,20})\)/g)].map((m) => ({ name: m[1].trim(), code: m[2].trim() }))
+}
+
+const WORK_SOURCES = [
+  { key: "baiBao", kind: "article", title: "TenBaiBao", venue: "TenTapChi", date: "NgayCongBo" },
+  { key: "hoiThao", kind: "conference", title: "TenBaiViet", venue: "TenHoiThao", date: "NgayCongBo" },
+  { key: "deTai", kind: "project", title: "TenDeTai", venue: "", date: "NgayBatDau" },
+  { key: "sach", kind: "book", title: "TenSach", venue: "", date: "ThoiGianXuatBan" },
+] as const
+
+/** "dd/mm/yyyy" hoặc "mm/yyyy" → { year, order }. */
+function workDate(v: unknown): { year?: number; order: number } {
+  const m = typeof v === "string" ? v.match(/(?:(\d{1,2})\/)?(?:(\d{1,2})\/)?((?:19|20)\d\d)/) : null
+  if (!m) return { order: 0 }
+  const day = m[2] ? Number(m[1]) : 1
+  const month = Number(m[2] ?? m[1] ?? 1)
+  return { year: Number(m[3]), order: Number(m[3]) * 10000 + month * 100 + day }
+}
+
+/**
+ * Công trình theo mã viên chức. Chỉ gắn khi KHỚP CẢ mã và họ tên (tên trong danh sách thành viên có thể kèm học vị phía trước).
+ */
+export function buildWorksByCode(input: WorksInput, vienChuc: HrmRow[]): Map<string, { items: ImportedWork[]; total: number }> {
+  const names = new Map<string, string>()
+  for (const r of vienChuc) {
+    const c = normCode(r.MaQuanLy)
+    if (c) names.set(c, foldText(r.HoTen))
+  }
+  const acc = new Map<string, Map<string, ImportedWork & { order: number }>>()
+  for (const src of WORK_SOURCES) {
+    for (const row of input[src.key] ?? []) {
+      const title = str(row[src.title], 200)
+      if (!title) continue
+      const d = workDate(row[src.date])
+      const venue = src.venue ? str(row[src.venue], 150) : undefined
+      for (const mem of parseMembers(row.ThanhVien)) {
+        const code = normCode(mem.code)
+        const full = names.get(code)
+        const n = foldText(mem.name)
+        if (!full || !(n === full || n.endsWith(` ${full}`))) continue
+        const mine = acc.get(code) ?? new Map<string, ImportedWork & { order: number }>()
+        const key = `${src.kind}:${foldText(title)}`
+        if (!mine.has(key)) mine.set(key, { kind: src.kind, title, ...(venue ? { venue } : {}), ...(d.year ? { year: d.year } : {}), order: d.order })
+        acc.set(code, mine)
+      }
+    }
+  }
+  const out = new Map<string, { items: ImportedWork[]; total: number }>()
+  for (const [code, m] of acc) {
+    const sorted = [...m.values()].sort((a, b) => b.order - a.order)
+    out.set(code, { total: sorted.length, items: sorted.slice(0, MAX_WORKS).map(({ order: _order, ...w }) => w) })
+  }
+  return out
+}
+
 export interface HrmInput {
+  works?: WorksInput
   vienChuc: HrmRow[]
   trinhDo?: HrmRow[]
   donVi?: HrmRow[]
@@ -255,6 +341,8 @@ export interface HrmDirectoryStats {
   nckhMatched: number
   /** Số bản ghi NCKH trùng mã nhưng lệch họ tên → không gắn. */
   nckhNameMismatch: number
+  /** Số người được gắn ít nhất một công trình. */
+  withWorks: number
 }
 
 export interface HrmDirectory {
@@ -277,7 +365,7 @@ function personKey(r: HrmRow): string {
  * Ghép theo EMAIL chính xác (không phân biệt hoa/thường, cắt khoảng trắng); không ghép theo tên.
  */
 export function buildHrmDirectory(input: HrmInput): HrmDirectory {
-  const stats: HrmDirectoryStats = { staff: input.vienChuc.length, withEmail: 0, ambiguousEmails: 0, trinhDoMatched: 0, nckhMatched: 0, nckhNameMismatch: 0 }
+  const stats: HrmDirectoryStats = { staff: input.vienChuc.length, withEmail: 0, ambiguousEmails: 0, trinhDoMatched: 0, nckhMatched: 0, nckhNameMismatch: 0, withWorks: 0 }
 
   // đơn vị: tra theo tên (bỏ dấu) và theo mã
   const unitByName = new Map<string, HrmRow>()
@@ -323,6 +411,8 @@ export function buildHrmDirectory(input: HrmInput): HrmDirectory {
     if (arr) arr.push(r)
     else byEmailRows.set(e, [r])
   }
+
+  const worksByCode = input.works ? buildWorksByCode(input.works, input.vienChuc) : null
 
   const out = new Map<string, ImportedProfile>()
   for (const [email, rows] of byEmailRows) {
@@ -371,6 +461,12 @@ export function buildHrmDirectory(input: HrmInput): HrmDirectory {
           stats.nckhNameMismatch++
         }
       }
+    }
+    const w = code ? worksByCode?.get(code) : undefined
+    if (w) {
+      imp.works = w.items
+      imp.worksTotal = w.total
+      stats.withWorks++
     }
     out.set(email, imp)
   }

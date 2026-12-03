@@ -161,6 +161,7 @@ router.get("/config", adminOnly, async (req: Request, res: Response) => {
           addItemKeys({ key: "STUDENT_API_BASE_URL", value: getSetting("STUDENT_API_BASE_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_API_BASE_URL }),
           addItemKeys({ key: "STUDENT_API_KEY", value: mask(!!getSetting("STUDENT_API_KEY")), descriptionKey: CONFIG_KEYS.desc.STUDENT_API_KEY, secret: true }),
           addItemKeys({ key: "STUDENT_API_AUTH_HEADER", value: getSetting("STUDENT_API_AUTH_HEADER") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_API_AUTH_HEADER }),
+          addItemKeys({ key: "STUDENT_EMAIL_DOMAIN", value: getSetting("STUDENT_EMAIL_DOMAIN") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_EMAIL_DOMAIN }),
           addItemKeys({ key: "STUDENT_FIELD_MAP", value: getSetting("STUDENT_FIELD_MAP") || notSet, descriptionKey: CONFIG_KEYS.desc.STUDENT_FIELD_MAP }),
           addItemKeys({ key: "SEMANTIC_SCHOLAR_API_KEY", value: mask(!!getSetting("SEMANTIC_SCHOLAR_API_KEY")), descriptionKey: CONFIG_KEYS.desc.SEMANTIC_SCHOLAR_API_KEY, secret: true }),
           addItemKeys({ key: "OPENALEX_API_KEY", value: mask(!!getSetting("OPENALEX_API_KEY")), descriptionKey: CONFIG_KEYS.desc.OPENALEX_API_KEY, secret: true }),

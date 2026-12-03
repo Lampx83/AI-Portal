@@ -17,6 +17,14 @@ export interface ImportedPublications {
   q1q2: number
 }
 
+/** Một công trình khoa học lấy từ dữ liệu nghiên cứu của HRM. */
+export interface ImportedWork {
+  kind: "article" | "conference" | "project" | "book"
+  title: string
+  venue?: string
+  year?: number
+}
+
 /** Dữ liệu nhập chuẩn hoá (cột user_research_profiles.imported). Mọi trường đều tuỳ chọn. */
 export interface ImportedProfile {
   role: ProfileRole
@@ -39,6 +47,10 @@ export interface ImportedProfile {
   /** Tình trạng làm việc nguyên văn từ HRM (TinhTrang). */
   employmentStatus?: string
   publications?: ImportedPublications
+  /** Công trình mới nhất (tối đa 12). */
+  works?: ImportedWork[]
+  /** Tổng số công trình tìm được trong khoảng thời gian đã nạp. */
+  worksTotal?: number
   /** Trường mở rộng của sinh viên (khoa, ngành, khoá, hệ…) khi API sinh viên được nối. */
   student?: Record<string, string>
 }

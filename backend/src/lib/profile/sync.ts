@@ -1,5 +1,6 @@
 /**
- * Đồng bộ hồ sơ người dùng từ nguồn ngoài (HRM cho giảng viên/viên chức; API sinh viên: chờ tài liệu).
+ * Đồng bộ hồ sơ người dùng từ nguồn ngoài (HRM cho giảng viên/viên chức; API sinh viên cho người học).
+ * CHỈ đồng bộ tài khoản đã đăng nhập qua SSO (users.sso_provider): email của tài khoản khác chưa được xác minh.
  *
  *  - syncUserProfile(userIdOrEmail): gọi khi đăng nhập (KHÔNG chặn — dùng syncUserProfileInBackground). Dùng danh bạ HRM đã
  *    nạp sẵn trong bộ nhớ (TTL 6 giờ), không gọi HRM mỗi lần có người đăng nhập.
@@ -22,6 +23,7 @@ import {
   fetchNckh,
   fetchTrinhDo,
   fetchVienChuc,
+  fetchWorks,
   getHrmConfig,
   normEmail,
   userFillFromImported,
@@ -30,7 +32,7 @@ import {
   type HrmDirectory,
   type HrmDirectoryStats,
 } from "./hrm"
-import { getStudentSource } from "./students"
+import { StudentApiError, getStudentApiState, getStudentSource, getStudentSourceConfig, studentFieldsToImported, studentIdFromEmail, type StudentApiState } from "./students"
 import type { ImportedProfile } from "./types"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -42,6 +44,13 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000
 /** Giờ (giờ Việt Nam) bắt đầu cho phép chạy đồng bộ định kỳ trong ngày. */
 export const SYNC_FROM_HOUR_VN = 2
 const WRITE_CHUNK = 500
+/** Công trình khoa học nạp từ 1/1 của (năm hiện tại − 5). */
+const WORKS_YEARS = 5
+const STUDENT_REFRESH_DAYS = 7
+const STUDENT_BATCH_LIMIT = 3000
+const STUDENT_CONCURRENCY = 4
+const STUDENT_MAX_CONSECUTIVE_ERRORS = 20
+const SSO_ONLY = "COALESCE(u.sso_provider, '') <> ''"
 
 export function isProfileSyncEnabled(): boolean {
   const v = getSetting("profile_sync_enabled").trim().toLowerCase()
@@ -64,7 +73,8 @@ export async function loadHrmDirectory(
   } catch {
     nckh = undefined
   }
-  const dir = buildHrmDirectory({ vienChuc, trinhDo, donVi, nckh, period: nckh ? period : undefined })
+  const works = await fetchWorks(cfg, { from: `${now.getUTCFullYear() - WORKS_YEARS}-01-01`, to: period.to }, deps)
+  const dir = buildHrmDirectory({ vienChuc, trinhDo, donVi, nckh, period: nckh ? period : undefined, works })
   return { dir, nckhFetched: !!nckh }
 }
 
@@ -119,11 +129,11 @@ async function writeImported(client: { query: (q: string, p?: unknown[]) => Prom
     const ids = chunk.map((e) => e.userId)
     const r = await client.query(
       `INSERT INTO ai_portal.user_research_profiles (user_id, imported, imported_source, imported_at, updated_at)
-       SELECT x.user_id, x.imp::jsonb, 'hrm', now(), now()
-         FROM unnest($1::uuid[], $2::text[]) AS x(user_id, imp)
+       SELECT x.user_id, x.imp::jsonb, x.src, now(), now()
+         FROM unnest($1::uuid[], $2::text[], $3::text[]) AS x(user_id, imp, src)
        ON CONFLICT (user_id) DO UPDATE
-         SET imported = EXCLUDED.imported, imported_source = 'hrm', imported_at = now(), updated_at = now()`,
-      [ids, chunk.map((e) => JSON.stringify(e.imported))]
+         SET imported = EXCLUDED.imported, imported_source = EXCLUDED.imported_source, imported_at = now(), updated_at = now()`,
+      [ids, chunk.map((e) => JSON.stringify(e.imported)), chunk.map((e) => e.imported.source)]
     )
     upserted += r.rowCount ?? 0
     const fills = chunk.map((e) => userFillFromImported(e.imported))
@@ -150,10 +160,11 @@ async function matchUsers(dir: HrmDirectory): Promise<MatchedEntry[]> {
   const emails = [...dir.byEmail.keys()]
   if (!emails.length) return []
   const r = await query<{ id: string; email: string }>(
-    `SELECT id::text AS id, lower(btrim(email::text)) AS email
-       FROM ai_portal.users
-      WHERE lower(btrim(email::text)) = ANY($1::text[])
-        AND id NOT IN ($2::uuid, $3::uuid)`,
+    `SELECT u.id::text AS id, lower(btrim(u.email::text)) AS email
+       FROM ai_portal.users u
+      WHERE lower(btrim(u.email::text)) = ANY($1::text[])
+        AND u.id NOT IN ($2::uuid, $3::uuid)
+        AND ${SSO_ONLY}`,
     [emails, GUEST_USER_ID, SYSTEM_USER_ID]
   )
   const out: MatchedEntry[] = []
@@ -166,21 +177,22 @@ async function matchUsers(dir: HrmDirectory): Promise<MatchedEntry[]> {
 
 // ───────────────────────── đồng bộ một người (khi đăng nhập) ─────────────────────────
 
-export type SyncUserStatus = "synced" | "no_match" | "not_configured" | "disabled" | "recent" | "not_found" | "error"
+export type SyncUserStatus = "synced" | "no_match" | "not_configured" | "disabled" | "recent" | "not_found" | "unverified" | "error"
 
 /**
  * Đồng bộ hồ sơ cho MỘT người dùng (theo id hoặc email). Không bao giờ ném lỗi.
- * Dùng danh bạ HRM đã nạp trong bộ nhớ; bỏ qua nếu đã nhập trong 24 giờ qua (trừ khi force).
+ * Email sinh viên → API sinh viên; còn lại → danh bạ HRM đã nạp trong bộ nhớ. Bỏ qua nếu đã nhập trong 24 giờ qua (trừ khi force).
  */
 export async function syncUserProfile(userIdOrEmail: string, opts: { force?: boolean } = {}): Promise<SyncUserStatus> {
   try {
     if (!isProfileSyncEnabled()) return "disabled"
-    if (!getHrmConfig()) return "not_configured"
+    const studentReady = getStudentApiState() === "ready"
+    if (!getHrmConfig() && !studentReady) return "not_configured"
     const who = String(userIdOrEmail ?? "").trim()
     if (!who) return "not_found"
     const isId = UUID_RE.test(who)
-    const u = await query<{ id: string; email: string; imported_at: Date | null; imported_source: string | null }>(
-      `SELECT u.id::text AS id, lower(btrim(u.email::text)) AS email, p.imported_at, p.imported_source
+    const u = await query<{ id: string; email: string; imported_at: Date | null; verified: boolean }>(
+      `SELECT u.id::text AS id, lower(btrim(u.email::text)) AS email, p.imported_at, ${SSO_ONLY} AS verified
          FROM ai_portal.users u
          LEFT JOIN ai_portal.user_research_profiles p ON p.user_id = u.id
         WHERE ${isId ? "u.id = $1::uuid" : "lower(btrim(u.email::text)) = $1"} LIMIT 1`,
@@ -189,17 +201,83 @@ export async function syncUserProfile(userIdOrEmail: string, opts: { force?: boo
     const row = u.rows[0]
     if (!row) return "not_found"
     if (row.id === GUEST_USER_ID || row.id === SYSTEM_USER_ID) return "not_found"
-    if (!opts.force && row.imported_source === "hrm" && row.imported_at && Date.now() - new Date(row.imported_at).getTime() < RECENT_MS) return "recent"
-    const dir = await getHrmDirectoryCached()
-    if (!dir) return "error"
-    const imp = dir.byEmail.get(row.email)
+    if (!row.verified) return "unverified"
+    if (!opts.force && row.imported_at && Date.now() - new Date(row.imported_at).getTime() < RECENT_MS) return "recent"
+
+    let imp: ImportedProfile | undefined
+    if (studentReady && isStudentEmail(row.email)) {
+      const f = await getStudentSource()!.fetchByEmail(row.email)
+      imp = f ? studentFieldsToImported(f) : undefined
+    } else {
+      if (!getHrmConfig()) return "no_match"
+      const dir = await getHrmDirectoryCached()
+      if (!dir) return "error"
+      imp = dir.byEmail.get(row.email)
+    }
     if (!imp) return "no_match"
-    await withTransaction((client) => writeImported(client, [{ userId: row.id, imported: imp }]))
+    const found = imp
+    await withTransaction((client) => writeImported(client, [{ userId: row.id, imported: found }]))
     return "synced"
   } catch (e) {
     console.warn("[profile-sync] syncUserProfile lỗi:", (e as { code?: string })?.code || (e as Error)?.name || "unknown")
     return "error"
   }
+}
+
+function isStudentEmail(email: string): boolean {
+  const cfg = getStudentSourceConfig()
+  return !!cfg && !!studentIdFromEmail(email, cfg.emailDomain)
+}
+
+export interface StudentSyncStats {
+  state: StudentApiState
+  candidates: number
+  matched: number
+  notFound: number
+  errors: number
+}
+
+/** Đồng bộ người học: chỉ tài khoản SSO đúng tên miền, chưa nhập hoặc đã cũ hơn một tuần. */
+export async function syncStudents(): Promise<StudentSyncStats> {
+  const stats: StudentSyncStats = { state: getStudentApiState(), candidates: 0, matched: 0, notFound: 0, errors: 0 }
+  const source = getStudentSource()
+  const domain = getStudentSourceConfig()?.emailDomain
+  if (stats.state !== "ready" || !source || !domain) return stats
+  const r = await query<{ id: string; email: string }>(
+    `SELECT u.id::text AS id, lower(btrim(u.email::text)) AS email
+       FROM ai_portal.users u
+       LEFT JOIN ai_portal.user_research_profiles p ON p.user_id = u.id
+      WHERE split_part(lower(btrim(u.email::text)), '@', 2) = $1
+        AND split_part(lower(btrim(u.email::text)), '@', 1) ~ '^[0-9]{6,12}$'
+        AND u.id NOT IN ($2::uuid, $3::uuid)
+        AND ${SSO_ONLY}
+        AND (p.imported_at IS NULL OR p.imported_at < now() - ($4::int * interval '1 day'))
+      ORDER BY p.imported_at NULLS FIRST
+      LIMIT $5`,
+    [domain, GUEST_USER_ID, SYSTEM_USER_ID, STUDENT_REFRESH_DAYS, STUDENT_BATCH_LIMIT]
+  )
+  stats.candidates = r.rows.length
+  const found: MatchedEntry[] = []
+  let next = 0
+  let consecutive = 0
+  const worker = async () => {
+    while (next < r.rows.length && consecutive < STUDENT_MAX_CONSECUTIVE_ERRORS) {
+      const row = r.rows[next++]
+      try {
+        const f = await source.fetchByEmail(row.email)
+        consecutive = 0
+        if (f) found.push({ userId: row.id, imported: studentFieldsToImported(f) })
+        else stats.notFound++
+      } catch (e) {
+        stats.errors++
+        consecutive = e instanceof StudentApiError && e.code === "auth" ? STUDENT_MAX_CONSECUTIVE_ERRORS : consecutive + 1
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: STUDENT_CONCURRENCY }, worker))
+  if (found.length) await withTransaction((client) => writeImported(client, found))
+  stats.matched = found.length
+  return stats
 }
 
 /** Gọi không chặn (đăng nhập): bắn rồi quên, mọi lỗi đã được nuốt. */
@@ -214,7 +292,7 @@ export interface SyncStats extends HrmDirectoryStats {
   matched: number
   upserted: number
   usersUpdated: number
-  students: "not_configured" | "pending_docs"
+  students: StudentSyncStats
   durationMs: number
 }
 
@@ -245,47 +323,58 @@ async function recordRun(startedAt: Date, trigger: string, status: string, stats
   }
 }
 
+const EMPTY_HRM_STATS: HrmDirectoryStats = { staff: 0, withEmail: 0, ambiguousEmails: 0, trinhDoMatched: 0, nckhMatched: 0, nckhNameMismatch: 0, withWorks: 0 }
+
 async function runSyncAll(trigger: string): Promise<SyncSummary> {
   const startedAt = new Date()
   const base = { trigger, startedAt: startedAt.toISOString() }
   const done = (s: Omit<SyncSummary, "trigger" | "startedAt" | "finishedAt">): SyncSummary => ({ ...base, finishedAt: new Date().toISOString(), ...s })
 
   const cfg = getHrmConfig()
-  if (!cfg) return done({ status: "not_configured" })
+  if (!cfg && getStudentApiState() !== "ready") return done({ status: "not_configured" })
 
-  let loaded: Awaited<ReturnType<typeof loadHrmDirectory>>
-  try {
-    loaded = await loadHrmDirectory(cfg)
-  } catch (e) {
-    const err = describeHrmError(e)
-    await recordRun(startedAt, trigger, "error", {}, `${err.code}${err.status ? ` ${err.status}` : ""}`)
-    return done({ status: "error", error: { code: err.code, message: err.message } })
+  let hrmError: { code: string; message: string } | null = null
+  let loaded: Awaited<ReturnType<typeof loadHrmDirectory>> | null = null
+  if (cfg) {
+    try {
+      loaded = await loadHrmDirectory(cfg)
+      dirCache = { at: Date.now(), dir: loaded.dir }
+      dirFailedAt = 0
+    } catch (e) {
+      const err = describeHrmError(e)
+      hrmError = { code: `${err.code}${err.status ? ` ${err.status}` : ""}`, message: err.message }
+    }
   }
-  dirCache = { at: Date.now(), dir: loaded.dir }
-  dirFailedAt = 0
 
   try {
-    const matched = await matchUsers(loaded.dir)
-    const result = await withTransaction(async (client) => {
-      const lock: { rows: { ok: boolean }[] } = await client.query(`SELECT pg_try_advisory_xact_lock($1) AS ok`, [ADVISORY_LOCK_KEY])
-      if (!lock.rows[0]?.ok) return null // bản sao backend khác đang đồng bộ
-      return writeImported(client, matched)
-    })
-    if (!result) return done({ status: "locked" })
+    let matched = 0
+    let result = { upserted: 0, usersUpdated: 0 }
+    if (loaded) {
+      const entries = await matchUsers(loaded.dir)
+      const written = await withTransaction(async (client) => {
+        const lock: { rows: { ok: boolean }[] } = await client.query(`SELECT pg_try_advisory_xact_lock($1) AS ok`, [ADVISORY_LOCK_KEY])
+        if (!lock.rows[0]?.ok) return null // bản sao backend khác đang đồng bộ
+        return writeImported(client, entries)
+      })
+      if (!written) return done({ status: "locked" })
+      matched = entries.length
+      result = written
+    }
+    const students = await syncStudents()
     const stats: SyncStats = {
-      ...loaded.dir.stats,
-      nckhFetched: loaded.nckhFetched,
-      matched: matched.length,
+      ...(loaded?.dir.stats ?? EMPTY_HRM_STATS),
+      nckhFetched: loaded?.nckhFetched ?? false,
+      matched,
       upserted: result.upserted,
       usersUpdated: result.usersUpdated,
-      students: getStudentSource() ? "pending_docs" : "not_configured",
+      students,
       durationMs: Date.now() - startedAt.getTime(),
     }
-    await recordRun(startedAt, trigger, "ok", stats, null)
+    await recordRun(startedAt, trigger, hrmError ? "error" : "ok", stats, hrmError?.code ?? null)
     console.log(
-      `[profile-sync] xong (${trigger}): ${stats.staff} viên chức HRM, ghép được ${stats.matched}, cập nhật hồ sơ ${stats.upserted}, điền bổ sung users ${stats.usersUpdated}`
+      `[profile-sync] xong (${trigger}): ${stats.staff} viên chức HRM, ghép được ${stats.matched}; người học ghép được ${students.matched}/${students.candidates}, lỗi ${students.errors}`
     )
-    return done({ status: "ok", stats })
+    return done(hrmError ? { status: "error", stats, error: hrmError } : { status: "ok", stats })
   } catch (e) {
     const code = (e as { code?: string })?.code || "db_error"
     console.warn("[profile-sync] ghi CSDL lỗi:", code)
@@ -310,7 +399,7 @@ export interface SyncStatus {
   configured: boolean
   enabled: boolean
   running: boolean
-  studentApi: "not_configured" | "pending_docs"
+  studentApi: StudentApiState
   directoryLoadedAt: string | null
   profilesImported: number
   lastRun: { startedAt: string; finishedAt: string | null; trigger: string; status: string; stats: unknown; error: string | null } | null
@@ -331,10 +420,10 @@ export async function getSyncStatus(): Promise<SyncStatus> {
     /* bảng chưa có (chưa chạy migration 028) */
   }
   return {
-    configured: !!getHrmConfig(),
+    configured: !!getHrmConfig() || getStudentApiState() === "ready",
     enabled: isProfileSyncEnabled(),
     running: isSyncRunning(),
-    studentApi: getStudentSource() ? "pending_docs" : "not_configured",
+    studentApi: getStudentApiState(),
     directoryLoadedAt: dirCache ? new Date(dirCache.at).toISOString() : null,
     profilesImported,
     lastRun,
@@ -352,7 +441,7 @@ async function alreadySyncedToday(vnDate: string): Promise<boolean> {
 
 /** Một lượt kiểm tra của tác vụ nền (xuất để test/chạy tay). Trả true nếu đã chạy đồng bộ. */
 export async function runProfileSyncTick(now: Date = new Date()): Promise<boolean> {
-  if (!isProfileSyncEnabled() || !getHrmConfig()) return false
+  if (!isProfileSyncEnabled() || (!getHrmConfig() && getStudentApiState() !== "ready")) return false
   const vn = vnNow(now)
   if (vn.hour < SYNC_FROM_HOUR_VN) return false
   if (await alreadySyncedToday(vn.date)) return false

@@ -4,8 +4,8 @@
  */
 import type { InterestItem, PersonalContext } from "../personalization/types"
 import { CATALOG_FIELDS, getCatalogField } from "./catalog"
-import { foldText } from "./text"
-import type { DeclaredProfile, ProfileRole, ResearchProfile } from "./types"
+import { cleanText, foldText } from "./text"
+import type { DeclaredProfile, ImportedProfile, ProfileRole, ResearchProfile } from "./types"
 
 export type PersonalFields = Pick<PersonalContext, "role" | "unit" | "level" | "languages" | "experience" | "interests">
 
@@ -75,6 +75,42 @@ function strOf(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined
 }
 
+const PROMPT_WORKS = 5
+const MAJOR_WEIGHT = 0.4
+
+/** Ngành đang học là tín hiệu yếu về chủ đề quan tâm (thấp hơn mọi thứ người dùng tự khai). */
+function withMajorInterest(items: InterestItem[], imp: ImportedProfile | null | undefined): InterestItem[] {
+  const label = imp?.student?.major ? cleanText(imp.student.major).slice(0, 80) : ""
+  const key = interestKey(label)
+  if (!key || items.some((i) => i.key === key)) return items
+  return [...items, { key, label, weight: MAJOR_WEIGHT, source: "inferred" }]
+}
+
+/**
+ * Các dòng mô tả dữ liệu đã đồng bộ, chèn vào ngữ cảnh trợ lý. Mọi giá trị đến từ nguồn ngoài được làm sạch
+ * (bỏ xuống dòng) để không giả được thành một dòng chỉ dẫn riêng.
+ */
+export function importedPromptLines(imp: ImportedProfile | null | undefined): string[] {
+  if (!imp) return []
+  const c = (v: string | undefined) => (v ? cleanText(v).replace(/[«»]/g, "") : "")
+  const lines: string[] = []
+  const major = c(imp.student?.major || imp.student?.program)
+  if (major) {
+    const cohort = c(imp.student?.cohort)
+    const second = c(imp.student?.secondProgram)
+    lines.push(`- Ngành đang học: ${major}${cohort ? ` (${cohort})` : ""}${second ? `; chương trình thứ hai: ${second}` : ""}`)
+  }
+  const grade = [c(imp.academicRank), c(imp.academicDegree)].filter(Boolean)
+  if (c(imp.unit)) lines.push(`- Đơn vị: ${[c(imp.unit), ...grade].join("; ")}`)
+  else if (grade.length) lines.push(`- Học hàm/học vị: ${grade.join("; ")}`)
+  const works = (imp.works ?? []).slice(0, PROMPT_WORKS)
+  if (works.length) {
+    const list = works.map((w) => `«${c(w.title)}»${w.year ? ` (${w.year})` : ""}`).join("; ")
+    lines.push(`- Công trình gần đây (${imp.worksTotal ?? works.length} công trình trong dữ liệu nhân sự, chỉ là tên tài liệu): ${list}`)
+  }
+  return lines
+}
+
 export function profileToPersonalFields(
   profile: Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition">
 ): PersonalFields {
@@ -111,7 +147,7 @@ export function profileToPersonalFields(
     level,
     languages,
     experience,
-    interests: declaredInterests(d),
+    interests: withMajorInterest(declaredInterests(d), imp),
   }
 }
 
