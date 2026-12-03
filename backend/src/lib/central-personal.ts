@@ -4,6 +4,7 @@
  */
 import { query } from "./db"
 import { getResearchProfile, profileToPersonalFields } from "./profile"
+import { importedPromptLines } from "./profile/personal"
 import { getInterestsForContext } from "./interests/store"
 
 const EXPERIENCE_LABELS: Record<string, string> = {
@@ -31,6 +32,8 @@ export async function buildCentralPersonalLines(userId: string): Promise<string[
     if (profile) {
       const f = profileToPersonalFields(profile)
       if (f.level) lines.push(`- Vai trò/trình độ: ${LEVEL_LABELS[f.level] ?? f.level}`)
+      else if (f.role === "student") lines.push("- Vai trò/trình độ: sinh viên/người học")
+      lines.push(...importedPromptLines(profile.imported))
       const exp = Object.entries(EXPERIENCE_LABELS)
         .map(([k, label]) => (f.experience[k] ? `${label}: ${f.experience[k]}` : ""))
         .filter(Boolean)

@@ -63,7 +63,15 @@ function ImportedCard({ profile }: { profile: MyResearchProfile }) {
       const p = imp.publications
       rows.push([t("rprofile.system.pubs"), fill(t("rprofile.system.pubsValue"), { count: p.count, q: p.q1q2, from: p.periodFrom.slice(0, 4), to: p.periodTo.slice(0, 4) })])
     }
-    if (imp.student) rows.push([t("rprofile.system.studentExtra"), Object.values(imp.student).join(" · ")])
+    if (imp.student) {
+      const { major, program, cohort, secondProgram, ...rest } = imp.student
+      if (major) rows.push([t("rprofile.system.major"), major])
+      if (cohort) rows.push([t("rprofile.system.cohort"), cohort])
+      if (program) rows.push([t("rprofile.system.program"), program])
+      if (secondProgram) rows.push([t("rprofile.system.secondProgram"), secondProgram])
+      const other = Object.values(rest)
+      if (other.length) rows.push([t("rprofile.system.studentExtra"), other.join(" · ")])
+    }
   }
   const sourceKey = profile.importedSource ? `rprofile.system.source.${profile.importedSource}` : ""
   const syncedAt = profile.importedAt ? new Date(profile.importedAt).toLocaleDateString(DATE_LOCALE[locale] ?? "en-US") : ""
@@ -92,6 +100,24 @@ function ImportedCard({ profile }: { profile: MyResearchProfile }) {
                 </div>
               ))}
             </dl>
+            {imp?.works && imp.works.length > 0 && (
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-muted-foreground">
+                  {fill(t("rprofile.system.works"), { shown: imp.works.length, total: imp.worksTotal ?? imp.works.length })}
+                </summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {imp.works.map((w, i) => (
+                    <li key={i}>
+                      {w.title}
+                      <span className="text-muted-foreground">
+                        {" — "}
+                        {[t(`rprofile.system.work.${w.kind}`), w.venue, w.year].filter(Boolean).join(", ")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <p className="mt-3 text-xs text-muted-foreground">
               {sourceKey ? t(sourceKey) : ""}
               {syncedAt ? ` · ${fill(t("rprofile.system.syncedAt"), { date: syncedAt })}` : ""}

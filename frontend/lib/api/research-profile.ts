@@ -44,6 +44,13 @@ export interface Catalog {
 export type DeclaredValue = string | string[] | number
 export type DeclaredProfile = Record<string, DeclaredValue>
 
+export interface ImportedWork {
+  kind: "article" | "conference" | "project" | "book"
+  title: string
+  venue?: string
+  year?: number
+}
+
 export interface ImportedProfile {
   role: ProfileRole
   source: string
@@ -56,6 +63,8 @@ export interface ImportedProfile {
   employeeCode?: string
   employmentStatus?: string
   publications?: { periodFrom: string; periodTo: string; count: number; q1q2: number }
+  works?: ImportedWork[]
+  worksTotal?: number
   student?: Record<string, string>
 }
 
@@ -112,6 +121,8 @@ export const saveMyDeclared = (declared: Record<string, DeclaredValue | null>) =
 
 // ───────────── quản trị đồng bộ HRM ─────────────
 
+export type StudentApiState = "not_configured" | "pending_docs" | "ready"
+
 export interface SyncStats {
   staff: number
   withEmail: number
@@ -123,7 +134,7 @@ export interface SyncStats {
   matched: number
   upserted: number
   usersUpdated: number
-  students: "not_configured" | "pending_docs"
+  students: { state: StudentApiState; candidates: number; matched: number; notFound: number; errors: number }
   durationMs: number
 }
 
@@ -140,7 +151,7 @@ export interface SyncStatus {
   configured: boolean
   enabled: boolean
   running: boolean
-  studentApi: "not_configured" | "pending_docs"
+  studentApi: StudentApiState
   directoryLoadedAt: string | null
   profilesImported: number
   lastRun: { startedAt: string; finishedAt: string | null; trigger: string; status: string; stats: Partial<SyncStats> | null; error: string | null } | null

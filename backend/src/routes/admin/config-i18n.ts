@@ -87,6 +87,7 @@ export const CONFIG_KEYS = {
     STUDENT_API_KEY: "admin.config.desc.STUDENT_API_KEY",
     STUDENT_API_AUTH_HEADER: "admin.config.desc.STUDENT_API_AUTH_HEADER",
     STUDENT_FIELD_MAP: "admin.config.desc.STUDENT_FIELD_MAP",
+    STUDENT_EMAIL_DOMAIN: "admin.config.desc.STUDENT_EMAIL_DOMAIN",
     SEMANTIC_SCHOLAR_API_KEY: "admin.config.desc.SEMANTIC_SCHOLAR_API_KEY",
     OPENALEX_API_KEY: "admin.config.desc.OPENALEX_API_KEY",
     CORE_API_KEY: "admin.config.desc.CORE_API_KEY",
