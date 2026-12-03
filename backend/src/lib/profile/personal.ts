@@ -136,6 +136,8 @@ export function profileToPersonalFields(
   set("publishedBefore", published)
 
   let level = strOf(d.study_level)
+  // Người có dữ liệu nhân sự là cán bộ: ô "Tiến sĩ/Thạc sĩ" ở hồ sơ cơ bản là học vị, không phải bậc đang học.
+  if (!level && imp?.role === "lecturer") level = "staff"
   if (!level) level = LEVEL_BY_POSITION[foldText(profile.userPosition)]
   if (!level && profile.role === "lecturer") level = "staff"
 

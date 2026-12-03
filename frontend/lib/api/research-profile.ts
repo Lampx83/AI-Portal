@@ -55,13 +55,8 @@ export interface ImportedProfile {
   role: ProfileRole
   source: string
   unit?: string
-  parentUnit?: string
-  title?: string
-  position?: string
   academicRank?: string
   academicDegree?: string
-  employeeCode?: string
-  employmentStatus?: string
   publications?: { periodFrom: string; periodTo: string; count: number; q1q2: number }
   works?: ImportedWork[]
   worksTotal?: number

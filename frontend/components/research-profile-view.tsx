@@ -53,24 +53,18 @@ function ImportedCard({ profile }: { profile: MyResearchProfile }) {
   if (imp) {
     rows.push([t("rprofile.system.role"), t(`rprofile.system.role.${imp.role}`)])
     if (imp.unit) rows.push([t("rprofile.system.unit"), imp.unit])
-    if (imp.parentUnit) rows.push([t("rprofile.system.parentUnit"), imp.parentUnit])
-    if (imp.title) rows.push([t("rprofile.system.jobTitle"), imp.title])
-    if (imp.position) rows.push([t("rprofile.system.position"), imp.position])
     if (imp.academicRank) rows.push([t("rprofile.system.rank"), imp.academicRank])
     if (imp.academicDegree) rows.push([t("rprofile.system.degree"), imp.academicDegree])
-    if (imp.employeeCode) rows.push([t("rprofile.system.code"), imp.employeeCode])
     if (imp.publications) {
       const p = imp.publications
       rows.push([t("rprofile.system.pubs"), fill(t("rprofile.system.pubsValue"), { count: p.count, q: p.q1q2, from: p.periodFrom.slice(0, 4), to: p.periodTo.slice(0, 4) })])
     }
     if (imp.student) {
-      const { major, program, cohort, secondProgram, ...rest } = imp.student
+      const { major, program, cohort, secondProgram } = imp.student
       if (major) rows.push([t("rprofile.system.major"), major])
       if (cohort) rows.push([t("rprofile.system.cohort"), cohort])
       if (program) rows.push([t("rprofile.system.program"), program])
       if (secondProgram) rows.push([t("rprofile.system.secondProgram"), secondProgram])
-      const other = Object.values(rest)
-      if (other.length) rows.push([t("rprofile.system.studentExtra"), other.join(" · ")])
     }
   }
   const sourceKey = profile.importedSource ? `rprofile.system.source.${profile.importedSource}` : ""

@@ -62,21 +62,16 @@ test("buildHrmDirectory: ghép theo email chính xác, gộp trình độ/đơn 
   assert.equal(a.role, "lecturer")
   assert.equal(a.source, "hrm")
   assert.equal(a.unit, "Khoa Công nghệ thông tin")
-  assert.equal(a.parentUnit, "Đại học Kinh tế Quốc dân")
-  assert.equal(a.title, "Giảng viên chính")
-  assert.equal(a.position, "Phó trưởng khoa")
+  assert.equal(a.teaching, true)
   assert.equal(a.academicRank, "Phó giáo sư")
   assert.equal(a.academicDegree, "Tiến sĩ")
-  assert.equal(a.employeeCode, "VC001")
   assert.deepEqual(a.publications, { periodFrom: "2024-01-01", periodTo: "2026-11-30", count: 7, q1q2: 2 })
 
   const b = dir.byEmail.get("thu.tt@example.test")
   assert.ok(b)
   assert.equal(b.academicDegree, "Thạc sĩ", "giá trị không rỗng đầu tiên được giữ")
   assert.equal(b.academicRank, undefined)
-  assert.equal(b.position, undefined, "ChucVu rỗng → bỏ")
   assert.equal(b.publications, undefined, "trùng mã nhưng lệch họ tên → KHÔNG gắn số liệu công bố")
-  assert.equal(b.parentUnit, "Khoa Công nghệ thông tin")
 })
 
 test("buildHrmDirectory: email dùng chung giữa hai người → bỏ qua; cùng một người hai dòng → giữ", () => {

@@ -47,7 +47,6 @@ test("nguồn sinh viên: gọi đúng URL + header, đọc mảng chương trì
   assert.equal(seen.url, "http://sv.example.test/programs?id=12345678")
   assert.equal(seen.auth, "ApiKey demo:abc")
   assert.deepEqual(f, {
-    studentCode: "12345678",
     program: "Ngành Chính CLC 64E",
     major: "Ngành Chính CLC",
     cohort: "K64",

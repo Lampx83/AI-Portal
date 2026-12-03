@@ -427,23 +427,15 @@ export function buildHrmDirectory(input: HrmInput): HrmDirectory {
     if (td) stats.trinhDoMatched++
 
     const imp: ImportedProfile = { role: "lecturer", source: "hrm" }
+    // Chỉ lấy trường dùng cho cá nhân hoá (xem ImportedProfile); chức vụ, ngạch, mã số, tình trạng không được lưu.
+    if (isLecturerTitle(str(vc.ChucDanh, 150) ?? td?.chucDanhNN)) imp.teaching = true
     const rawUnit = str(vc.DonViCongTac)
     if (rawUnit) {
       const u = unitByName.get(foldText(rawUnit)) ?? unitByCode.get(normCode(rawUnit))
       imp.unit = str(u?.TenDonVi) ?? rawUnit
-      const parent = str(u?.TenDonViTrucThuoc)
-      if (parent && foldText(parent) !== foldText(imp.unit)) imp.parentUnit = parent
     }
-    const title = str(vc.ChucDanh, 150) ?? td?.chucDanhNN
-    if (title) imp.title = title
-    const position = str(vc.ChucVu, 150)
-    if (position) imp.position = position
     if (td?.hocHam) imp.academicRank = td.hocHam
     if (td?.hocVi) imp.academicDegree = td.hocVi
-    const maQl = str(vc.MaQuanLy, 60)
-    if (maQl) imp.employeeCode = maQl
-    const status = str(vc.TinhTrang, 80)
-    if (status) imp.employmentStatus = status
 
     if (code && input.period) {
       const n = nckhByCode.get(code)
@@ -482,7 +474,7 @@ export interface UserFill {
 
 export function userFillFromImported(imp: ImportedProfile): UserFill {
   const fill: UserFill = {}
-  if (isLecturerTitle(imp.title)) fill.position = "Giảng viên"
+  if (imp.teaching) fill.position = "Giảng viên"
   if (imp.academicRank) fill.academicTitle = imp.academicRank.slice(0, 100)
   if (imp.academicDegree) fill.academicDegree = imp.academicDegree.slice(0, 100)
   return fill
