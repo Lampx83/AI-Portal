@@ -25,33 +25,29 @@ export interface ImportedWork {
   year?: number
 }
 
-/** Dữ liệu nhập chuẩn hoá (cột user_research_profiles.imported). Mọi trường đều tuỳ chọn. */
+/**
+ * Dữ liệu nhập chuẩn hoá (cột user_research_profiles.imported). Mọi trường đều tuỳ chọn.
+ * Nguyên tắc tối thiểu: chỉ thêm trường mà việc cá nhân hoá thật sự dùng. KHÔNG lưu mã số, chức vụ, ngạch/hạng,
+ * tình trạng làm việc/học tập, điểm, hay thông tin cá nhân (ngày sinh, giấy tờ, liên lạc, địa chỉ, lương).
+ */
 export interface ImportedProfile {
   role: ProfileRole
   /** Nguồn: hrm | student_api. */
   source: string
+  /** Có chức danh giảng dạy (chỉ cờ đúng/sai, dùng để điền hồ sơ cơ bản khi đang trống). */
+  teaching?: boolean
   /** Đơn vị công tác / khoa (tên hiển thị). */
   unit?: string
-  /** Đơn vị trực thuộc của `unit` (nếu danh mục đơn vị cho biết). */
-  parentUnit?: string
-  /** Chức danh nghề nghiệp (vd giảng viên chính). */
-  title?: string
-  /** Chức vụ. */
-  position?: string
   /** Học hàm (GS/PGS…) — giá trị nguyên văn từ HRM. */
   academicRank?: string
   /** Học vị (Tiến sĩ/Thạc sĩ…) — giá trị nguyên văn từ HRM. */
   academicDegree?: string
-  /** Mã viên chức (MaQuanLy) hoặc mã sinh viên. */
-  employeeCode?: string
-  /** Tình trạng làm việc nguyên văn từ HRM (TinhTrang). */
-  employmentStatus?: string
   publications?: ImportedPublications
   /** Công trình mới nhất (tối đa 12). */
   works?: ImportedWork[]
   /** Tổng số công trình tìm được trong khoảng thời gian đã nạp. */
   worksTotal?: number
-  /** Trường mở rộng của sinh viên (khoa, ngành, khoá, hệ…) khi API sinh viên được nối. */
+  /** Người học: major, program, cohort, secondProgram. */
   student?: Record<string, string>
 }
 

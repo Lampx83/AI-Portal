@@ -18,16 +18,10 @@ import { getSetting } from "../settings"
 import type { ImportedProfile } from "./types"
 
 export const STUDENT_CANONICAL_FIELDS = [
-  "studentCode",
-  "fullName",
-  "email",
   "faculty",
   "major",
   "program",
   "cohort",
-  "level",
-  "status",
-  "classCode",
   "secondProgram",
 ] as const
 export type StudentCanonicalField = (typeof STUDENT_CANONICAL_FIELDS)[number]
@@ -138,10 +132,8 @@ export function mapStudentRecord(raw: unknown, map: StudentFieldMap): StudentFie
 export function studentFieldsToImported(f: StudentFields): ImportedProfile {
   const imp: ImportedProfile = { role: "student", source: "student_api" }
   if (f.faculty) imp.unit = f.faculty
-  if (f.studentCode) imp.employeeCode = f.studentCode
-  if (f.status) imp.employmentStatus = f.status
   const extra: Record<string, string> = {}
-  for (const k of ["major", "program", "cohort", "level", "classCode", "secondProgram"] as const) if (f[k]) extra[k] = f[k]!
+  for (const k of ["major", "program", "cohort", "secondProgram"] as const) if (f[k]) extra[k] = f[k]!
   if (Object.keys(extra).length) imp.student = extra
   return imp
 }
@@ -165,7 +157,7 @@ const TIMEOUT_MS = 10_000
 const MAX_BYTES = 200 * 1024
 
 /** Phản hồi (một bản ghi hoặc mảng chương trình) → trường chuẩn. Thuần. */
-export function mapStudentResponse(json: unknown, studentId: string, fieldMap: StudentFieldMap): StudentFields | null {
+export function mapStudentResponse(json: unknown, fieldMap: StudentFieldMap): StudentFields | null {
   const rows = (Array.isArray(json) ? json : [json]).filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x))
   if (!rows.length) return null
   const order = (r: Record<string, unknown>) => (Number.isFinite(Number(r.CTDT)) ? Number(r.CTDT) : Number.MAX_SAFE_INTEGER)
@@ -174,7 +166,6 @@ export function mapStudentResponse(json: unknown, studentId: string, fieldMap: S
   const all = rows.map((r) => mapStudentRecord(r, map))
   const f: StudentFields = { ...all[0] }
   if (!Object.keys(f).length) return null
-  f.studentCode = studentId
   // tên chương trình thường kết thúc bằng số khoá (vd "... 64E")
   const m = f.program?.match(/^(.*\S)\s+(\d{2})[A-Z]?$/)
   if (m) {
@@ -220,7 +211,7 @@ function httpSource(cfg: StudentSourceConfig, deps: StudentDeps): StudentSource 
       } catch {
         throw new StudentApiError("bad_response", "API sinh viên trả dữ liệu không phải JSON")
       }
-      return mapStudentResponse(json, id, cfg.fieldMap)
+      return mapStudentResponse(json, cfg.fieldMap)
     },
   }
 }

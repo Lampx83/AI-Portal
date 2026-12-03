@@ -4,6 +4,8 @@
  */
 import { test, after } from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
 
 const RUN = process.env.LITERATURE_DB_TEST === "1"
 
@@ -64,6 +66,13 @@ test("DB: đồng bộ người học và giảng viên, chỉ cho tài khoản 
     const l = await read(ids[2])
     assert.equal(l.imported_source, "hrm")
     assert.equal(l.imported.works[0].title, "Bài mới")
+
+    await query(`UPDATE ai_portal.user_research_profiles SET imported = $2::jsonb WHERE user_id = $1::uuid`, [
+      ids[2],
+      JSON.stringify({ role: "lecturer", source: "hrm", unit: "Khoa A", title: "t", position: "p", employeeCode: "c", employmentStatus: "s", parentUnit: "u", student: { major: "m", classCode: "l", level: "h" } }),
+    ])
+    await query(fs.readFileSync(path.join(__dirname, "../migrations/032_profile_data_minimization.sql"), "utf8"))
+    assert.deepEqual((await read(ids[2])).imported, { role: "lecturer", source: "hrm", unit: "Khoa A", student: { major: "m" } })
   } finally {
     globalThis.fetch = realFetch
     await query(`DELETE FROM ai_portal.user_research_profiles WHERE user_id = ANY($1::uuid[])`, [ids])
