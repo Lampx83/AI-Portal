@@ -117,9 +117,8 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
         ))}
         {external && !!tabs?.length && <InfoTip text={t("lit.tab.help")} />}
         {external && isAdmin && (
-          <button type="button" className={`${tabClass(keysOpen)} ml-auto`} aria-expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)}>
+          <button type="button" className={`${tabClass(keysOpen)} ml-auto px-1`} aria-expanded={keysOpen} aria-label={t("lit.tab.keys")} title={t("lit.tab.keys")} onClick={() => setKeysOpen((v) => !v)}>
             <KeyRound className="h-4 w-4" aria-hidden />
-            {t("lit.tab.keys")}
           </button>
         )}
       </div>
