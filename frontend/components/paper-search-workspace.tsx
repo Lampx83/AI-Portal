@@ -13,7 +13,7 @@ import { PaperKeysPanel } from "@/components/paper-keys-panel"
 import { ScrollPage } from "@/components/scroll-page"
 import { useLanguage } from "@/contexts/language-context"
 import { getSources } from "@/lib/api/literature"
-import { activeSources, paperToolHref, parsePaperTab, sourceTabs, toggleSource, type PaperTab, type SourceTab } from "@/lib/paper-tabs"
+import { activeSources, paperToolHref, parsePaperTab, showSourceControls, sourceTabs, toggleSource, type PaperTab, type SourceTab } from "@/lib/paper-tabs"
 
 const OFF_KEY = "lit-sources-off"
 
@@ -41,7 +41,7 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
   const params = useSearchParams()
   const { status } = useSession()
   const tab: PaperTab = enabled ? parsePaperTab(params?.get("tab")) : "store"
-  const external = tab !== "store"
+  const external = showSourceControls(tab)
 
   const [tabs, setTabs] = useState<SourceTab[] | null>(null)
   const [off, setOff] = useState<string[]>([])
@@ -93,7 +93,7 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
           {t("lit.tab.all")}
           {active.length > 0 && <span className="text-xs tabular-nums">({active.length})</span>}
         </button>
-        {tabs?.map((s) => (
+        {external && tabs?.map((s) => (
           <span key={s.id} className="inline-flex items-center gap-1.5">
             <Checkbox
               checked={active.includes(s.id)}
@@ -115,8 +115,8 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
             )}
           </span>
         ))}
-        {!!tabs?.length && <InfoTip text={t("lit.tab.help")} />}
-        {isAdmin && (
+        {external && !!tabs?.length && <InfoTip text={t("lit.tab.help")} />}
+        {external && isAdmin && (
           <button type="button" className={`${tabClass(keysOpen)} ml-auto`} aria-expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)}>
             <KeyRound className="h-4 w-4" aria-hidden />
             {t("lit.tab.keys")}
@@ -124,7 +124,7 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
         )}
       </div>
 
-      {isAdmin && keysOpen && <PaperKeysPanel onChanged={() => setVersion((v) => v + 1)} />}
+      {external && isAdmin && keysOpen && <PaperKeysPanel onChanged={() => setVersion((v) => v + 1)} />}
 
       <div className={external ? "hidden" : "relative flex min-h-0 flex-1 flex-col"}>{children}</div>
 

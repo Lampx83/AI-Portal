@@ -16,6 +16,9 @@ export function parsePaperTab(value: string | null | undefined): PaperTab {
   return value && isSource(value) ? value : "store"
 }
 
+/** Hàng nguồn ngoài (tab từng nguồn, dấu ✓, khoá API) chỉ hiện khi đang ở phần nguồn ngoài cho đỡ rối ở kho bài báo. */
+export const showSourceControls = (tab: PaperTab): boolean => tab !== "store"
+
 export function paperToolHref(tab: PaperTab, opts: { projectId?: string; q?: string } = {}): string {
   const base = `/tools/${PAPER_TOOL_ALIAS}`
   if (tab === "store") return base

@@ -1,7 +1,7 @@
 /** Tab trong công cụ tra cứu bài báo: kho bài báo, tất cả nguồn ngoài, và mỗi nguồn một tab (frontend/lib/paper-tabs.ts). */
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { activeSources, literatureRedirect, paperToolHref, parsePaperTab, sourceTabs, toggleSource } from "../../frontend/lib/paper-tabs"
+import { activeSources, literatureRedirect, paperToolHref, parsePaperTab, showSourceControls, sourceTabs, toggleSource } from "../../frontend/lib/paper-tabs"
 
 test("đọc tab từ địa chỉ; giá trị lạ hay trống thì về kho bài báo", () => {
   assert.equal(parsePaperTab("all"), "all")
@@ -51,4 +51,10 @@ test("dấu ✓: mặc định bật mọi nguồn dùng được; tắt/bật �
   assert.deepEqual(toggleSource(tabs, off, "openalex"), [])
   assert.deepEqual(toggleSource(tabs, [], "core"), [], "nguồn chưa có khoá không bật/tắt được")
   assert.deepEqual(activeSources(tabs, ["openalex", "crossref"]), ["openalex", "crossref"], "danh sách tắt cũ làm trống hết thì bỏ qua")
+})
+
+test("hàng nguồn ngoài (dấu ✓, khoá API) chỉ hiện khi đang ở phần nguồn ngoài, không hiện ở kho bài báo", () => {
+  assert.equal(showSourceControls("store"), false)
+  assert.equal(showSourceControls("all"), true)
+  assert.equal(showSourceControls("crossref"), true, "đang ở tab một nguồn thì vẫn chuyển và bật/tắt được các nguồn")
 })
