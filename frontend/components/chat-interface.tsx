@@ -5,6 +5,7 @@ import type React from "react"
 import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from "react"
 import { Button } from "@/components/ui/button"
 import { ChatMessages } from "./ui/chat-messages"
+import { usePadvText } from "@/lib/padv-text"
 import ChatComposer, { type UIModel } from "@/components/chat-composer"
 import { ChatSuggestions } from "@/components/chat-suggestions"
 import type { Project } from "@/types"
@@ -203,6 +204,26 @@ export const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>
 
   const [sessionId, setSessionId] = useState<string | undefined>(sessionIdProp || undefined)
   useEffect(() => setSessionId(sessionIdProp || undefined), [sessionIdProp])
+
+  // Cuộc trò chuyện của thành viên khác trong dự án: chỉ xem (máy chủ cũng chặn ghi).
+  const padv = usePadvText()
+  const [sharedBy, setSharedBy] = useState<{ name: string } | null>(null)
+  const viewerEmail = session?.user?.email
+  const projectKey = projectContext?.id != null ? String(projectContext.id) : ""
+  useEffect(() => {
+    setSharedBy(null)
+    if (!sessionId || !viewerEmail || !projectKey) return
+    let alive = true
+    import("@/lib/chat")
+      .then(({ fetchChatSession }) => fetchChatSession(sessionId))
+      .then((s) => {
+        if (alive && s?.read_only) setSharedBy({ name: s.author_name ?? "" })
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [sessionId, viewerEmail, projectKey])
   
   // Khi models tải sau (vd. Central trong dự án) hoặc danh sách đổi — luôn giữ một model hợp lệ
   useEffect(() => {
@@ -364,7 +385,7 @@ const handleSubmit = (e: React.FormEvent) => {
 }
 
 const sendMessage = async (text: string) => {
-  if (isLoading) return
+  if (isLoading || sharedBy) return
   if (!text.trim() && attachedFiles.length === 0 && uploadedFiles.length === 0) return
   clearPendingPrefill()
   setFollowups(null)
@@ -560,12 +581,12 @@ const handleStop = () => {
           embedTheme={embedTheme}
           sessionId={sessionId ?? undefined}
           assistantAlias={assistantAlias}
-          onFeedbackUpdated={(messageId, feedback) => {
+          onFeedbackUpdated={sharedBy ? undefined : (messageId, feedback) => {
             setMessages((prev) =>
               prev.map((m) => (m.id === messageId ? { ...m, feedback } : m))
             )
           }}
-          onEditAndResend={(messageId, content) => {
+          onEditAndResend={sharedBy ? undefined : (messageId, content) => {
             const idx = messages.findIndex((m) => m.id === messageId)
             if (idx === -1) return
             const before = messages.slice(0, idx)
@@ -640,6 +661,12 @@ const handleStop = () => {
 
       {/* Chat input sticky at bottom — when embed, keep above sidebar (z-50) so status bar always overlays sidebar */}
       <div className={`shrink-0 bg-background ${embedLayout ? "relative z-[60]" : ""}`}>
+        {sharedBy ? (
+          <p className="border-t px-4 py-3 text-center text-sm text-muted-foreground" data-testid="chat-shared-readonly">
+            {padv("padv.share.readOnly", { name: sharedBy.name || padv("padv.share.member") })}
+          </p>
+        ) : (
+        <>
         {followups && !isLoading && messages.length > 0 && messages[messages.length - 1].id === followups.messageId && (
           <FollowupSuggestions
             items={followups.items}
@@ -700,6 +727,8 @@ const handleStop = () => {
         hideModelSelector={forceFirstModel}
         mergeMicIntoSendButton={mergeMicIntoSendButton}
         />
+        </>
+        )}
       </div>
     </div>
   )

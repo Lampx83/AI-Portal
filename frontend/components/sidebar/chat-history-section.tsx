@@ -21,8 +21,16 @@ import { ToastAction } from "@/components/ui/toast"
 import { deleteChatSession, restoreChatSession, updateChatSessionTitle, fetchChatSessions } from "@/lib/chat"
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/contexts/language-context"
+import { usePadvText } from "@/lib/padv-text"
 
-export type ChatHistoryItem = { id: string; title: string; assistant_alias?: string }
+export type ChatHistoryItem = {
+    id: string
+    title: string
+    assistant_alias?: string
+    projectId?: string
+    /** Tên người tạo khi đây là cuộc trò chuyện của thành viên khác trong dự án (chỉ xem) */
+    author?: string
+}
 
 type Props = {
     initialItems: ChatHistoryItem[]
@@ -53,6 +61,7 @@ export default function ChatHistorySection({
     errorMessage,
 }: Props) {
     const { t } = useLanguage()
+    const p = usePadvText()
     const [items, setItems] = useState<ChatHistoryItem[]>(initialItems)
     const [showAll, setShowAll] = useState(false)
     const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
@@ -82,7 +91,7 @@ export default function ChatHistorySection({
             try {
                 const res = await fetchChatSessions({ q, limit: 50 }, { signal: ctrl.signal })
                 setSearchResults(
-                    res.data.map((d) => ({ id: d.id, title: d.title ?? "", assistant_alias: d.assistant_alias ?? undefined }))
+                    res.data.map((d) => ({ id: d.id, title: d.title ?? "", assistant_alias: d.assistant_alias ?? undefined, projectId: d.project_id ?? undefined }))
                 )
             } catch {
                 if (!ctrl.signal.aborted) setSearchResults([])
@@ -176,14 +185,16 @@ export default function ChatHistorySection({
         }
     }
 
+    const ownItems = items.filter((i) => !i.author)
+
     const handleDeleteAll = async () => {
-        if (items.length === 0) return
+        if (ownItems.length === 0) return
         setDeletingAll(true)
         setDeleteAllConfirmOpen(false)
-        const ids = [...items.map((i) => i.id)]
+        const ids = ownItems.map((i) => i.id)
         const results = await Promise.allSettled(ids.map((id) => deleteChatSession(id)))
         const failed = results.filter((r) => r.status === "rejected").length
-        setItems([])
+        setItems((prev) => prev.filter((i) => !ids.includes(i.id)))
         const currentSid = searchParams?.get(paramKey)
         if (currentSid && ids.includes(currentSid)) {
             const sp = new URLSearchParams(searchParams?.toString())
@@ -244,7 +255,7 @@ export default function ChatHistorySection({
                         {t("chat.historyTitle")}
                     </h3>
                     <InfoTip text={t("tip.history")} className="ml-1.5" />
-                    {items.length > 0 && (
+                    {ownItems.length > 0 && (
                         <Button
                             variant="ghost"
                             size="icon"
@@ -304,12 +315,13 @@ export default function ChatHistorySection({
                                         </span>
                                         <span className="flex items-center gap-1 mt-0.5 ml-6 text-[10px] text-muted-foreground truncate w-full max-w-[calc(100%-1.5rem)]" title={`${t("chat.assistantLabel")}: ${assistantLabel(chat.assistant_alias ?? "central")}`}>
                                             <Bot className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                                            <span className="truncate">{t("chat.assistantLabel")}: {assistantLabel(chat.assistant_alias ?? "central")}</span>
+                                            <span className="truncate">{chat.author ? `${p("padv.share.by", { name: chat.author })} · ` : ""}{t("chat.assistantLabel")}: {assistantLabel(chat.assistant_alias ?? "central")}</span>
                                         </span>
                                     </div>
                                 </Button>
 
-                                {/* Context menu (rename / share / delete) */}
+                                {/* Context menu (rename / share / delete) — chỉ cho cuộc trò chuyện của mình */}
+                                {!chat.author && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button
@@ -343,6 +355,7 @@ export default function ChatHistorySection({
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
+                                )}
                             </div>
                         </li>
                     ))}

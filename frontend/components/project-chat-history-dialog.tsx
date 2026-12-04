@@ -21,6 +21,7 @@ import { MessageSquare, Search, Calendar, Trash2, ExternalLink } from "lucide-re
 import { fetchChatSessions, deleteChatSession, type ChatSessionDTO } from "@/lib/chat"
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/contexts/language-context"
+import { usePadvText } from "@/lib/padv-text"
 import type { Project } from "@/types"
 
 interface ProjectChatHistoryDialogProps {
@@ -31,6 +32,7 @@ interface ProjectChatHistoryDialogProps {
 
 export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: ProjectChatHistoryDialogProps) {
   const { t } = useLanguage()
+  const p = usePadvText()
   const [searchTerm, setSearchTerm] = useState("")
   const [items, setItems] = useState<ChatSessionDTO[]>([])
   const [loading, setLoading] = useState(false)
@@ -53,6 +55,7 @@ export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: Proj
     setLoading(true)
     fetchChatSessions({
       projectId: String(project.id),
+      scope: "project",
       limit: 100,
       offset: 0,
     })
@@ -76,6 +79,7 @@ export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: Proj
   const filteredItems = items.filter(
     (s) =>
       (s.title ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (s.author_name ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       assistantDisplayName(s.assistant_alias).toLowerCase().includes(searchTerm.toLowerCase())
   )
 
@@ -120,7 +124,7 @@ export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: Proj
               <MessageSquare className="w-5 h-5" />
               {t("projectChat.historyTitle").replace("{name}", project.name ?? "")}
             </DialogTitle>
-            <DialogDescription>{t("projectChat.description")}</DialogDescription>
+            <DialogDescription>{p("padv.share.historyHint")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex items-center gap-4 py-4 border-b">
@@ -157,6 +161,9 @@ export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: Proj
                           <Badge className={`text-xs ${getAssistantBadgeClass(s.assistant_alias)}`}>
                             {assistantDisplayName(s.assistant_alias)}
                           </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            {s.is_mine === false ? s.author_name || p("padv.share.member") : p("padv.share.you")}
+                          </Badge>
                         </div>
                         <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
                           <div className="flex items-center gap-1">
@@ -179,15 +186,17 @@ export function ProjectChatHistoryDialog({ isOpen, onOpenChange, project }: Proj
                         >
                           <ExternalLink className="w-4 h-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          onClick={() => setDeleteConfirmId(s.id)}
-                          title={t("chat.deleteConversation")}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        {s.is_mine !== false && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            onClick={() => setDeleteConfirmId(s.id)}
+                            title={t("chat.deleteConversation")}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -33,18 +33,23 @@ import {
   type ReplyError,
 } from "../lib/chat/reply-meta"
 import { describeProjectStage } from "../lib/project-lifecycle"
+import { getProjectAccess, projectPeopleIds } from "../lib/project-access"
 
 /** URL tải file đính kèm Ở CẤP DỰ ÁN (cần session cookie; nội dung được đọc trực tiếp qua S3 ở chat.ts). */
 const PROJECT_FILE_URL_RE = /\/api\/users\/projects\/files\//i
 
 const router = Router()
 
+/** Tên hiển thị của người tạo phiên (bảng chat_sessions đặt bí danh cs). */
+const AUTHOR_NAME_SQL = `(SELECT COALESCE(NULLIF(au.full_name, ''), NULLIF(au.display_name, ''), split_part(au.email::text, '@', 1)) FROM ai_portal.users au WHERE au.id = cs.user_id)`
+
 // Bảo vệ mọi route có :sessionId — chỉ chủ phiên, quản trị viên hoặc phiên thuộc bucket công khai (Khách/nhúng ẩn danh) được truy cập.
+// Riêng GET: thành viên cùng dự án được xem phiên của nhau.
 router.param("sessionId", async (req, res, next, raw) => {
   const id = String(raw).trim().replace(/\/+$/g, "")
   const isSend = req.method === "POST" && /\/send\/?$/.test(req.path)
   const isListMessages = req.method === "GET" && /\/messages\/?$/.test(req.path)
-  if (await authorizeSessionAccess(req, res, id, { allowMissing: isSend || isListMessages })) next()
+  if (await authorizeSessionAccess(req, res, id, { allowMissing: isSend || isListMessages, allowProjectRead: req.method === "GET" })) next()
 })
 // Route chỉ có :messageId — tra phiên chứa tin nhắn rồi kiểm tra quyền.
 router.param("messageId", async (req, res, next, raw) => {
@@ -53,7 +58,7 @@ router.param("messageId", async (req, res, next, raw) => {
   try {
     const r = await query<{ session_id: string }>(`SELECT session_id FROM ai_portal.messages WHERE id = $1::uuid LIMIT 1`, [mid])
     if (!r.rows[0]) return next() // route tự trả 404
-    if (await authorizeSessionAccess(req, res, r.rows[0].session_id)) next()
+    if (await authorizeSessionAccess(req, res, r.rows[0].session_id, { allowProjectRead: req.method === "GET" })) next()
   } catch {
     res.status(500).json({ error: "Internal Server Error" })
   }
@@ -62,10 +67,22 @@ router.param("messageId", async (req, res, next, raw) => {
 // GET /api/chat/sessions
 router.get("/sessions", async (req: Request, res: Response) => {
   try {
-    const listing = await resolveListingUser(req, req.query.user_id as string | undefined)
-    if (!listing.allowed) return res.status(listing.status ?? 403).json({ error: listing.status === 401 ? "Authentication required" : "Forbidden" })
-    const userId = listing.userId
     const projectId = req.query.project_id as string | undefined
+    // scope=project: mọi cuộc trò chuyện của chủ và thành viên trong một dự án (người gọi phải thuộc dự án).
+    let shared: { viewerId: string; peopleIds: string[] } | null = null
+    let userId: string | undefined
+    if (req.query.scope === "project") {
+      if (!projectId || !UUID_RE.test(projectId)) return res.status(400).json({ error: "project_id is required" })
+      const viewer = await getCaller(req)
+      if (!viewer.id || viewer.id === GUEST_USER_ID || viewer.id === SYSTEM_USER_ID) return res.status(401).json({ error: "Authentication required" })
+      const access = await getProjectAccess(projectId, viewer.id, viewer.email)
+      if (!access) return res.status(403).json({ error: "Forbidden" })
+      shared = { viewerId: viewer.id, peopleIds: await projectPeopleIds(access.row) }
+    } else {
+      const listing = await resolveListingUser(req, req.query.user_id as string | undefined)
+      if (!listing.allowed) return res.status(listing.status ?? 403).json({ error: listing.status === 401 ? "Authentication required" : "Forbidden" })
+      userId = listing.userId
+    }
     const assistantAlias = req.query.assistant_alias as string | undefined
     const q = req.query.q as string | undefined
     const limit = Math.min(Number(req.query.limit ?? 20), 100)
@@ -102,6 +119,13 @@ router.get("/sessions", async (req: Request, res: Response) => {
 
     where.push(`cs.deleted_at IS NULL`)
 
+    if (shared) {
+      params.push(shared.peopleIds)
+      where.push(`cs.user_id = ANY($${params.length}::uuid[])`)
+      // Phiên của người khác mà chưa có tin nhắn thì không có gì để xem.
+      where.push(`EXISTS (SELECT 1 FROM ai_portal.messages m0 WHERE m0.session_id = cs.id)`)
+    }
+
     if (q) {
       const like = `%${String(q).replace(/[\\%_]/g, (c) => "\\" + c)}%`
       params.push(like)
@@ -127,7 +151,7 @@ router.get("/sessions", async (req: Request, res: Response) => {
         cs.updated_at,
         cs.title,
         cs.assistant_alias,
-        COALESCE(mc.message_count, 0) AS message_count
+        COALESCE(mc.message_count, 0) AS message_count${shared ? `, ${AUTHOR_NAME_SQL} AS author_name` : ""}
       FROM ai_portal.chat_sessions cs
       LEFT JOIN msg_counts mc ON mc.session_id = cs.id
       ${whereSql}
@@ -149,8 +173,9 @@ router.get("/sessions", async (req: Request, res: Response) => {
       query<{ total: number }>(countSql, params),
     ])
 
+    const viewerId = shared?.viewerId
     res.json({
-      data: rowsRes.rows,
+      data: viewerId ? rowsRes.rows.map((r: any) => ({ ...r, is_mine: r.user_id === viewerId })) : rowsRes.rows,
       page: { limit, offset, total: countRes.rows[0]?.total ?? 0 },
     })
   } catch (err: any) {
@@ -176,10 +201,16 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
        FROM ai_portal.chat_sessions WHERE id = $1::uuid LIMIT 1`,
       [sessionId]
     )
-    if (!r.rows[0]) {
+    const row = r.rows[0] as { user_id: string } | undefined
+    if (!row) {
       return res.status(404).json({ error: "Session not found" })
     }
-    res.json({ data: r.rows[0] })
+    // Đang xem phiên của thành viên khác trong dự án: báo giao diện chuyển sang chỉ đọc.
+    if (!canAccessOwner(await getCaller(req), row.user_id)) {
+      const a = await query<{ author_name: string | null }>(`SELECT ${AUTHOR_NAME_SQL} AS author_name FROM ai_portal.chat_sessions cs WHERE cs.id = $1::uuid`, [sessionId])
+      return res.json({ data: { ...row, read_only: true, author_name: a.rows[0]?.author_name ?? null } })
+    }
+    res.json({ data: row })
   } catch (err: any) {
     console.error("❌ GET /api/chat/sessions/:sessionId error:", err)
     res.status(500).json({ error: "Internal Server Error" })

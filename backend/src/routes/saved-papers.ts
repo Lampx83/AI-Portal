@@ -1,7 +1,7 @@
 /**
- * Bài báo đã lưu của chính người dùng. Mount: /api/saved-papers
+ * Bài báo đã lưu. Mount: /api/saved-papers. Bài gắn vào dự án thì chủ và thành viên dự án cùng xem; chỉ người lưu được sửa/xoá.
  *
- *   GET    /?projectId=&q=&limit=&offset=   danh sách (chỉ bài của mình)
+ *   GET    /?projectId=&q=&limit=&offset=   danh sách (bài của mình + bài thành viên lưu vào dự án chung)
  *   POST   /   { paper: PaperRef, abstract?, source?, note?, tags?, projectId? }   lưu (upsert theo khoá bài)
  *   PATCH  /:id  { note?, tags?, projectId? }
  *   DELETE /:id  xoá mềm
@@ -103,6 +103,8 @@ function mapRow(r: any) {
     projectId: r.project_id ?? undefined,
     note: r.note ?? undefined,
     tags: Array.isArray(r.tags) ? (r.tags as string[]) : [],
+    isMine: r.is_mine !== false,
+    savedBy: r.saved_by ?? undefined,
     createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
   }
@@ -121,14 +123,22 @@ router.get("/", async (req, res) => {
     const offset = Math.max(0, Math.min(100_000, Number(req.query.offset) || 0))
     const like = q ? `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null
     const r = await query(
-      `SELECT ${COLS}, count(*) OVER () AS total
-         FROM ai_portal.saved_papers
-        WHERE user_id = $1::uuid AND deleted_at IS NULL
+      `SELECT ${COLS}, count(*) OVER () AS total, (sp.user_id = $1::uuid) AS is_mine,
+              (SELECT COALESCE(NULLIF(au.full_name, ''), NULLIF(au.display_name, ''), split_part(au.email::text, '@', 1))
+                 FROM ai_portal.users au WHERE au.id = sp.user_id) AS saved_by
+         FROM ai_portal.saved_papers sp
+        WHERE deleted_at IS NULL
+          AND (sp.user_id = $1::uuid
+               -- bài thành viên khác lưu vào dự án mà người gọi tham gia; người lưu phải còn thuộc dự án đó
+               OR EXISTS (SELECT 1 FROM ai_portal.projects p JOIN ai_portal.users su ON su.id = sp.user_id
+                           WHERE p.id = sp.project_id
+                             AND (p.user_id = $1::uuid OR COALESCE(p.team_members, '[]'::jsonb) ? $6::text)
+                             AND (p.user_id = sp.user_id OR COALESCE(p.team_members, '[]'::jsonb) ? lower(su.email::text))))
           AND ($2::uuid IS NULL OR project_id = $2::uuid)
           AND ($3::text IS NULL OR title ILIKE $3 OR COALESCE(abstract,'') ILIKE $3 OR COALESCE(note,'') ILIKE $3 OR COALESCE(venue,'') ILIKE $3)
         ORDER BY created_at DESC
         LIMIT $4 OFFSET $5`,
-      [u.id, projectId || null, like, limit, offset]
+      [u.id, projectId || null, like, limit, offset, u.email ? u.email.trim().toLowerCase() : null]
     )
     res.json({ items: r.rows.map(mapRow), total: r.rows[0] ? Number(r.rows[0].total) : 0 })
   } catch (e) {

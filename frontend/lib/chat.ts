@@ -16,6 +16,11 @@ export type ChatSessionDTO = {
     title: string | null
     assistant_alias?: string | null
     message_count: number
+    /** Danh sách chung của dự án (scope=project) */
+    author_name?: string | null
+    is_mine?: boolean
+    /** Phiên của thành viên khác: chỉ xem */
+    read_only?: boolean
 }
 
 export type ChatSessionsResponse = {
@@ -31,6 +36,8 @@ export async function fetchChatSessions(
     q?: string
     limit?: number
     offset?: number
+    /** "project": mọi cuộc trò chuyện của chủ và thành viên dự án (cần projectId) */
+    scope?: "project"
   },
   options?: { signal?: AbortSignal; timeoutMs?: number }
 ) {
@@ -43,6 +50,7 @@ export async function fetchChatSessions(
   if (params?.assistantAlias != null && params.assistantAlias !== "")
     usp.set("assistant_alias", params.assistantAlias)
   if (params?.q) usp.set("q", params.q)
+  if (params?.scope && params.projectId) usp.set("scope", params.scope)
   usp.set("limit", String(params?.limit ?? 20))
   usp.set("offset", String(params?.offset ?? 0))
 

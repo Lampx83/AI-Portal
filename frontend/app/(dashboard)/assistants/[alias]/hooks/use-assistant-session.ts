@@ -97,6 +97,8 @@ export function useAssistantSession(
           setSessionId(newSid);
           setVerifiedSid(newSid);
         } else {
+          // Đang xem cuộc trò chuyện của thành viên khác: không nhớ làm phiên mặc định của trợ lý này.
+          if (s.read_only) setStoredSessionId(aliasParam, "");
           if (!cancelled) setVerifiedSid(sessionId);
         }
       } catch (e) {
