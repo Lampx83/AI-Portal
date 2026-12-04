@@ -14,7 +14,7 @@ export function buildCoreUrl(query: string, opts: SourceSearchOptions): string {
   let q = toks.length ? toks.join(" ") : query.replace(/[^\p{L}\p{N} ]+/gu, " ").trim()
   if (opts.yearFrom) q += ` AND yearPublished>=${opts.yearFrom}`
   if (opts.yearTo) q += ` AND yearPublished<=${opts.yearTo}`
-  const u = new URL("https://api.core.ac.uk/v3/search/works")
+  const u = new URL("https://api.core.ac.uk/v3/search/works/") // thiếu dấu / cuối thì CORE trả 301
   u.searchParams.set("q", q)
   u.searchParams.set("limit", String(Math.min(Math.max(opts.limit, 1), 100)))
   return u.toString()
