@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
-import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, ExternalLink, Loader2, Search } from "lucide-react"
+import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, ExternalLink, Loader2, Search, ThumbsDown } from "lucide-react"
+import { MatchText, ReasonChips, type ProjectDialog } from "@/components/suggestion-why"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
 import { useToast } from "@/hooks/use-toast"
@@ -11,6 +12,7 @@ import { getStageReading, STAGE_IDS, type LitPaper, type StageId, type StageRead
 import { literatureHref } from "@/lib/api/project-context"
 import { savePaper } from "@/lib/api/saved-papers"
 import { trackEvent } from "@/lib/events"
+import { reasonSource } from "@/lib/reason-source"
 import { cn } from "@/lib/utils"
 import type { Project } from "@/types"
 
@@ -31,6 +33,7 @@ export function ProjectStageReading({ project }: { project: Project }) {
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [saved, setSaved] = useState<Record<string, boolean>>({})
+  const [hidden, setHidden] = useState<Record<string, boolean>>({})
   const vi = String(locale) === "vi"
 
   // localStorage chỉ để nhớ thẻ đang mở trên máy này.
@@ -46,6 +49,7 @@ export function ProjectStageReading({ project }: { project: Project }) {
     setStage(undefined)
     setData(null)
     setSaved({})
+    setHidden({})
   }, [projectId, project.lifecycle, project.research_context])
 
   const load = useCallback(() => {
@@ -92,6 +96,14 @@ export function ProjectStageReading({ project }: { project: Project }) {
     }
   }
 
+  const dismiss = (p: LitPaper) => {
+    setHidden((h) => ({ ...h, [p.key]: true }))
+    trackEvent({ type: "suggestion_feedback", objectType: "paper", objectId: p.key, payload: { value: -1, surface: "stage_reading" } })
+    toast({ title: t("sread.hidden") })
+  }
+  const edit = (event: ProjectDialog) => window.dispatchEvent(new CustomEvent(event, { detail: project }))
+
+  const groups = (data?.groups ?? []).map((g) => ({ ...g, papers: g.papers.filter((p) => !hidden[p.key]) })).filter((g) => g.papers.length)
   const shownStage = stage ?? data?.stage
   const stageTools = (data?.tools ?? []).filter((x) => tools.some((y) => y.alias === x.alias))
   const heading = "mb-1 text-sm font-semibold"
@@ -150,11 +162,22 @@ export function ProjectStageReading({ project }: { project: Project }) {
               </div>
 
               {data.reason === "no_topic" && <p className="text-sm text-muted-foreground">{t("sread.noTopic")}</p>}
-              {data.reason !== "no_topic" && data.groups.length === 0 && <p className="text-sm text-muted-foreground">{t("sread.noPapers")}</p>}
+              {data.reason !== "no_topic" && groups.length === 0 && <p className="text-sm text-muted-foreground">{t("sread.noPapers")}</p>}
 
-              {data.groups.map((g) => (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="text-muted-foreground">{t("sread.basis")}</span>
+                <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={() => edit("open-project-context")}>
+                  {t("sread.editKeywords")}
+                </button>
+                <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={() => edit("open-project-lifecycle")}>
+                  {t("sread.editStage")}
+                </button>
+              </div>
+
+              {groups.map((g) => (
                 <div key={g.id}>
-                  <h3 className={heading}>{t(`sread.group.${g.id}`)}</h3>
+                  <h3 className="text-sm font-semibold">{t(`sread.group.${g.id}`)}</h3>
+                  <p className="mb-1 text-xs text-muted-foreground">{t("sread.query").split("{q}").join(g.query)}</p>
                   <ul className="space-y-2">
                     {g.papers.map((p) => {
                       const href = p.oaUrl || p.url
@@ -185,9 +208,18 @@ export function ProjectStageReading({ project }: { project: Project }) {
                                 .filter(Boolean)
                                 .join(" · ")}
                             </p>
+                            {p.match && (
+                              <p className="text-xs text-muted-foreground">
+                                <MatchText match={p.match} />
+                              </p>
+                            )}
+                            <ReasonChips reasons={p.reasons.filter((r) => reasonSource(r))} projectId={projectId} />
                           </div>
                           <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={saved[p.key]} onClick={() => void save(p)} aria-label={t("sread.save")} title={t("sread.save")}>
                             {saved[p.key] ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
+                          </Button>
+                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => dismiss(p)} aria-label={t("sread.hide")} title={t("sread.hide")}>
+                            <ThumbsDown className="h-4 w-4" />
                           </Button>
                         </li>
                       )

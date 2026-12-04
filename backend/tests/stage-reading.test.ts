@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { mergeGroups, parseInstanceResources, projectTopic, readingPlan, type ReadingGroup } from "../src/lib/literature/stage-reading"
+import { explainMatch, mergeRecommendations } from "../src/lib/literature/recommend"
 import { STAGE_IDS } from "../src/lib/personalization/types"
 import { LIFECYCLE_STAGES } from "../src/lib/project-lifecycle"
 import type { RankedPaper } from "../src/lib/literature/types"
@@ -89,6 +90,24 @@ test("bản dịch dùng để so khớp; nhóm tạp chí đích chỉ giữ b�
   )
   assert.deepEqual(out.find((g) => g.id === "venue")!.papers.map((p) => p.key), ["b"])
   assert.deepEqual(mergeGroups([{ group: groups[0], items: [] }], []), [])
+})
+
+test("giải thích: bài khớp cụm từ nào và khớp ở tiêu đề hay tóm tắt", () => {
+  assert.deepEqual(explainMatch(paper("a", "Green credit and bank risk", { abstract: "Profitability of lenders" }), "green credit profitability"), { terms: ["green credit", "profitability"], inTitle: true })
+  assert.deepEqual(explainMatch(paper("b", "A study", { abstract: "Supply of green credit" }), "green credit"), { terms: ["green credit"], inTitle: false })
+  assert.deepEqual(explainMatch(paper("c", "Tín dụng xanh ở Việt Nam"), "tín dụng xanh đến lợi nhuận"), { terms: ["tín dụng xanh"], inTitle: true })
+  assert.equal(explainMatch(paper("d", "Nursing burnout"), "green credit"), undefined)
+})
+
+test("mỗi bài gợi ý mang theo lý do khớp; mỗi nhóm cho biết đã tìm bằng câu nào", () => {
+  const groups = readingPlan("review", { topic: "green finance", methods: [] }).groups
+  const out = mergeGroups([{ group: groups[0], items: [paper("a", "Green finance: a systematic review")] }], [])
+  assert.equal(out[0].query, "green finance systematic review meta-analysis")
+  assert.deepEqual(out[0].papers[0].match, { terms: ["green finance"], inTitle: true })
+  const translated = mergeGroups([{ group: readingPlan("explore", { topic: "tín dụng xanh", methods: [] }).groups[0], translated: "green credit review", items: [paper("b", "Green credit supply")] }], [])
+  assert.deepEqual(translated[0].papers[0].match, { terms: ["green credit"], inTitle: true })
+  const rec = mergeRecommendations([{ signal: { kind: "search", text: "green finance", label: "green finance", weight: 1 }, items: [paper("r", "Green finance in Asia")] }], {})
+  assert.deepEqual(rec[0].match, { terms: ["green finance"], inTitle: true })
 })
 
 test("tài liệu riêng của đơn vị đọc từ cấu hình: chỉ nhận giai đoạn đúng và địa chỉ http(s)", () => {

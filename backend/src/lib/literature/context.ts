@@ -6,6 +6,7 @@
  */
 import { query } from "../db"
 import { applyLevelsToProfile, ALL_LEVELS_ON, levelSwitches, type LevelSwitches } from "../personalization/levels"
+import { mutedSignals, type MutedSignal } from "./recommend"
 import { computeCurrentStage, normalizeLifecycle } from "../project-lifecycle"
 import { getResearchProfile, profileToPersonalFields } from "../profile"
 import { getInterestsForContext } from "../interests/store"
@@ -21,6 +22,8 @@ export interface SearchContextResult {
   personalizationOff: boolean
   /** Bốn mức dữ liệu người dùng cho phép dùng. */
   levels: LevelSwitches
+  /** Nguồn người dùng không muốn dùng để gợi ý. */
+  muted: MutedSignal[]
 }
 
 export function stageFromLifecycle(lifecycle: unknown): StageId | undefined {
@@ -56,6 +59,7 @@ export async function getPersonalContextForSearch(
   const ctx: PersonalContext = { userId, role: "unknown", interests: [], projectKeywords: [], languages: [], experience: {}, stage: opts.stage }
   let personalizationOff = false
   let levels = ALL_LEVELS_ON
+  let muted: MutedSignal[] = []
 
   // Cài đặt người dùng: ngôn ngữ giao diện (dự phòng) + công tắc cá nhân hoá
   let uiLang = ""
@@ -64,6 +68,7 @@ export async function getPersonalContextForSearch(
     const s = r.rows[0]?.settings_json ?? {}
     if (s?.ai?.personalization === false) personalizationOff = true
     levels = levelSwitches(s)
+    muted = mutedSignals(s)
     uiLang = typeof s?.language === "string" ? s.language.slice(0, 2) : ""
   } catch {
     /* bỏ qua */
@@ -119,5 +124,5 @@ export async function getPersonalContextForSearch(
     if (!ctx.stage) ctx.stage = stageFromLifecycle(proj.lifecycle)
   }
 
-  return { ctx, projectQuestion, targetVenue, personalizationOff, levels }
+  return { ctx, projectQuestion, targetVenue, personalizationOff, levels, muted }
 }

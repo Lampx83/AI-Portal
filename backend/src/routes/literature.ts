@@ -3,6 +3,8 @@
  *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
  *   POST /export     như /search nhưng trả trọn kết quả (tối đa 500) để chuyển sang công cụ phân tích; không ghi hành vi
  *   GET  /recommend  ?projectId=  gợi ý từ dự án, bài đang viết, lịch sử tìm, bài đã lưu, sở thích, công trình (tối đa 10 bài)
+ *   GET/PUT /signals ?projectId=  nguồn đang tạo gợi ý; { id, label, muted } để tắt/bật một nguồn
+ *   DELETE /signals/search ?ref=  xoá (mềm) khỏi lịch sử các lượt tìm đã tạo ra một nguồn gợi ý
  *   GET  /stage-reading ?projectId=&stage=  nên đọc gì ở từng giai đoạn dự án: câu hỏi, nhóm bài, tài liệu hướng dẫn, công cụ
  *   GET  /store      ?page=&pageSize=  danh mục kho bài báo của hệ thống (bài mới nhất trước)
  *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
@@ -26,7 +28,7 @@ import { breakerSnapshot } from "../lib/literature/circuit"
 import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
 import { applyLevelsToRecommendInput } from "../lib/personalization/levels"
-import { buildSignals, mergeRecommendations, pickQueries, type Because, type Recommended } from "../lib/literature/recommend"
+import { buildSignals, isSignalId, listSignals, mergeRecommendations, mutedSignals, pickQueries, updateMuted, type Because, type Recommended, matchingSearchIds } from "../lib/literature/recommend"
 import { loadRecommendInput } from "../lib/literature/recommend-signals"
 import { ALL_SOURCES } from "../lib/literature/sources"
 import { browseStore } from "../lib/literature/sources/store"
@@ -205,11 +207,11 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (arm === "control") return res.json({ items: [], arm, reason: "control" })
 
     const { input, exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
-    const queries = pickQueries(buildSignals(applyLevelsToRecommendInput(input, ctxRes.levels)))
+    const queries = pickQueries(buildSignals({ ...applyLevelsToRecommendInput(input, ctxRes.levels), muted: ctxRes.muted.map((m) => m.id) }))
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 2, user: user.id, project: projectId ?? null, queries: queries.map((s) => s.text) })
+    const cacheKey = makeCacheKey("recommend", { v: 3, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)
@@ -244,13 +246,76 @@ router.get("/recommend", async (req: Request, res: Response) => {
       )
     }
     const items = mergeRecommendations(results, exclude)
-    const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, label: s.label })) }
+    const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, ref: s.ref, label: s.label })) }
     if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
     void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })
     res.json({ ...payload, arm })
   } catch (e) {
     console.error("[literature] recommend lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không lấy được gợi ý" })
+  }
+})
+
+// «Nguồn gợi ý»: người dùng xem những gì đang tạo ra gợi ý và tắt/bật từng nguồn.
+router.get("/signals", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    const projectId = typeof req.query.projectId === "string" && /^[0-9a-f-]{36}$/i.test(req.query.projectId) ? req.query.projectId : undefined
+    if (projectId && !(await getProjectAccess(projectId, user.id, user.email))) return res.status(404).json({ error: "Không tìm thấy dự án" })
+    const ctxRes = await getPersonalContextForSearch(user.id, {})
+    const { input } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
+    res.json({ signals: listSignals(applyLevelsToRecommendInput(input, ctxRes.levels), ctxRes.muted) })
+  } catch (e) {
+    console.error("[literature] signals lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không lấy được nguồn gợi ý" })
+  }
+})
+
+router.put("/signals", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    const { id, label, muted } = (req.body ?? {}) as Record<string, unknown>
+    if (!isSignalId(id) || typeof muted !== "boolean") return res.status(400).json({ error: "Cần id nguồn hợp lệ và muted true/false" })
+    const r = await dbQuery(`SELECT settings_json FROM ai_portal.users WHERE id = $1::uuid`, [user.id])
+    const next = updateMuted(mutedSignals((r.rows[0] as { settings_json?: unknown } | undefined)?.settings_json), { id, label: typeof label === "string" ? label : id }, muted)
+    await dbQuery(
+      `UPDATE ai_portal.users SET updated_at = now(), settings_json = jsonb_set(
+         COALESCE(settings_json, '{}'::jsonb), '{personalization}',
+         (CASE WHEN jsonb_typeof(settings_json->'personalization') = 'object' THEN settings_json->'personalization' ELSE '{}'::jsonb END)
+           || jsonb_build_object('mutedSignals', $2::jsonb), true)
+       WHERE id = $1::uuid`,
+      [user.id, JSON.stringify(next)]
+    )
+    res.json({ muted: next })
+  } catch (e) {
+    console.error("[literature] signals lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không lưu được" })
+  }
+})
+
+// Người dùng xoá một câu đã tìm khỏi lịch sử của mình (xoá mềm), để nó thôi tạo gợi ý.
+router.delete("/signals/search", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    const ref = typeof req.query.ref === "string" ? req.query.ref.slice(0, 400) : ""
+    if (!ref) return res.status(400).json({ error: "Thiếu ref" })
+    const r = await dbQuery(
+      `SELECT id, payload->>'query' AS query FROM ai_portal.user_events
+        WHERE user_id = $1::uuid AND deleted_at IS NULL AND type = 'search' AND object_type = 'literature'
+        ORDER BY created_at DESC LIMIT 2000`,
+      [user.id]
+    )
+    const ids = matchingSearchIds(r.rows as { id: unknown; query: unknown }[], ref)
+    if (ids.length) {
+      await dbQuery(`UPDATE ai_portal.user_events SET deleted_at = now() WHERE user_id = $1::uuid AND id = ANY($2::bigint[])`, [user.id, ids])
+    }
+    res.json({ removed: ids.length })
+  } catch (e) {
+    console.error("[literature] signals lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không xoá được" })
   }
 })
 
@@ -290,12 +355,16 @@ router.get("/stage-reading", async (req: Request, res: Response) => {
     }
     if (!plan.groups.length) return res.json({ ...base, groups: [], reason: "no_topic" })
 
-    const cacheKey = makeCacheKey("recommend", { stageReading: 1, user: user.id, project: projectId, stage, queries: plan.groups.map((g) => g.text) })
+    // Bài đã lưu hoặc đã bị chê thì không gợi ý nữa, kể cả khi kết quả còn trong bộ đệm.
+    const { exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: [] })
+    const cacheKey = makeCacheKey("recommend", { stageReading: 2, user: user.id, project: projectId, stage, queries: plan.groups.map((g) => g.text) })
     const hit = await pgCache.get<{ groups: ReturnType<typeof mergeGroups> }>(cacheKey)
-    if (hit && Array.isArray(hit.groups)) return res.json({ ...base, groups: hit.groups, cached: true })
+    if (hit && Array.isArray(hit.groups)) {
+      const dropped = new Set(exclude.keys)
+      return res.json({ ...base, groups: hit.groups.map((g) => ({ ...g, papers: g.papers.filter((p) => !dropped.has(p.key)) })).filter((g) => g.papers.length), cached: true })
+    }
     if (!stageReadingLimiter.take(user.id)) return res.status(429).json({ error: "Quá nhiều yêu cầu, thử lại sau" })
 
-    const { exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: [] })
     const results: Parameters<typeof mergeGroups>[0] = []
     for (let i = 0; i < plan.groups.length; i += 2) {
       results.push(

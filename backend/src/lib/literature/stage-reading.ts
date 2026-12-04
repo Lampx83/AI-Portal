@@ -9,7 +9,7 @@
 import { STAGE_IDS, isStageId, type StageId } from "../personalization/types"
 import { LIFECYCLE_STAGES } from "../project-lifecycle"
 import { foldText } from "./normalize"
-import { condense, isMeaningfulTopic, matchesTopic } from "./recommend"
+import { condense, explainMatch, isMeaningfulTopic, matchesTopic, type Match } from "./recommend"
 import type { LitType, RankedPaper } from "./types"
 
 export type GroupId = "overview" | "frontier" | "systematic" | "foundational" | "recent" | "measures" | "samemethod" | "design" | "method" | "advice" | "exemplars" | "venue" | "outlets"
@@ -167,20 +167,30 @@ export function readingPlan(stage: StageId, input: PlanInput): ReadingPlan {
   }
 }
 
-function relevant(paper: RankedPaper, group: ReadingGroup, translated?: string): boolean {
-  if (matchesTopic(paper, group.core)) return true
-  if (!translated) return false
+export interface StageGroupResult {
+  id: GroupId
+  /** Câu đã dùng để tìm, cho người đọc biết nhóm này từ đâu ra. */
+  query: string
+  papers: (RankedPaper & { match?: Match })[]
+}
+
+/** Bản dịch bỏ các chữ định hướng loại bài, chỉ còn phần chủ đề. */
+function withoutExtra(translated: string, group: ReadingGroup): string {
   const added = new Set((group.extra ?? "").toLowerCase().split(/\s+/).filter(Boolean))
-  return matchesTopic(paper, translated.split(/\s+/).filter((w) => !added.has(w.toLowerCase())).join(" "))
+  return translated.split(/\s+/).filter((w) => !added.has(w.toLowerCase())).join(" ")
+}
+
+function relevant(paper: RankedPaper, group: ReadingGroup, translated?: string): boolean {
+  return matchesTopic(paper, group.core) || (!!translated && matchesTopic(paper, withoutExtra(translated, group)))
 }
 
 export function mergeGroups(
   results: { group: ReadingGroup; translated?: string; items: RankedPaper[] }[],
   excludeKeys: string[],
   perGroup = 4
-): { id: GroupId; papers: RankedPaper[] }[] {
+): StageGroupResult[] {
   const seen = new Set(excludeKeys)
-  const out: { id: GroupId; papers: RankedPaper[] }[] = []
+  const out: StageGroupResult[] = []
   for (const { group, translated, items } of results) {
     const venue = group.venue ? foldText(group.venue) : ""
     const papers = items
@@ -190,8 +200,12 @@ export function mergeGroups(
       .filter((p) => !venue || foldText(p.venue ?? "").includes(venue))
       .sort((a, b) => (group.order === "cited" ? (b.citationCount ?? 0) - (a.citationCount ?? 0) : b.score - a.score))
       .slice(0, perGroup)
+      .map((p) => {
+        const match = explainMatch(p, group.core) ?? (translated ? explainMatch(p, withoutExtra(translated, group)) : undefined)
+        return match ? { ...p, match } : p
+      })
     papers.forEach((p) => seen.add(p.key))
-    if (papers.length) out.push({ id: group.id, papers })
+    if (papers.length) out.push({ id: group.id, query: group.text, papers })
   }
   return out
 }
