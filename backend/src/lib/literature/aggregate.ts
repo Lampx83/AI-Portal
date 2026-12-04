@@ -4,6 +4,7 @@
  */
 import { makeCacheKey, normalizeQueryForCache, pgCache, SEARCH_TTL_MS, type LitCache } from "./cache"
 import { dedupePapers } from "./dedupe"
+import { enabledSources } from "./disabled"
 import { friendlyError } from "./http"
 import { rankPapers } from "./rank"
 import { ALL_SOURCES } from "./sources"
@@ -57,7 +58,7 @@ export async function runSource(
 export async function searchLiterature(req: SearchRequest, deps: AggregateDeps = {}): Promise<SearchResponse> {
   const cache = deps.cache ?? pgCache
   // Hệ thống không có kho bài báo thì không nhắc tới nguồn này.
-  const all = (deps.sources ?? ALL_SOURCES).filter((s) => s.id !== "store" || s.isConfigured())
+  const all = enabledSources(deps.sources ?? ALL_SOURCES).filter((s) => s.id !== "store" || s.isConfigured())
   const wanted = req.sources && req.sources.length ? all.filter((s) => req.sources!.includes(s.id)) : all
   const pageSize = Math.min(Math.max(1, Math.floor(req.pageSize) || 20), MAX_PAGE_SIZE)
   const page = Math.max(1, Math.floor(req.page) || 1)

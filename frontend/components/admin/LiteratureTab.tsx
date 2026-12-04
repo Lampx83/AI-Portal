@@ -100,6 +100,7 @@ export function LiteratureTab() {
                               {s.requiresKey ? t("lit.admin.needsKey") : t("lit.admin.disabled")}
                             </Badge>
                           )}
+                          {s.turnedOff && <span className="text-xs text-amber-700 dark:text-amber-400">{t("lit.admin.turnedOff")}</span>}
                           {s.paused && <span className="text-xs text-amber-700 dark:text-amber-400">{fill(t("lit.admin.paused"), { n: s.retryInSeconds })}</span>}
                         </div>
                       </TableCell>

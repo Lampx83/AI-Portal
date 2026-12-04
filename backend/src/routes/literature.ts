@@ -17,6 +17,7 @@ import { searchLiterature } from "../lib/literature/aggregate"
 import { makeCacheKey, pgCache, RECOMMEND_TTL_MS } from "../lib/literature/cache"
 import { getPersonalContextForSearch } from "../lib/literature/context"
 import { breakerSnapshot } from "../lib/literature/circuit"
+import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
 import { ALL_SOURCES } from "../lib/literature/sources"
 import { browseStore } from "../lib/literature/sources/store"
@@ -227,7 +228,7 @@ router.get("/sources", async (req: Request, res: Response) => {
   const user = await requireUser(req, res)
   if (!user) return
   res.json({
-    sources: ALL_SOURCES.map((s) => {
+    sources: enabledSources(ALL_SOURCES).map((s) => {
       const configured = s.isConfigured()
       const br = breakerSnapshot(s.id)
       return {

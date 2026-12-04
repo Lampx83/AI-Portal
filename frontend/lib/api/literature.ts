@@ -103,6 +103,7 @@ export type AdminSourceInfo = {
   requiresKey: boolean
   configured: boolean
   settingKeys: string[]
+  turnedOff?: boolean
   paused: boolean
   pausedReason: string | null
   retryInSeconds: number

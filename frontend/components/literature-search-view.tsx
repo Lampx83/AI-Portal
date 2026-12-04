@@ -35,7 +35,7 @@ import {
 } from "@/lib/api/literature"
 import { trackEvent } from "@/lib/events"
 import { externalSearchLinks, scholarTitleUrl } from "@/lib/literature-external"
-import { activeFilterCount, onlySource, parseResultView, type ResultView } from "@/lib/literature-view"
+import { activeFilterCount, allSourcesFailed, answeredSources, onlySource, parseResultView, type ResultView } from "@/lib/literature-view"
 import { activeSources, sourceTabs, toggleSource, type SourceTab } from "@/lib/paper-tabs"
 
 const PAGE_SIZE = 20
@@ -85,12 +85,6 @@ function fill(s: string, vars: Record<string, string | number>): string {
 function stageOfProject(p: ProjectRow | undefined): StageId | undefined {
   const idx = p?.lifecycle?.currentStage
   return typeof idx === "number" ? STAGE_IDS[idx] : undefined
-}
-
-function statusTone(s: SourceStatus): string {
-  if (s.ok) return "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-  if (s.code === "disabled") return "border-muted-foreground/30 text-muted-foreground"
-  return "border-amber-500/50 text-amber-700 dark:text-amber-400"
 }
 
 export function LiteratureSearchView({
@@ -440,36 +434,31 @@ export function LiteratureSearchView({
             <button type="button" className={pillClass(!only)} aria-pressed={!only} onClick={() => only && void run(1, lastQuery, null)}>
               {t("lit.tool.allSources")}
             </button>
-            {statuses.map((s) => (
+            {answeredSources(statuses).map((s) => (
               <button
                 type="button"
                 key={s.source}
-                disabled={!s.ok}
-                title={s.error ?? (s.cached ? t("lit.sourceCached") : undefined)}
+                title={s.cached ? t("lit.sourceCached") : undefined}
                 aria-pressed={only === s.source}
-                className={`${pillClass(only === s.source)} ${s.ok ? "" : statusTone(s)}`}
+                className={pillClass(only === s.source)}
                 onClick={() => void run(1, lastQuery, onlySource(active, only, s.source))}
               >
-                {s.label}
-                {s.ok ? `: ${s.count}` : ""}
+                {s.label}: {s.count}
               </button>
             ))}
             <InfoTip text={t("lit.tool.onlyHint")} />
           </div>
-          {result.sourceStatus
-            .filter((s) => !s.ok && s.error && s.code !== "disabled")
-            .map((s) => (
-              <p key={s.source} className="text-xs text-amber-700 dark:text-amber-400">
-                {s.error}
-              </p>
-            ))}
           <p className="text-sm">
             <span className="font-medium">{fill(t("lit.results"), { n: result.total })}</span>
             {result.translatedQuery && <span className="text-muted-foreground"> · {fill(t("lit.translated"), { q: result.translatedQuery })}</span>}
           </p>
           {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} englishQuery={result.translatedQuery} />}
 
-          {result.items.length === 0 ? <p className="text-sm text-muted-foreground">{t("lit.noResults")}</p> : list(result.items, (page - 1) * PAGE_SIZE)}
+          {result.items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{allSourcesFailed(result.sourceStatus) ? t("lit.error") : t("lit.noResults")}</p>
+          ) : (
+            list(result.items, (page - 1) * PAGE_SIZE)
+          )}
           {pager(page, totalPages, (n) => void run(n, lastQuery))}
           <p className="text-xs text-muted-foreground">{t("lit.disclaimer")}</p>
         </div>
