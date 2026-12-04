@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { ProfileSettingsView } from "@/components/profile-settings-view"
 import { useLanguage } from "@/contexts/language-context"
+import { ScrollPage } from "@/components/scroll-page"
 
 export default function ProfilePage() {
   const { status } = useSession()
@@ -26,8 +27,10 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="container max-w-4xl py-6">
-      <ProfileSettingsView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-4xl py-6">
+        <ProfileSettingsView />
+      </div>
+    </ScrollPage>
   )
 }

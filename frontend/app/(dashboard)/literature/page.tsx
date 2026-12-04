@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { LiteratureSearchView } from "@/components/literature-search-view"
 import { PaperSourceSwitch } from "@/components/paper-source-switch"
 import { useLanguage } from "@/contexts/language-context"
+import { ScrollPage } from "@/components/scroll-page"
 
 function LiteratureGate() {
   const { status } = useSession()
@@ -24,10 +25,12 @@ function LiteratureGate() {
     )
   }
   return (
-    <div className="container max-w-5xl space-y-4 py-6">
-      <PaperSourceSwitch current="external" />
-      <LiteratureSearchView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-5xl space-y-4 py-6">
+        <PaperSourceSwitch current="external" />
+        <LiteratureSearchView />
+      </div>
+    </ScrollPage>
   )
 }
 

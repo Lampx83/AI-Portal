@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { PrivacyDataView } from "@/components/privacy-data-view"
 import { useLanguage } from "@/contexts/language-context"
+import { ScrollPage } from "@/components/scroll-page"
 
 export default function PrivacyDataPage() {
   const { status } = useSession()
@@ -26,8 +27,10 @@ export default function PrivacyDataPage() {
   }
 
   return (
-    <div className="container max-w-4xl py-6">
-      <PrivacyDataView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-4xl py-6">
+        <PrivacyDataView />
+      </div>
+    </ScrollPage>
   )
 }

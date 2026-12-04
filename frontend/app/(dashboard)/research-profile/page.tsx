@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { ResearchProfileView } from "@/components/research-profile-view"
 import { useLanguage } from "@/contexts/language-context"
+import { ScrollPage } from "@/components/scroll-page"
 
 export default function ResearchProfilePage() {
   const { status } = useSession()
@@ -24,8 +25,10 @@ export default function ResearchProfilePage() {
   }
 
   return (
-    <div className="container max-w-4xl py-6">
-      <ResearchProfileView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-4xl py-6">
+        <ResearchProfileView />
+      </div>
+    </ScrollPage>
   )
 }
