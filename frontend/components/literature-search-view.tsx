@@ -2,8 +2,8 @@
 
 import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import { BookOpen, ChevronDown, ChevronUp, ExternalLink, LayoutGrid, List, Loader2, Search, SlidersHorizontal, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck, Unlock } from "lucide-react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { BookOpen, ChevronDown, ChevronUp, ExternalLink, LayoutGrid, List, Loader2, Search, SlidersHorizontal, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck, Unlock, Network } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,17 +14,20 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ScrollPage } from "@/components/scroll-page"
 import { useToast } from "@/hooks/use-toast"
+import { useTools } from "@/hooks/use-tools"
 import { useLanguage } from "@/contexts/language-context"
 import { getProjects, type ProjectRow } from "@/lib/api/projects"
 import { checkSaved, removeSavedPaper, savePaper } from "@/lib/api/saved-papers"
 import {
   browseStore,
+  exportPapers,
   getRecommendations,
   getSources,
   LIT_TYPES,
   searchPapers,
   STAGE_IDS,
   type LitPaper,
+  type LitSearchBody,
   type LitSearchResult,
   type LitSourceId,
   type LitType,
@@ -35,6 +38,7 @@ import {
 } from "@/lib/api/literature"
 import { trackEvent } from "@/lib/events"
 import { externalSearchLinks, scholarTitleUrl } from "@/lib/literature-external"
+import { BIBLIOMAP_IMPORT_KEY, BIBLIOMAP_TOOL_ALIAS, buildBibliomapImport } from "@/lib/bibliomap-handoff"
 import { activeFilterCount, allSourcesFailed, answeredSources, onlySource, parseResultView, type ResultView } from "@/lib/literature-view"
 import { activeSources, sourceTabs, toggleSource, type SourceTab } from "@/lib/paper-tabs"
 
@@ -140,6 +144,10 @@ export function LiteratureSearchView({
   const [store, setStore] = useState<StorePage | null>(null)
   const [storePage, setStorePage] = useState(1)
   const [storeFailed, setStoreFailed] = useState(false)
+  const [sending, setSending] = useState(false)
+  const lastBody = useRef<LitSearchBody | null>(null)
+  const router = useRouter()
+  const hasBibliomap = useTools().tools.some((x) => x.alias === BIBLIOMAP_TOOL_ALIAS)
   const reqSeq = useRef(0)
   const autoRan = useRef(false)
   const submitted = useRef("")
@@ -228,7 +236,7 @@ export function LiteratureSearchView({
         const yf = Number(yearFrom)
         const yt = Number(yearTo)
         const chosen = pick ? [pick] : active
-        const r = await searchPapers({
+        const body: LitSearchBody = {
           query: text,
           projectId: projectId !== NONE ? projectId : undefined,
           stage: selectedStage,
@@ -237,10 +245,10 @@ export function LiteratureSearchView({
           yearTo: Number.isInteger(yt) && yt > 0 ? yt : undefined,
           types: types.length ? types : undefined,
           sources: chosen.length ? chosen : undefined,
-          page: nextPage,
-          pageSize: PAGE_SIZE,
-        })
+        }
+        const r = await searchPapers({ ...body, page: nextPage, pageSize: PAGE_SIZE })
         if (seq !== reqSeq.current) return
+        lastBody.current = body
         setResult(r)
         if (!pick) setAllStatus(r.sourceStatus)
         setPage(nextPage)
@@ -310,6 +318,22 @@ export function LiteratureSearchView({
   }
 
   const sourceName = (id: string) => tabs?.find((x) => x.id === id)?.label ?? result?.sourceStatus.find((x) => x.source === id)?.label ?? id
+
+  // Chuyển trọn kết quả đang xem sang BiblioMap: gói để trong sessionStorage rồi mở công cụ, công cụ tự lập dự án.
+  const toBibliomap = async () => {
+    const body = lastBody.current
+    if (!body) return
+    setSending(true)
+    try {
+      const r = await exportPapers(body)
+      sessionStorage.setItem(BIBLIOMAP_IMPORT_KEY, JSON.stringify(buildBibliomapImport(body.query, r.items, sourceName, new Date().toISOString())))
+      router.push(`/tools/${BIBLIOMAP_TOOL_ALIAS}`)
+    } catch {
+      toast({ title: t("lit.tool.toBibliomapFailed"), variant: "destructive" })
+    } finally {
+      setSending(false)
+    }
+  }
 
   const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
     trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
@@ -448,10 +472,18 @@ export function LiteratureSearchView({
             ))}
             <InfoTip text={t("lit.tool.onlyHint")} />
           </div>
-          <p className="text-sm">
-            <span className="font-medium">{fill(t("lit.results"), { n: result.total })}</span>
-            {result.translatedQuery && <span className="text-muted-foreground"> · {fill(t("lit.translated"), { q: result.translatedQuery })}</span>}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm">
+              <span className="font-medium">{fill(t("lit.results"), { n: result.total })}</span>
+              {result.translatedQuery && <span className="text-muted-foreground"> · {fill(t("lit.translated"), { q: result.translatedQuery })}</span>}
+            </p>
+            {hasBibliomap && result.total > 0 && (
+              <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={sending || loading} title={t("lit.tool.toBibliomapHelp")} onClick={() => void toBibliomap()}>
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Network className="h-4 w-4" aria-hidden />}
+                {t("lit.tool.toBibliomap")}
+              </Button>
+            )}
+          </div>
           {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} englishQuery={result.translatedQuery} />}
 
           {result.items.length === 0 ? (

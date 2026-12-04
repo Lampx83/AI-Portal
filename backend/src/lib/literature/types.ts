@@ -25,6 +25,8 @@ export interface LitPaper {
   year?: number
   venue?: string
   abstract?: string
+  /** Từ khoá chỉ mục do nguồn gán (nếu có), dùng cho phân tích trắc lượng. */
+  keywords?: string[]
   citationCount?: number
   /** "Miễn phí công khai" theo cờ truy cập mở của nguồn (khác với "miễn phí nhờ thư viện mua"). */
   isOpenAccess: boolean
@@ -100,6 +102,8 @@ export interface SearchRequest {
   sources?: LitSourceId[]
   page: number
   pageSize: number
+  /** true: trả trọn tập đã gộp (tối đa EXPORT_LIMIT) để chuyển sang công cụ phân tích, bỏ qua phân trang. */
+  everything?: boolean
   arm: ExperimentArm
   stage?: StageId
   personal?: PersonalContext

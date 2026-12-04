@@ -8,7 +8,7 @@ import { httpGetJson } from "../http"
 import type { LitPaper, LitSource, SourceSearchOptions, LitType } from "../types"
 import { buildPaper } from "./util"
 
-const SELECT = "id,doi,title,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,abstract_inverted_index,language"
+const SELECT = "id,doi,title,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,abstract_inverted_index,language,keywords"
 
 export function buildOpenAlexUrl(query: string, opts: SourceSearchOptions, key = "", mailto = ""): string {
   const u = new URL("https://api.openalex.org/works")
@@ -45,6 +45,7 @@ export function parseOpenAlex(json: unknown): LitPaper[] {
       year: r.publication_year,
       venue: loc.source?.display_name,
       abstract: abstractFromInvertedIndex(r.abstract_inverted_index),
+      keywords: Array.isArray(r.keywords) ? r.keywords.map((k: any) => k?.display_name) : [],
       citationCount: r.cited_by_count,
       isOpenAccess: oa.is_oa === true,
       oaUrl: oa.oa_url ?? loc.pdf_url,

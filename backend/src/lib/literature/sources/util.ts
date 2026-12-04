@@ -10,6 +10,7 @@ export interface RawPaper {
   year?: unknown
   venue?: unknown
   abstract?: unknown
+  keywords?: unknown[]
   citationCount?: unknown
   isOpenAccess?: boolean
   oaUrl?: unknown
@@ -23,6 +24,7 @@ export interface RawPaper {
 }
 
 const MAX_AUTHORS = 30
+const MAX_KEYWORDS = 15
 
 function httpUrl(v: unknown): string | undefined {
   return typeof v === "string" && /^https?:\/\//i.test(v.trim()) ? v.trim().slice(0, 1000) : undefined
@@ -57,6 +59,8 @@ export function buildPaper(r: RawPaper): LitPaper | null {
   const venue = cleanText(r.venue, 300)
   if (venue) paper.venue = venue
   if (abstract) paper.abstract = abstract
+  const keywords = (r.keywords ?? []).map((k) => (typeof k === "string" ? cleanText(k, 80) : "")).filter((k): k is string => !!k).slice(0, MAX_KEYWORDS)
+  if (keywords.length) paper.keywords = keywords
   const cc = parseCount(r.citationCount)
   if (cc !== undefined) paper.citationCount = cc
   if (oaUrl) paper.oaUrl = oaUrl
