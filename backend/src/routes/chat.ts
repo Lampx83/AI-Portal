@@ -205,8 +205,9 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
     if (!row) {
       return res.status(404).json({ error: "Session not found" })
     }
-    // Đang xem phiên của thành viên khác trong dự án: báo giao diện chuyển sang chỉ đọc.
-    if (!canAccessOwner(await getCaller(req), row.user_id)) {
+    // Đang xem phiên của người khác: báo giao diện chuyển sang chỉ đọc. Áp dụng cả cho quản trị viên,
+    // để không vô ý gửi tin vào cuộc trò chuyện của thành viên trong dự án mình tham gia.
+    if (row.user_id !== (await getCaller(req)).id && row.user_id !== GUEST_USER_ID && row.user_id !== SYSTEM_USER_ID) {
       const a = await query<{ author_name: string | null }>(`SELECT ${AUTHOR_NAME_SQL} AS author_name FROM ai_portal.chat_sessions cs WHERE cs.id = $1::uuid`, [sessionId])
       return res.json({ data: { ...row, read_only: true, author_name: a.rows[0]?.author_name ?? null } })
     }

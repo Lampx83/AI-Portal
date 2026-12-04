@@ -31,7 +31,10 @@ test("DB: thành viên dự án xem được chat và bài đã lưu của nhau,
   const editor = await mk("seditor")
   const viewer = await mk("sviewer")
   const outsider = await mk("soutsider")
-  const everyone = [owner, editor, viewer, outsider]
+  // Quản trị viên cũng là thành viên: xem phiên người khác vẫn phải ở chế độ chỉ đọc trên giao diện
+  const admin = await mk("sadmin")
+  await query(`UPDATE ai_portal.users SET is_admin = true WHERE id = $1::uuid`, [admin.id])
+  const everyone = [owner, editor, viewer, outsider, admin]
 
   const members = (list: { email: string }[]) => JSON.stringify(list.map((m) => m.email))
   const life = defaultLifecycle()
@@ -95,6 +98,7 @@ test("DB: thành viên dự án xem được chat và bài đã lưu của nhau,
     assert.equal(msgs.status, 200)
     assert.equal(msgs.data.data[0].content, "nội dung của chủ")
     assert.equal((await call(owner, "GET", `/chat/sessions/${ownerShared}`)).data.data.read_only, undefined)
+    assert.equal((await call(admin, "GET", `/chat/sessions/${ownerShared}`)).data.data.read_only, true)
 
     // Không được xem
     for (const id of [ownerPersonal, intruder, deleted]) assert.equal((await call(viewer, "GET", `/chat/sessions/${id}/messages`)).status, 403, id)
