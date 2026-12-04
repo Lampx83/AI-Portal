@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { SavedPapersView } from "@/components/saved-papers-view"
 import { useLanguage } from "@/contexts/language-context"
+import { ScrollPage } from "@/components/scroll-page"
 
 export default function SavedPapersPage() {
   const { status } = useSession()
@@ -26,8 +27,10 @@ export default function SavedPapersPage() {
   }
 
   return (
-    <div className="container max-w-4xl py-6">
-      <SavedPapersView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-4xl py-6">
+        <SavedPapersView />
+      </div>
+    </ScrollPage>
   )
 }

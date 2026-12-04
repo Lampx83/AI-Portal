@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { DeadlinesView } from "@/components/deadlines-view"
 import { usePadvText } from "@/lib/padv-text"
+import { ScrollPage } from "@/components/scroll-page"
 
 export default function DeadlinesPage() {
   const { status } = useSession()
@@ -24,8 +25,10 @@ export default function DeadlinesPage() {
   }
 
   return (
-    <div className="container max-w-3xl py-6">
-      <DeadlinesView />
-    </div>
+    <ScrollPage>
+      <div className="container max-w-3xl py-6">
+        <DeadlinesView />
+      </div>
+    </ScrollPage>
   )
 }
