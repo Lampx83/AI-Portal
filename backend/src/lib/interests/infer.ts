@@ -236,6 +236,10 @@ export function inferInterests(input: InferInput): InferredInterest[] {
       case "paper_view":
         feedText(str(p.title), 0.6, ts, "view")
         break
+      case "read_time":
+        // Lướt qua không nói lên gì; đọc đủ lâu mới tính.
+        if (Number(p.seconds) >= 15) feedText(str(p.title), 0.7, ts, "read")
+        break
       case "paper_open":
         feedText(str(p.title), 0.8, ts, "open")
         break

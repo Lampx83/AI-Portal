@@ -21,7 +21,19 @@ export const getPrivacy = () => call<PrivacyState>("")
 export const setPrivacy = (body: { behaviorTracking?: boolean; acknowledge?: boolean }) =>
   call<{ behaviorTracking: boolean; consentAckAt: string | null }>("", { method: "PUT", body: JSON.stringify(body) })
 
-export const resetBehavior = () => call<{ eventsReset: number; interestsReset: number }>("/reset-behavior", { method: "POST" })
+export type LevelId = "identity" | "profile" | "behaviour" | "project"
+export type PersonalLevel = {
+  id: LevelId
+  enabled: boolean
+  items: { key: string; labelVi: string; labelEn: string; value: string; valueEn?: string }[]
+}
+
+export const getLevels = () => call<{ levels: PersonalLevel[]; completeness: number }>("/levels")
+
+export const setLevel = (level: LevelId, enabled: boolean) =>
+  call<{ levels: Record<LevelId, boolean> }>("/levels", { method: "PUT", body: JSON.stringify({ level, enabled }) })
+
+export const resetBehavior =() => call<{ eventsReset: number; interestsReset: number }>("/reset-behavior", { method: "POST" })
 
 /** Tải JSON dữ liệu cá nhân về máy (tạo tệp từ phản hồi). */
 export async function downloadMyData(): Promise<void> {

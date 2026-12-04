@@ -93,7 +93,9 @@ export type StorePage = { items: LitPaper[]; total: number; page: number; pageSi
 /** Danh mục kho bài báo của hệ thống khi chưa tìm gì. */
 export const browseStore = (page: number, pageSize: number) => call<StorePage>(`/store?page=${page}&pageSize=${pageSize}`)
 
-export type Recommendation = { items: LitPaper[]; arm: "control" | "personalized"; basedOn?: string[]; reason?: string }
+/** Tín hiệu khiến một bài được gợi ý. */
+export type RecBecause = { kind: "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"; label: string }
+export type Recommendation = { items: (LitPaper & { because?: RecBecause })[]; arm: "control" | "personalized"; basedOn?: RecBecause[]; reason?: string }
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")
 
 export type PublicSourceInfo = { id: LitSourceId; label: string; requiresKey: boolean; configured: boolean; available: boolean; note: string }

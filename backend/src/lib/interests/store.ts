@@ -15,6 +15,7 @@ import type { InterestItem } from "../personalization/types"
 import { declaredInterests } from "../profile/personal"
 import type { DeclaredProfile } from "../profile/types"
 import { inferInterests, normalizeTopicKey, type InferEvent, type InferredInterest } from "./infer"
+import { isPriority, PRIORITY_WEIGHT } from "./priority"
 
 export const MAX_LABEL_LEN = 80
 export const MAX_DECLARED = 60
@@ -98,9 +99,9 @@ export async function addDeclaredInterest(userId: string, rawLabel: unknown): Pr
   return mapRow(r.rows[0])
 }
 
-export type InterestPatch = { label?: unknown; status?: unknown }
+export type InterestPatch = { label?: unknown; status?: unknown; priority?: unknown }
 
-/** Sửa nhãn và/hoặc trạng thái. Trả null nếu không tìm thấy (hoặc không phải của người này). */
+/** Sửa nhãn, trạng thái và/hoặc mức độ quan tâm. Trả null nếu không tìm thấy (hoặc không phải của người này). */
 export async function patchInterest(
   userId: string,
   id: string,
@@ -148,6 +149,15 @@ export async function patchInterest(
         sets.push(`status = 'confirmed'`)
       }
     }
+  }
+  if (patch.priority !== undefined) {
+    if (!isPriority(patch.priority)) return { error: "priority phải là high | medium | low", code: 400 }
+    sets.push(`weight = $${vals.length + 3}`)
+    vals.push(PRIORITY_WEIGHT[patch.priority])
+    // Đặt mức độ là lời khai của người dùng: thành chủ đề tự khai, lần làm mới sau không ghi đè.
+    if (row.source !== "declared" && !sets.includes(`source = 'declared'`)) sets.push(`source = 'declared'`)
+    if (patch.status === undefined && !sets.includes(`status = 'confirmed'`)) sets.push(`status = 'confirmed'`)
+    if (action === "update") action = "priority"
   }
   if (!sets.length) return { row: mapRow(row), action: "noop" }
 
@@ -223,7 +233,7 @@ export async function refreshInterests(userId: string): Promise<{ inferred: numb
       ? query(
           `SELECT type, payload, created_at FROM ai_portal.user_events
             WHERE user_id = $1::uuid AND deleted_at IS NULL
-              AND type IN ('search','paper_view','paper_open','paper_download','paper_feedback')
+              AND type IN ('search','paper_view','paper_open','paper_download','paper_feedback','read_time')
               AND created_at > now() - ($2::int * interval '1 day')
             ORDER BY created_at DESC LIMIT $3`,
           [userId, EVENT_LOOKBACK_DAYS, EVENT_LIMIT]

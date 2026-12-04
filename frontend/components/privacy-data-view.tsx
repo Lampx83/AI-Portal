@@ -19,6 +19,7 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/contexts/language-context"
 import { downloadMyData, getPrivacy, resetBehavior, setPrivacy, type PrivacyState } from "@/lib/api/privacy"
+import { PersonalizationLevels } from "@/components/personalization-levels"
 
 const DATE_LOCALE: Record<string, string> = { vi: "vi-VN", en: "en-US", zh: "zh-CN", hi: "hi-IN", es: "es-ES" }
 
@@ -63,6 +64,8 @@ export function PrivacyDataView() {
         <h1 className="text-2xl font-bold">{t("pdata.privacy.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("pdata.privacy.intro")}</p>
       </div>
+
+      <PersonalizationLevels refreshKey={`${state?.behaviorTracking}:${state?.eventCount}`} onChanged={() => void load()} />
 
       <Card>
         <CardHeader>

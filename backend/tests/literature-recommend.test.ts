@@ -1,0 +1,94 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { buildSignals, isMeaningfulTopic, mergeRecommendations, pickQueries, type RecommendInput } from "../src/lib/literature/recommend"
+import type { RankedPaper } from "../src/lib/literature/types"
+
+const now = new Date("2026-12-04T00:00:00Z")
+const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString()
+const empty: RecommendInput = { now, projects: [], writings: [], searches: [], saved: [], interests: [], maps: [], works: [] }
+
+test("bỏ chủ đề gõ bừa và tên giữ chỗ", () => {
+  for (const bad of ["fdsfsdf", "  ", "x", "test", "Dự án mới", "123456", "Bài chưa đặt tên", "Untitled document", "Bài mẫu — Khóa luận tốt nghiệp (ĐHCQ)", "Thuyết minh đề tài nghiên cứu khoa học sinh viên (khung)"]) assert.equal(isMeaningfulTopic(bad), false, bad)
+  for (const ok of ["AI", "PLS-SEM", "chuyển đổi số", "tourism", "Cá nhân hóa"]) assert.equal(isMeaningfulTopic(ok), true, ok)
+})
+
+test("gom tín hiệu từ tìm kiếm, dự án, bài đang viết, bài lưu, sở thích, bản đồ và công trình", () => {
+  const s = buildSignals({
+    ...empty,
+    searches: [{ query: "green finance bank performance", createdAt: daysAgo(1) }],
+    projects: [{ id: "p1", name: "Du lịch", keywords: ["destination loyalty", "tourism image"], stage: "write", updatedAt: daysAgo(3) }],
+    writings: [{ title: "Teacher burnout in higher education", updatedAt: daysAgo(2) }],
+    saved: [{ title: "Supply chain resilience under disruption", createdAt: daysAgo(10) }],
+    interests: [{ key: "fdsfsdf", label: "fdsfsdf", weight: 0.9, source: "declared" }, { key: "learning analytics", label: "learning analytics", weight: 0.9, source: "declared" }],
+    maps: [{ topic: "auditor independence", updatedAt: daysAgo(20) }],
+    works: [{ title: "Inflation targeting in emerging economies", year: 2025 }],
+  })
+  assert.deepEqual([...new Set(s.map((x) => x.kind))].sort(), ["interest", "map", "project", "saved", "search", "work", "writing"])
+  assert.ok(!s.some((x) => x.text.includes("fdsfsdf")))
+  assert.ok(s.every((x, i) => i === 0 || s[i - 1].weight >= x.weight))
+  assert.equal(s.find((x) => x.kind === "project")!.text, "destination loyalty tourism image")
+})
+
+test("tìm kiếm mới nặng hơn tìm kiếm cũ; quá 60 ngày thì bỏ; lặp lại thì tăng", () => {
+  const s = buildSignals({ ...empty, searches: [{ query: "old topic alpha", createdAt: daysAgo(40) }, { query: "fresh topic beta", createdAt: daysAgo(1) }, { query: "ancient topic", createdAt: daysAgo(90) }] })
+  assert.deepEqual(s.map((x) => x.text), ["fresh topic beta", "old topic alpha"])
+  const once = buildSignals({ ...empty, searches: [{ query: "mobile learning", createdAt: daysAgo(5) }] })[0].weight
+  const thrice = buildSignals({ ...empty, searches: [5, 6, 7].map((d) => ({ query: "Mobile learning", createdAt: daysAgo(d) })) })
+  assert.equal(thrice.length, 1)
+  assert.ok(thrice[0].weight > once)
+})
+
+test("dự án đang chọn đứng đầu; dự án đang viết/công bố nặng hơn dự án thường; dự án bỏ lâu thì không tính", () => {
+  const p = (id: string, kw: string, stage: "review" | "publish", updated: number) => ({ id, name: kw, keywords: [kw], stage, updatedAt: daysAgo(updated) })
+  const s = buildSignals({ ...empty, currentProjectId: "cur", projects: [p("a", "topic review", "review", 1), p("b", "topic publish", "publish", 1), p("cur", "topic current", "review", 400), p("old", "topic stale", "publish", 400)] })
+  assert.deepEqual(s.map((x) => x.text), ["topic current", "topic publish", "topic review"])
+})
+
+test("không có từ khoá thì lấy câu hỏi nghiên cứu (bỏ cụm mở đầu chung chung), rồi tới tên dự án", () => {
+  const s = buildSignals({ ...empty, projects: [
+    { id: "q", name: "Nhóm 2", keywords: [], question: "Nghiên cứu ảnh hưởng của mạng xã hội đến ý định mua của sinh viên", updatedAt: daysAgo(1) },
+    { id: "n", name: "Quản trị chuỗi cung ứng", keywords: [], updatedAt: daysAgo(2) },
+  ] })
+  assert.deepEqual(s.map((x) => x.text), ["mạng xã hội đến ý định mua của sinh viên", "Quản trị chuỗi cung ứng"])
+})
+
+test("chọn truy vấn đa dạng: tối đa 4, mỗi loại tối đa 2, bỏ truy vấn gần trùng", () => {
+  const q = pickQueries(buildSignals({
+    ...empty,
+    searches: ["alpha beta gamma", "delta epsilon zeta", "theta iota kappa", "alpha beta gamma delta"].map((query, i) => ({ query, createdAt: daysAgo(i) })),
+    interests: [{ key: "a", label: "omega sigma", weight: 0.9, source: "declared" }],
+    maps: [{ topic: "lambda omicron", updatedAt: daysAgo(1) }],
+    works: [{ title: "upsilon omega phi", year: 2025 }],
+  }))
+  assert.equal(q.length, 4)
+  assert.equal(q.filter((x) => x.kind === "search").length, 2)
+  assert.ok(!q.some((x) => x.text === "alpha beta gamma delta"))
+})
+
+const paper = (key: string, title: string, score = 1, abstract = ""): RankedPaper => ({ key, title, abstract, authors: [], sources: [], score, reasons: [], type: "other" }) as unknown as RankedPaper
+
+test("chỉ giữ bài thật sự khớp chủ đề, luân phiên giữa các tín hiệu, ghi rõ lý do", () => {
+  const [a, b] = buildSignals({ ...empty, searches: [{ query: "tourism destination loyalty", createdAt: daysAgo(1) }], maps: [{ topic: "auditor independence", updatedAt: daysAgo(1) }] })
+  const out = mergeRecommendations(
+    [
+      { signal: a, items: [paper("1", "Destination loyalty in tourism", 2), paper("x", "Arabidopsis root development", 9), paper("2", "Tourism loyalty drivers", 1)] },
+      { signal: b, items: [paper("3", "Auditor independence and audit quality", 0.5), paper("1", "Destination loyalty in tourism", 2)] },
+    ],
+    {}
+  )
+  assert.deepEqual(out.map((p) => p.key), ["1", "3", "2"])
+  assert.deepEqual(out[1].because, { kind: "map", label: "auditor independence" })
+})
+
+test("bài đã lưu, đã chê hay là công trình của chính mình thì không gợi ý lại", () => {
+  const [s] = buildSignals({ ...empty, searches: [{ query: "mobile learning", createdAt: daysAgo(1) }] })
+  const items = [paper("saved", "Mobile learning one"), paper("2", "My Own Mobile Learning Paper"), paper("3", "Mobile learning three")]
+  const out = mergeRecommendations([{ signal: s, items }], { keys: ["saved"], titles: ["my own mobile learning paper"] })
+  assert.deepEqual(out.map((p) => p.key), ["3"])
+})
+
+test("truy vấn tiếng Việt được so với bản dịch tiếng Anh", () => {
+  const [s] = buildSignals({ ...empty, searches: [{ query: "chuyển đổi số giáo dục đại học", createdAt: daysAgo(1) }] })
+  const out = mergeRecommendations([{ signal: s, translated: "digital transformation higher education", items: [paper("1", "Digital transformation in higher education"), paper("2", "Soil chemistry")] }], {})
+  assert.deepEqual(out.map((p) => p.key), ["1"])
+})

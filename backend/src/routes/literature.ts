@@ -2,7 +2,7 @@
  * Tra cứu bài báo nhiều nguồn (mount /api/literature):
  *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
  *   POST /export     như /search nhưng trả trọn kết quả (tối đa 500) để chuyển sang công cụ phân tích; không ghi hành vi
- *   GET  /recommend  ?projectId=  gợi ý theo sở thích + từ khoá dự án (cache theo người 6 giờ, tối đa 10 bài)
+ *   GET  /recommend  ?projectId=  gợi ý từ dự án, bài đang viết, lịch sử tìm, bài đã lưu, sở thích, công trình (tối đa 10 bài)
  *   GET  /store      ?page=&pageSize=  danh mục kho bài báo của hệ thống (bài mới nhất trước)
  *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
  * Yêu cầu đăng nhập (khách dùng chung không tra cứu). Giới hạn 20 truy vấn/phút/người.
@@ -20,9 +20,12 @@ import { getPersonalContextForSearch } from "../lib/literature/context"
 import { breakerSnapshot } from "../lib/literature/circuit"
 import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
+import { applyLevelsToRecommendInput } from "../lib/personalization/levels"
+import { buildSignals, mergeRecommendations, pickQueries, type Because, type Recommended } from "../lib/literature/recommend"
+import { loadRecommendInput } from "../lib/literature/recommend-signals"
 import { ALL_SOURCES } from "../lib/literature/sources"
 import { browseStore } from "../lib/literature/sources/store"
-import { isLitSourceId, isLitType, LIT_SOURCE_IDS, type LitSourceId, type LitType, type RankedPaper, type SearchFilters } from "../lib/literature/types"
+import { isLitSourceId, isLitType, LIT_SOURCE_IDS, type LitSourceId, type LitType, type SearchFilters } from "../lib/literature/types"
 
 const router = Router()
 
@@ -189,39 +192,47 @@ router.get("/recommend", async (req: Request, res: Response) => {
     const { arm } = await resolveArm(user.id, ctxRes.personalizationOff)
     if (arm === "control") return res.json({ items: [], arm, reason: "control" })
 
-    const cacheKey = makeCacheKey("recommend", { user: user.id, project: projectId ?? null })
-    const hit = await pgCache.get<{ items: RankedPaper[]; basedOn: string[] }>(cacheKey)
-    if (hit && Array.isArray(hit.items)) return res.json({ ...hit, arm, cached: true })
+    const { input, exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
+    const queries = pickQueries(buildSignals(applyLevelsToRecommendInput(input, ctxRes.levels)))
+    if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
+
+    // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
+    const cacheKey = makeCacheKey("recommend", { v: 2, user: user.id, project: projectId ?? null, queries: queries.map((s) => s.text) })
+    const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
+    if (hit && Array.isArray(hit.items)) {
+      const dropped = new Set(exclude.keys)
+      return res.json({ ...hit, items: hit.items.filter((p) => !dropped.has(p.key)), arm, cached: true })
+    }
 
     if (!recommendLimiter.take(user.id)) return res.status(429).json({ error: "Quá nhiều yêu cầu, thử lại sau" })
 
-    const topics: string[] = []
-    for (const k of ctxRes.ctx.projectKeywords.slice(0, 3)) topics.push(k)
-    const projectQuery = topics.length ? topics.join(" ") : ""
-    const interestQueries = ctxRes.ctx.interests.slice(0, 2).map((i) => i.label)
-    const queries: string[] = []
-    for (const q of [...(projectQuery ? [projectQuery] : []), ...interestQueries]) {
-      if (!queries.some((x) => x.toLowerCase() === q.toLowerCase())) queries.push(q)
+    const results: Parameters<typeof mergeRecommendations>[0] = []
+    // Hai truy vấn một lượt để không dồn nguồn ngoài tới mức bị giới hạn.
+    for (let i = 0; i < queries.length; i += 2) {
+      results.push(
+        ...(await Promise.all(
+          queries.slice(i, i + 2).map(async (signal) => {
+            try {
+              const r = await searchLiterature({
+                query: signal.text,
+                filters: { yearFrom: new Date().getFullYear() - 6 },
+                page: 1,
+                pageSize: 20,
+                arm,
+                stage: ctxRes.ctx.stage,
+                personal: ctxRes.ctx,
+                targetVenue: ctxRes.targetVenue,
+              })
+              return { signal, translated: r.translatedQuery, items: r.items }
+            } catch {
+              return { signal, items: [] }
+            }
+          })
+        ))
+      )
     }
-    queries.splice(2)
-    if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
-
-    const seen = new Map<string, RankedPaper>()
-    for (const q of queries) {
-      const r = await searchLiterature({
-        query: q,
-        filters: { yearFrom: new Date().getFullYear() - 6 },
-        page: 1,
-        pageSize: 10,
-        arm,
-        stage: ctxRes.ctx.stage,
-        personal: ctxRes.ctx,
-        targetVenue: ctxRes.targetVenue,
-      })
-      for (const it of r.items) if (!seen.has(it.key)) seen.set(it.key, it)
-    }
-    const items = [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 10)
-    const payload = { items, basedOn: queries }
+    const items = mergeRecommendations(results, exclude)
+    const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, label: s.label })) }
     if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
     void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })
     res.json({ ...payload, arm })

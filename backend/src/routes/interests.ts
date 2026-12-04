@@ -72,7 +72,7 @@ router.patch("/:id", async (req, res) => {
     const uid = await requireUser(req, res)
     if (!uid) return
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ error: "id không hợp lệ" })
-    const out = await patchInterest(uid, req.params.id, { label: req.body?.label, status: req.body?.status })
+    const out = await patchInterest(uid, req.params.id, { label: req.body?.label, status: req.body?.status, priority: req.body?.priority })
     if (!out) return res.status(404).json({ error: "Không tìm thấy" })
     if ("error" in out) return res.status(out.code).json({ error: out.error })
     if (out.action !== "noop") {

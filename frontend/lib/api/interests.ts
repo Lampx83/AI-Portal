@@ -31,6 +31,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const listInterests = () => call<{ items: Interest[] }>("").then((d) => d.items ?? [])
 export const refreshInterests = () => call<{ inferred: number; items: Interest[] }>("/refresh", { method: "POST" })
 export const addInterest = (label: string) => call<{ item: Interest }>("", { method: "POST", body: JSON.stringify({ label }) }).then((d) => d.item)
-export const updateInterest = (id: string, body: { label?: string; status?: InterestStatus }) =>
+export type InterestPriority = "high" | "medium" | "low"
+/** Cùng ngưỡng với backend/src/lib/interests/priority.ts. */
+export const priorityOf = (weight: number): InterestPriority => (weight >= 0.95 ? "high" : weight >= 0.5 ? "medium" : "low")
+
+export const updateInterest = (id: string, body: { label?: string; status?: InterestStatus; priority?: InterestPriority }) =>
   call<{ item: Interest }>(`/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }).then((d) => d.item)
 export const deleteInterest = (id: string) => call<{ ok: boolean }>(`/${encodeURIComponent(id)}`, { method: "DELETE" })
