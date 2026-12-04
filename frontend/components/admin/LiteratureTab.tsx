@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { LiteratureKeys } from "@/components/admin/LiteratureKeys"
 import { useLanguage } from "@/contexts/language-context"
 import { getLiteratureStatus, testLiteratureSource, type AdminLiteratureStatus, type LitSourceId, type SourceTestResult } from "@/lib/api/literature"
 
@@ -133,6 +134,8 @@ export function LiteratureTab() {
                 })}
               </TableBody>
             </Table>
+            {/* Lưu xong thì gọi thử ngay để biết khoá có dùng được không */}
+            <LiteratureKeys sources={status.sources} onSaved={(id) => void test(id)} />
             <p className="text-xs text-muted-foreground">{fill(t("lit.admin.cache"), { total: status.cache.total, expired: status.cache.expired })}</p>
             <p className="text-xs text-muted-foreground">{t("lit.admin.libraryNote")}</p>
           </>
