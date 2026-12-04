@@ -1,6 +1,7 @@
 /**
  * Tra cứu bài báo nhiều nguồn (mount /api/literature):
  *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
+ *   POST /export     như /search nhưng trả trọn kết quả (tối đa 500) để chuyển sang công cụ phân tích; không ghi hành vi
  *   GET  /recommend  ?projectId=  gợi ý theo sở thích + từ khoá dự án (cache theo người 6 giờ, tối đa 10 bài)
  *   GET  /store      ?page=&pageSize=  danh mục kho bài báo của hệ thống (bài mới nhất trước)
  *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
@@ -28,6 +29,7 @@ const router = Router()
 const MAX_QUERY_LEN = 300
 const searchLimiter = createLimiter(20, 60_000)
 const recommendLimiter = createLimiter(6, 60_000)
+const exportLimiter = createLimiter(6, 60_000)
 export const EXPERIMENT_KEY = "personalized_search"
 
 function paramInt(v: unknown, min: number, max: number): number | undefined {
@@ -152,6 +154,22 @@ router.post("/search", async (req: Request, res: Response) => {
   } catch (e) {
     console.error("[literature] search lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không tra cứu được, vui lòng thử lại" })
+  }
+})
+
+// Lấy trọn kết quả của câu vừa tìm. Đây không phải một lượt tìm mới nên không ghi sự kiện hành vi.
+router.post("/export", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    if (!exportLimiter.take(user.id)) return res.status(429).json({ error: "Quá nhiều yêu cầu, vui lòng thử lại sau một phút" })
+    const p = parseSearchBody(req.body)
+    if ("error" in p) return res.status(400).json({ error: p.error })
+    const out = await searchLiterature({ query: p.query, filters: p.filters, sources: p.sources, page: 1, pageSize: 1, everything: true, arm: "control" })
+    res.json({ items: out.items, total: out.total })
+  } catch (e) {
+    console.error("[literature] export lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không lấy được kết quả, vui lòng thử lại" })
   }
 })
 

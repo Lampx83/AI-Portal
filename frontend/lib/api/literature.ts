@@ -19,6 +19,7 @@ export type LitPaper = {
   year?: number
   venue?: string
   abstract?: string
+  keywords?: string[]
   citationCount?: number
   isOpenAccess: boolean
   oaUrl?: string
@@ -84,6 +85,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const searchPapers = (body: LitSearchBody) => call<LitSearchResult>("/search", { method: "POST", body: JSON.stringify(body) })
+
+/** Trọn kết quả của một câu tìm (tối đa 500 bài) để chuyển sang công cụ phân tích. */
+export const exportPapers = (body: LitSearchBody) => call<{ items: LitPaper[]; total: number }>("/export", { method: "POST", body: JSON.stringify(body) })
 
 export type StorePage = { items: LitPaper[]; total: number; page: number; pageSize: number; label: string }
 /** Danh mục kho bài báo của hệ thống khi chưa tìm gì. */

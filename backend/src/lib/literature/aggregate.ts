@@ -13,6 +13,7 @@ import type { LitPaper, LitSource, SearchRequest, SearchResponse, SourceStatus }
 
 export const PER_SOURCE_LIMIT = 30
 export const MAX_PAGE_SIZE = 50
+export const EXPORT_LIMIT = 500
 
 export interface AggregateDeps {
   sources?: LitSource[]
@@ -102,7 +103,7 @@ export async function searchLiterature(req: SearchRequest, deps: AggregateDeps =
 
   const start = (page - 1) * pageSize
   return {
-    items: ranked.slice(start, start + pageSize),
+    items: req.everything ? ranked.slice(0, EXPORT_LIMIT) : ranked.slice(start, start + pageSize),
     total: ranked.length,
     page,
     pageSize,
