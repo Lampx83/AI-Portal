@@ -211,7 +211,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 3, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
+    const cacheKey = makeCacheKey("recommend", { v: 4, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)
@@ -357,7 +357,7 @@ router.get("/stage-reading", async (req: Request, res: Response) => {
 
     // Bài đã lưu hoặc đã bị chê thì không gợi ý nữa, kể cả khi kết quả còn trong bộ đệm.
     const { exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: [] })
-    const cacheKey = makeCacheKey("recommend", { stageReading: 2, user: user.id, project: projectId, stage, queries: plan.groups.map((g) => g.text) })
+    const cacheKey = makeCacheKey("recommend", { stageReading: 3, user: user.id, project: projectId, stage, queries: plan.groups.map((g) => g.text) })
     const hit = await pgCache.get<{ groups: ReturnType<typeof mergeGroups> }>(cacheKey)
     if (hit && Array.isArray(hit.groups)) {
       const dropped = new Set(exclude.keys)

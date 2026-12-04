@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { buildSignals, listSignals, matchingSearchIds, mergeRecommendations, mutedSignals, updateMuted, type RecommendInput } from "../src/lib/literature/recommend"
+import { buildSignals, explainMatch, listSignals, matchesTopic, matchingSearchIds, mergeRecommendations, mutedSignals, updateMuted, type RecommendInput } from "../src/lib/literature/recommend"
 import { rankPapers } from "../src/lib/literature/rank"
 import type { LitPaper, RankedPaper } from "../src/lib/literature/types"
 import { reasonSource } from "../../frontend/lib/reason-source"
@@ -80,4 +80,21 @@ test("mỗi lý do xếp hạng dẫn tới đúng chỗ sửa", () => {
   for (const s of ["interest", "projectContext", "lifecycle", "profile"]) assert.ok(found.has(s as never), `${s}: ${ranked.reasons.join(" | ")}`)
   assert.equal(reasonSource("Truy cập mở"), null)
   assert.equal(reasonSource("Mới (2026)"), null)
+})
+
+test("tiếng Việt: trùng âm tiết rời rạc hay khác dấu thì không tính là khớp chủ đề", () => {
+  const p = (title: string) => ({ title }) as RankedPaper
+  const buddhism = p("Đề án của Giáo hội Phật giáo Việt Nam nhiệm kỳ 2022-2027: triển vọng phát triển")
+  assert.equal(matchesTopic(buddhism, "lạm phát 2027"), false)
+  assert.equal(matchesTopic(p("Phật giáo và việc làm"), "lạm phát"), false)
+  assert.equal(matchesTopic(p("Dự báo lạm phát tại Việt Nam"), "lạm phát 2027"), true)
+  // Hai cách đặt dấu «hóa/hoá» là một.
+  assert.equal(matchesTopic(p("Cá nhân hoá lộ trình học tập"), "cá nhân hóa"), true)
+})
+
+test("năm đứng một mình không làm nên sự trùng chủ đề", () => {
+  const p = (title: string) => ({ title }) as RankedPaper
+  assert.equal(matchesTopic(p("Vietnam inflation outlook"), "inflation 2027"), true)
+  assert.equal(matchesTopic(p("National strategy 2027"), "inflation 2027"), false)
+  assert.deepEqual(explainMatch(p("Lạm phát và kế hoạch 2027"), "lạm phát 2027"), { terms: ["lạm phát"], inTitle: true })
 })
