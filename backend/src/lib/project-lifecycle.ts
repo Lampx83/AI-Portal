@@ -94,10 +94,11 @@ export interface ProjectLifecycle {
   stages: LifecycleStage[]
 }
 
-const MAX_NOTE = 500
+const MAX_NOTE = 5000
 const MAX_CHECK_ITEMS = 20
-const MAX_CHECK_TEXT = 200
-const MAX_JSON_BYTES = 48 * 1024
+const MAX_CHECK_TEXT = 500
+// Đủ chỗ khi mọi ghi chú và việc cần làm đều đầy tối đa bằng tiếng Việt (tới 3 byte/ký tự).
+const MAX_JSON_BYTES = 384 * 1024
 const STATUSES: StageStatus[] = ["todo", "doing", "done"]
 
 export class LifecycleValidationError extends Error {}

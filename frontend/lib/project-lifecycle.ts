@@ -63,8 +63,8 @@ export const STAGE_DEFS: StageDef[] = [
 
 export const STAGE_COUNT = STAGE_DEFS.length
 export const MAX_CHECKLIST_ITEMS = 20
-export const MAX_CHECKLIST_TEXT = 200
-export const MAX_NOTE = 500
+export const MAX_CHECKLIST_TEXT = 500
+export const MAX_NOTE = 5000
 
 const STATUSES: StageStatus[] = ["todo", "doing", "done"]
 
