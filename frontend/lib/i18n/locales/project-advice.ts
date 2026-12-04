@@ -27,6 +27,10 @@ export const padvVi: Record<string, string> = {
   "padv.rqCard.view": "Xem",
   "padv.rqCard.more": "Xem hết",
   "padv.rqCard.less": "Thu gọn",
+  "padv.ctx.methodsNone": "Chưa chọn phương pháp nào. Tìm theo tên hoặc mở một nhóm bên dưới.",
+  "padv.ctx.methodsSearch": "Tìm phương pháp (ví dụ: hồi quy, SEM, t-test)",
+  "padv.ctx.methodsNoMatch": "Không có phương pháp khớp.",
+  "padv.ctx.methodsFull": "Đã đủ {max} phương pháp. Bỏ bớt một mục để chọn thêm.",
 
   "padv.ctx.title": "Bối cảnh nghiên cứu",
   "padv.ctx.intro":
@@ -130,6 +134,10 @@ export const padvEn: Record<string, string> = {
   "padv.rqCard.view": "View",
   "padv.rqCard.more": "Show all",
   "padv.rqCard.less": "Show less",
+  "padv.ctx.methodsNone": "No method chosen yet. Search by name or open a group below.",
+  "padv.ctx.methodsSearch": "Search methods (e.g. regression, SEM, t-test)",
+  "padv.ctx.methodsNoMatch": "No matching method.",
+  "padv.ctx.methodsFull": "You have chosen {max} methods. Remove one to add another.",
 
   "padv.ctx.title": "Research context",
   "padv.ctx.intro":

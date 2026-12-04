@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usePadvText, useIsVi } from "@/lib/padv-text"
+import { ProjectMethodPicker } from "@/components/project-method-picker"
 import { getMethodsCatalog, type MethodsCatalog, type DataType, type DependentType } from "@/lib/api/project-context"
 import { PLANNED_DATA_MAX, RQ_MAX, sampleSizeValid, type ContextForm } from "@/lib/project-autosave"
 
@@ -112,19 +113,6 @@ export function ProjectResearchContext({ value, onChange, readOnly = false }: Pr
 
   const sampleInvalid = !sampleSizeValid(sampleSize)
 
-  const groups = useMemo(() => {
-    if (!catalog) return []
-    const order: string[] = []
-    for (const m of catalog.methods) if (!order.includes(m.group)) order.push(m.group)
-    return order.map((g) => ({ id: g, label: catalog.groups[g]?.[isVi ? "vi" : "en"] ?? g, items: catalog.methods.filter((m) => m.group === g) }))
-  }, [catalog, isVi])
-
-  const toggleMethod = (code: string) => {
-    onChange({ methods: methods.includes(code) ? methods.filter((c) => c !== code) : methods.length >= MAX_METHODS ? methods : [...methods, code] })
-  }
-
-  const label = (m: { labelVi: string; labelEn: string }) => (isVi ? m.labelVi : m.labelEn)
-
   return (
     <div className="space-y-5" data-testid="project-research-context">
       <div>
@@ -203,43 +191,7 @@ export function ProjectResearchContext({ value, onChange, readOnly = false }: Pr
         </div>
       </div>
 
-      <div className="grid gap-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <Label>{p("padv.ctx.methods")}</Label>
-          <span className="text-xs text-muted-foreground">
-            {methods.length}/{MAX_METHODS}
-          </span>
-        </div>
-        {catalogError && <p className="text-sm text-red-600">{p("padv.ctx.catalogFailed")}</p>}
-        {!catalog && !catalogError && <p className="text-sm text-muted-foreground">{p("padv.loading")}</p>}
-        <div className="space-y-3">
-          {groups.map((g) => (
-            <div key={g.id}>
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{g.label}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {g.items.map((m) => {
-                  const on = methods.includes(m.code)
-                  return (
-                    <button
-                      key={m.code}
-                      type="button"
-                      aria-pressed={on}
-                      disabled={readOnly || (!on && methods.length >= MAX_METHODS)}
-                      onClick={() => toggleMethod(m.code)}
-                      className={`rounded-full border px-2.5 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                        on ? "border-primary bg-primary/10 font-medium text-primary" : "border-input bg-background hover:bg-muted"
-                      }`}
-                    >
-                      {on ? "✓ " : ""}
-                      {label(m)}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <ProjectMethodPicker catalog={catalog} failed={catalogError} value={methods} onChange={(v) => onChange({ methods: v })} max={MAX_METHODS} readOnly={readOnly} />
 
       <div className="grid gap-2">
         <div className="flex items-baseline justify-between gap-2">
