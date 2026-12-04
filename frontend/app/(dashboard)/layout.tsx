@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, Suspense, useRef } from "react"
 import Image from "next/image"
 import { User, BookCopy, Bell, Settings, HelpCircle, LogOut } from "lucide-react"
 import { getProjects } from "@/lib/api/projects"
@@ -53,7 +53,7 @@ function DashboardLayoutInner({
   const [isToolsDialogOpen, setIsToolsDialogOpen] = useState(false)
   const [isProjectsDialogOpen, setIsProjectsDialogOpen] = useState(false)
   const [isEditProjectOpen, setIsEditProjectOpen] = useState(false)
-  const [editProjectInitialTab, setEditProjectInitialTab] = useState<"info" | "lifecycle">("info")
+  const [editProjectInitialTab, setEditProjectInitialTab] = useState<"info" | "lifecycle" | "context">("info")
   const [isChatHistoryOpen, setIsChatHistoryOpen] = useState(false)
   const [selectedProjectForEdit, setSelectedProjectForEdit] = useState<Project | null>(null)
   const [selectedProjectForChat, setSelectedProjectForChat] = useState<Project | null>(null)
@@ -142,18 +142,47 @@ function DashboardLayoutInner({
     setIsEditProjectOpen(true)
   }, [])
 
-  // Mở thẳng tab «Vòng đời nghiên cứu» của hộp chỉnh sửa dự án (từ màn hình chính của dự án)
+  // Mở thẳng một tab của hộp chỉnh sửa dự án (từ màn hình chính của dự án)
   useEffect(() => {
-    const openLifecycle = (e: Event) => {
+    const opener = (tab: "lifecycle" | "context") => (e: Event) => {
       const project = (e as CustomEvent<Project>).detail
       if (!project) return
       setSelectedProjectForEdit(project)
-      setEditProjectInitialTab("lifecycle")
+      setEditProjectInitialTab(tab)
       setIsEditProjectOpen(true)
     }
+    const openLifecycle = opener("lifecycle")
+    const openContext = opener("context")
     window.addEventListener("open-project-lifecycle", openLifecycle)
-    return () => window.removeEventListener("open-project-lifecycle", openLifecycle)
+    window.addEventListener("open-project-context", openContext)
+    return () => {
+      window.removeEventListener("open-project-lifecycle", openLifecycle)
+      window.removeEventListener("open-project-context", openContext)
+    }
   }, [])
+
+  // Quay lại cửa sổ này: tải lại dự án để thấy phần người khác trong nhóm vừa sửa (tối đa 1 lần/15 giây).
+  const lastProjectRefresh = useRef(0)
+  useEffect(() => {
+    if (sessionStatus !== "authenticated" || !projectsEnabled) return
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastProjectRefresh.current < 15_000) return
+      lastProjectRefresh.current = Date.now()
+      void loadProjectsAndSyncActive()
+    }
+    window.addEventListener("focus", refresh)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      window.removeEventListener("focus", refresh)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [sessionStatus, projectsEnabled, loadProjectsAndSyncActive])
+
+  // Chọn sang dự án khác cũng lấy bản mới nhất.
+  const activeProjectId = activeProject?.id != null ? String(activeProject.id) : ""
+  useEffect(() => {
+    if (activeProjectId && sessionStatus === "authenticated") void loadProjectsAndSyncActive()
+  }, [activeProjectId, sessionStatus, loadProjectsAndSyncActive])
 
   useEffect(() => {
     const openEditProject = (e: Event) => {

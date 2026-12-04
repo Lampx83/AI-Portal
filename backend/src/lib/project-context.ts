@@ -6,7 +6,7 @@
  *
  * - parseResearchContextInput: kiểm tra CHẶT đầu vào từ client (ném ResearchContextValidationError, thông báo tiếng Việt).
  * - normalizeResearchContext: làm sạch dữ liệu đọc từ DB (không ném lỗi; bỏ trường/mã lạ).
- * - formatResearchContextForCentral: chuỗi tiếng Việt ngắn (≤ ~800 ký tự) cho trợ lý Central.
+ * - formatResearchContextForCentral: chuỗi tiếng Việt gọn (có giới hạn độ dài) cho trợ lý Central.
  *
  * Hàm thuần (trừ ensureResearchContextColumn) — dùng chung cho routes/users.ts, routes/project-context.ts, project-advisor.
  */
@@ -184,22 +184,30 @@ export function methodLabel(code: string, lang: "vi" | "en" = "vi"): string {
 // ---------------------------------------------------------------------------
 
 export const LIMITS = {
-  researchQuestion: 600,
+  researchQuestion: 5000,
   varName: 120,
   maxIndependentVars: 25,
   maxDependentVars: 10,
   maxMethods: 12,
-  plannedData: 600,
+  plannedData: 3000,
   keyword: 60,
   maxKeywords: 15,
   sampleSizeMax: 10_000_000,
-  jsonBytes: 8 * 1024,
+  // Đủ chỗ khi mọi trường đầy tối đa bằng tiếng Việt (tới 3 byte/ký tự).
+  jsonBytes: 64 * 1024,
 } as const
 
 function cleanText(v: unknown, max: number): string {
   if (typeof v !== "string") return ""
   // eslint-disable-next-line no-control-regex
-  return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/[ \t]+/g, " ").trim().slice(0, max)
+  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/[ \t]+/g, " ").trim().slice(0, max)
+}
+
+/** Trường văn bản dài: quá giới hạn thì báo lỗi (không âm thầm cắt mất chữ người dùng nhập). */
+function longText(v: unknown, max: number, strict: boolean, label: string): string {
+  const full = cleanText(v, Number.MAX_SAFE_INTEGER)
+  if (strict && full.length > max) throw new ResearchContextValidationError(`${label} tối đa ${max} ký tự (đang có ${full.length}).`)
+  return full.slice(0, max)
 }
 
 function cleanList(v: unknown, maxItems: number, maxLen: number, strict: boolean, label: string): string[] {
@@ -236,10 +244,7 @@ function cleanSampleSize(v: unknown, strict: boolean): number | undefined {
 
 function build(raw: Record<string, unknown>, strict: boolean): ProjectResearchContext {
   const out: ProjectResearchContext = {}
-  const rq = cleanText(raw.researchQuestion, LIMITS.researchQuestion)
-  if (strict && typeof raw.researchQuestion === "string" && raw.researchQuestion.trim().length > LIMITS.researchQuestion) {
-    throw new ResearchContextValidationError(`Câu hỏi nghiên cứu tối đa ${LIMITS.researchQuestion} ký tự.`)
-  }
+  const rq = longText(raw.researchQuestion, LIMITS.researchQuestion, strict, "Câu hỏi nghiên cứu")
   if (rq) out.researchQuestion = rq
 
   const iv = cleanList(raw.independentVars, LIMITS.maxIndependentVars, LIMITS.varName, strict, "Biến độc lập")
@@ -276,7 +281,7 @@ function build(raw: Record<string, unknown>, strict: boolean): ProjectResearchCo
     }
   }
 
-  const pd = cleanText(raw.plannedData, LIMITS.plannedData)
+  const pd = longText(raw.plannedData, LIMITS.plannedData, strict, "Dữ liệu dự kiến")
   if (pd) out.plannedData = pd
   const kw = cleanList(raw.keywords, LIMITS.maxKeywords, LIMITS.keyword, strict, "Từ khoá")
   if (kw.length) out.keywords = kw
@@ -311,14 +316,40 @@ export function parseResearchContextInput(input: unknown): ProjectResearchContex
   return isEmptyResearchContext(out) ? null : out
 }
 
+const CONTEXT_KEYS: readonly (keyof ProjectResearchContext)[] = [
+  "researchQuestion",
+  "independentVars",
+  "dependentVars",
+  "dataType",
+  "dependentType",
+  "methods",
+  "plannedData",
+  "keywords",
+  "sampleSize",
+]
+
+/**
+ * Sửa từng trường (tự lưu): chỉ những khoá được gửi mới đổi, để hai thành viên sửa hai chỗ không đè nhau.
+ * Giá trị rỗng/null = xoá trường đó. Khoá lạ bị bỏ qua.
+ */
+export function parseResearchContextPatch(input: unknown): { set: ProjectResearchContext; unset: string[] } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ResearchContextValidationError("Bối cảnh nghiên cứu không hợp lệ.")
+  const raw = input as Record<string, unknown>
+  const sent = CONTEXT_KEYS.filter((k) => raw[k] !== undefined)
+  const set = build(Object.fromEntries(sent.map((k) => [k, raw[k]])), true)
+  return { set, unset: sent.filter((k) => set[k] === undefined) }
+}
+
 // ---------------------------------------------------------------------------
 // Cho trợ lý Central
 // ---------------------------------------------------------------------------
 
-export const CENTRAL_CONTEXT_MAX_CHARS = 800
+export const CENTRAL_CONTEXT_MAX_CHARS = 2400
+/** Phần dành cho câu hỏi nghiên cứu, để câu hỏi rất dài không đẩy mất biến, phương pháp, từ khoá. */
+const CENTRAL_QUESTION_MAX_CHARS = 1500
 
 /**
- * Mô tả bối cảnh nghiên cứu của dự án bằng tiếng Việt ngắn gọn cho trợ lý Central (≤ 800 ký tự).
+ * Mô tả bối cảnh nghiên cứu của dự án bằng tiếng Việt gọn cho trợ lý Central (≤ CENTRAL_CONTEXT_MAX_CHARS).
  * `project` có thể là hàng dự án ({ name, research_context }) hoặc đối tượng {name, researchContext}.
  * Trả "" nếu chưa có thông tin.
  */
@@ -329,7 +360,7 @@ export function formatResearchContextForCentral(project: { name?: unknown; resea
   const parts: string[] = []
   const name = typeof project.name === "string" ? cleanText(project.name, 80) : ""
   parts.push(name ? `Bối cảnh nghiên cứu của dự án «${name}»:` : "Bối cảnh nghiên cứu của dự án:")
-  if (ctx.researchQuestion) parts.push(`Câu hỏi: ${ctx.researchQuestion}`)
+  if (ctx.researchQuestion) parts.push(`Câu hỏi: ${ellipsis(ctx.researchQuestion, CENTRAL_QUESTION_MAX_CHARS)}`)
   if (ctx.dependentVars?.length) parts.push(`Biến phụ thuộc: ${ctx.dependentVars.join(", ")}${ctx.dependentType ? ` (${DEPENDENT_TYPE_LABELS[ctx.dependentType].vi.split(" (")[0].toLowerCase()})` : ""}.`)
   if (ctx.independentVars?.length) parts.push(`Biến độc lập: ${ctx.independentVars.join(", ")}.`)
   if (ctx.dataType) parts.push(`Dữ liệu: ${DATA_TYPE_LABELS[ctx.dataType].vi.split(" (")[0].toLowerCase()}${ctx.sampleSize ? `, cỡ mẫu dự kiến ${ctx.sampleSize}` : ""}.`)
@@ -337,9 +368,11 @@ export function formatResearchContextForCentral(project: { name?: unknown; resea
   if (ctx.methods?.length) parts.push(`Phương pháp dự kiến: ${ctx.methods.map((m) => methodLabel(m, "vi")).join("; ")}.`)
   if (ctx.keywords?.length) parts.push(`Từ khoá: ${ctx.keywords.join(", ")}.`)
   if (ctx.plannedData) parts.push(`Dữ liệu dự kiến: ${ctx.plannedData}`)
-  let s = parts.join(" ")
-  if (s.length > CENTRAL_CONTEXT_MAX_CHARS) s = s.slice(0, CENTRAL_CONTEXT_MAX_CHARS - 1).trimEnd() + "…"
-  return s
+  return ellipsis(parts.join(" "), CENTRAL_CONTEXT_MAX_CHARS)
+}
+
+function ellipsis(s: string, max: number): string {
+  return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s
 }
 
 // ---------------------------------------------------------------------------

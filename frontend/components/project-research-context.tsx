@@ -7,22 +7,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useToast } from "@/hooks/use-toast"
 import { usePadvText, useIsVi } from "@/lib/padv-text"
-import { getMethodsCatalog, type MethodsCatalog, type ProjectResearchContext as ResearchContextValue, type DataType, type DependentType } from "@/lib/api/project-context"
-import { patchProject } from "@/lib/api/projects"
+import { getMethodsCatalog, type MethodsCatalog, type DataType, type DependentType } from "@/lib/api/project-context"
+import { PLANNED_DATA_MAX, RQ_MAX, sampleSizeValid, type ContextForm } from "@/lib/project-autosave"
 
 const NONE = "__none__"
 const MAX_METHODS = 12
 
 interface Props {
-  projectId: string
-  /** Bối cảnh đã lưu (từ dự án) */
-  value: ResearchContextValue | null | undefined
+  /** Nội dung đang sửa (do hộp thoại giữ, nên đổi tab không mất) */
+  value: ContextForm
+  /** Mỗi thay đổi được hộp thoại tự lưu */
+  onChange: (change: Partial<ContextForm>) => void
   /** Chỉ xem (người xem hoặc chưa đủ quyền) */
   readOnly?: boolean
-  /** Gọi sau khi lưu thành công (để làm mới gợi ý và dữ liệu dự án) */
-  onSaved?: (ctx: ResearchContextValue | null) => void
 }
 
 function ChipList(props: {
@@ -73,6 +71,8 @@ function ChipList(props: {
                 add()
               }
             }}
+            // Gõ xong rồi bấm chỗ khác cũng được nhận, không cần Enter hay «Thêm».
+            onBlur={add}
             placeholder={placeholder}
             className="h-8 min-w-[140px] flex-1 border-0 p-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
@@ -85,28 +85,20 @@ function ChipList(props: {
   )
 }
 
-/** Khoá so sánh ổn định để biết có thay đổi chưa lưu. */
-function snapshot(c: ResearchContextValue): string {
-  return JSON.stringify([c.researchQuestion ?? "", c.independentVars ?? [], c.dependentVars ?? [], c.dataType ?? "", c.dependentType ?? "", [...(c.methods ?? [])].sort(), c.plannedData ?? "", c.keywords ?? [], c.sampleSize ?? ""])
+function Counter({ length, max }: { length: number; max: number }) {
+  return (
+    <span className={`text-xs tabular-nums ${length >= max ? "font-medium text-red-600" : "text-muted-foreground"}`}>
+      {length}/{max}
+    </span>
+  )
 }
 
-export function ProjectResearchContext({ projectId, value, readOnly = false, onSaved }: Props) {
+export function ProjectResearchContext({ value, onChange, readOnly = false }: Props) {
   const p = usePadvText()
   const isVi = useIsVi()
-  const { toast } = useToast()
   const [catalog, setCatalog] = useState<MethodsCatalog | null>(null)
   const [catalogError, setCatalogError] = useState(false)
-  const [rq, setRq] = useState("")
-  const [iv, setIv] = useState<string[]>([])
-  const [dv, setDv] = useState<string[]>([])
-  const [dataType, setDataType] = useState<DataType | "">("")
-  const [dependentType, setDependentType] = useState<DependentType | "">("")
-  const [methods, setMethods] = useState<string[]>([])
-  const [plannedData, setPlannedData] = useState("")
-  const [keywords, setKeywords] = useState<string[]>([])
-  const [sampleSize, setSampleSize] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState<ResearchContextValue>({})
+  const { researchQuestion: rq, independentVars: iv, dependentVars: dv, dataType, dependentType, methods, plannedData, keywords, sampleSize } = value
 
   useEffect(() => {
     let alive = true
@@ -118,39 +110,7 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
     }
   }, [])
 
-  // Nạp từ bản đã lưu khi đổi dự án (không ghi đè khi người dùng đang sửa cùng dự án)
-  useEffect(() => {
-    const v = value ?? {}
-    setRq(v.researchQuestion ?? "")
-    setIv(v.independentVars ?? [])
-    setDv(v.dependentVars ?? [])
-    setDataType(v.dataType ?? "")
-    setDependentType(v.dependentType ?? "")
-    setMethods(v.methods ?? [])
-    setPlannedData(v.plannedData ?? "")
-    setKeywords(v.keywords ?? [])
-    setSampleSize(v.sampleSize != null ? String(v.sampleSize) : "")
-    setSaved(v)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId])
-
-  const draft: ResearchContextValue = useMemo(() => {
-    const n = sampleSize.trim() === "" ? undefined : Math.floor(Number(sampleSize))
-    return {
-      ...(rq.trim() ? { researchQuestion: rq.trim() } : {}),
-      ...(iv.length ? { independentVars: iv } : {}),
-      ...(dv.length ? { dependentVars: dv } : {}),
-      ...(dataType ? { dataType } : {}),
-      ...(dependentType ? { dependentType } : {}),
-      ...(methods.length ? { methods } : {}),
-      ...(plannedData.trim() ? { plannedData: plannedData.trim() } : {}),
-      ...(keywords.length ? { keywords } : {}),
-      ...(n !== undefined && Number.isFinite(n) ? { sampleSize: n } : {}),
-    }
-  }, [rq, iv, dv, dataType, dependentType, methods, plannedData, keywords, sampleSize])
-
-  const dirty = snapshot(draft) !== snapshot(saved)
-  const sampleInvalid = sampleSize.trim() !== "" && !(Number(sampleSize) >= 1 && Number(sampleSize) <= 10_000_000)
+  const sampleInvalid = !sampleSizeValid(sampleSize)
 
   const groups = useMemo(() => {
     if (!catalog) return []
@@ -160,23 +120,7 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
   }, [catalog, isVi])
 
   const toggleMethod = (code: string) => {
-    setMethods((cur) => (cur.includes(code) ? cur.filter((c) => c !== code) : cur.length >= MAX_METHODS ? cur : [...cur, code]))
-  }
-
-  const save = async () => {
-    if (readOnly || sampleInvalid) return
-    setSaving(true)
-    try {
-      const row = await patchProject(projectId, { research_context: draft })
-      const next = row.research_context ?? {}
-      setSaved(next)
-      toast({ title: p("padv.ctx.saved") })
-      onSaved?.(row.research_context ?? null)
-    } catch (e) {
-      toast({ title: p("padv.ctx.saveFailed"), description: (e as Error)?.message, variant: "destructive" })
-    } finally {
-      setSaving(false)
-    }
+    onChange({ methods: methods.includes(code) ? methods.filter((c) => c !== code) : methods.length >= MAX_METHODS ? methods : [...methods, code] })
   }
 
   const label = (m: { labelVi: string; labelEn: string }) => (isVi ? m.labelVi : m.labelEn)
@@ -190,25 +134,37 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="prc-rq">{p("padv.ctx.rq")}</Label>
-        <Textarea id="prc-rq" value={rq} maxLength={600} rows={2} disabled={readOnly} onChange={(e) => setRq(e.target.value)} placeholder={p("padv.ctx.rqPlaceholder")} />
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="prc-rq">{p("padv.ctx.rq")}</Label>
+          <Counter length={rq.length} max={RQ_MAX} />
+        </div>
+        <Textarea
+          id="prc-rq"
+          value={rq}
+          maxLength={RQ_MAX}
+          rows={8}
+          disabled={readOnly}
+          onChange={(e) => onChange({ researchQuestion: e.target.value })}
+          placeholder={p("padv.ctx.rqPlaceholder")}
+          className="min-h-[170px] resize-y leading-relaxed"
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="prc-iv">{p("padv.ctx.iv")}</Label>
-          <ChipList id="prc-iv" values={iv} onChange={setIv} max={25} maxLen={120} placeholder={p("padv.ctx.varPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
+          <ChipList id="prc-iv" values={iv} onChange={(v) => onChange({ independentVars: v })} max={25} maxLen={120} placeholder={p("padv.ctx.varPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="prc-dv">{p("padv.ctx.dv")}</Label>
-          <ChipList id="prc-dv" values={dv} onChange={setDv} max={10} maxLen={120} placeholder={p("padv.ctx.varPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
+          <ChipList id="prc-dv" values={dv} onChange={(v) => onChange({ dependentVars: v })} max={10} maxLen={120} placeholder={p("padv.ctx.varPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="grid gap-2">
           <Label>{p("padv.ctx.dataType")}</Label>
-          <Select value={dataType || NONE} onValueChange={(v) => setDataType(v === NONE ? "" : (v as DataType))} disabled={readOnly}>
+          <Select value={dataType || NONE} onValueChange={(v) => onChange({ dataType: v === NONE ? "" : (v as DataType) })} disabled={readOnly}>
             <SelectTrigger aria-label={p("padv.ctx.dataType")}>
               <SelectValue />
             </SelectTrigger>
@@ -225,7 +181,7 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
         </div>
         <div className="grid gap-2">
           <Label>{p("padv.ctx.dependentType")}</Label>
-          <Select value={dependentType || NONE} onValueChange={(v) => setDependentType(v === NONE ? "" : (v as DependentType))} disabled={readOnly}>
+          <Select value={dependentType || NONE} onValueChange={(v) => onChange({ dependentType: v === NONE ? "" : (v as DependentType) })} disabled={readOnly}>
             <SelectTrigger aria-label={p("padv.ctx.dependentType")}>
               <SelectValue />
             </SelectTrigger>
@@ -242,7 +198,7 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
         </div>
         <div className="grid gap-2">
           <Label htmlFor="prc-n">{p("padv.ctx.sampleSize")}</Label>
-          <Input id="prc-n" type="number" inputMode="numeric" min={1} value={sampleSize} disabled={readOnly} onChange={(e) => setSampleSize(e.target.value)} aria-invalid={sampleInvalid} />
+          <Input id="prc-n" type="number" inputMode="numeric" min={1} value={sampleSize} disabled={readOnly} onChange={(e) => onChange({ sampleSize: e.target.value })} aria-invalid={sampleInvalid} />
           {sampleInvalid && <p className="text-xs text-red-600">{p("padv.ctx.sampleInvalid")}</p>}
         </div>
       </div>
@@ -286,23 +242,17 @@ export function ProjectResearchContext({ projectId, value, readOnly = false, onS
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="prc-data">{p("padv.ctx.plannedData")}</Label>
-        <Textarea id="prc-data" value={plannedData} maxLength={600} rows={2} disabled={readOnly} onChange={(e) => setPlannedData(e.target.value)} placeholder={p("padv.ctx.plannedDataPlaceholder")} />
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="prc-data">{p("padv.ctx.plannedData")}</Label>
+          <Counter length={plannedData.length} max={PLANNED_DATA_MAX} />
+        </div>
+        <Textarea id="prc-data" value={plannedData} maxLength={PLANNED_DATA_MAX} rows={4} disabled={readOnly} onChange={(e) => onChange({ plannedData: e.target.value })} placeholder={p("padv.ctx.plannedDataPlaceholder")} className="resize-y" />
       </div>
 
       <div className="grid gap-2">
         <Label htmlFor="prc-kw">{p("padv.ctx.keywords")}</Label>
-        <ChipList id="prc-kw" values={keywords} onChange={setKeywords} max={15} maxLen={60} placeholder={p("padv.ctx.keywordPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
+        <ChipList id="prc-kw" values={keywords} onChange={(v) => onChange({ keywords: v })} max={15} maxLen={60} placeholder={p("padv.ctx.keywordPlaceholder")} addLabel={p("padv.ctx.add")} disabled={readOnly} />
       </div>
-
-      {!readOnly && (
-        <div className="flex items-center gap-3">
-          <Button type="button" onClick={save} disabled={saving || !dirty || sampleInvalid} data-testid="project-research-context-save">
-            {saving ? p("padv.ctx.saving") : p("padv.ctx.save")}
-          </Button>
-          {dirty && !saving && <span className="text-xs text-muted-foreground">{p("padv.ctx.unsaved")}</span>}
-        </div>
-      )}
     </div>
   )
 }
