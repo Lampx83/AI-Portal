@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import net from "node:net"
 import { disabledSourceIds, enabledSources } from "../src/lib/literature/disabled"
 import { ALL_SOURCES } from "../src/lib/literature/sources"
+import { coreSource } from "../src/lib/literature/sources/core"
 import { searchLiterature } from "../src/lib/literature/aggregate"
 import { memoryCache } from "../src/lib/literature/cache"
 import { setSettingsCache } from "../src/lib/settings"
@@ -59,4 +60,21 @@ test("mỗi địa chỉ được chờ kết nối đủ lâu: máy chủ khôn
   net.setDefaultAutoSelectFamilyAttemptTimeout(CONNECT_ATTEMPT_MS + 1000)
   relaxConnectAttempts()
   assert.equal(net.getDefaultAutoSelectFamilyAttemptTimeout(), CONNECT_ATTEMPT_MS + 1000, "không hạ mức đã đặt cao hơn")
+})
+
+test("CORE chậm hẳn khi lấy nhiều bài (30 bài mất 3–10 giây, quá hạn chờ 8 giây) nên chỉ lấy 10", async () => {
+  setSettingsCache({ CORE_API_KEY: "k" })
+  const asked: string[] = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async (input: unknown) => {
+    asked.push(new URL(String(input)).searchParams.get("limit") ?? "")
+    return new Response(JSON.stringify({ results: [] }), { status: 200 })
+  }) as typeof fetch
+  try {
+    await searchLiterature({ query: "tourism loyalty", filters: {}, page: 1, pageSize: 10, arm: "control" }, { sources: [coreSource], cache: memoryCache(), translate: async () => null })
+  } finally {
+    globalThis.fetch = realFetch
+    setSettingsCache({ CORE_API_KEY: "" })
+  }
+  assert.deepEqual(asked, ["10"])
 })

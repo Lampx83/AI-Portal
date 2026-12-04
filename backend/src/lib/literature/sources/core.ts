@@ -57,6 +57,8 @@ export const coreSource: LitSource = {
   label: "CORE",
   requiresKey: true,
   settingKeys: ["CORE_API_KEY"],
+  // CORE trả lời chậm theo số bài: 30 bài mất 3–10 giây (quá hạn chờ), 10 bài mất 2–3 giây.
+  limit: 10,
   isConfigured: () => !!getSetting("CORE_API_KEY"),
   async search(query, opts) {
     return parseCore(await httpGetJson("core", buildCoreUrl(query, opts), { headers: { Authorization: `Bearer ${getSetting("CORE_API_KEY")}` } }))
