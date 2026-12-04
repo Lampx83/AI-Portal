@@ -1,7 +1,7 @@
 // routes/orchestrator.ts
 import { buildCentralPersonalLines } from "../lib/central-personal"
-import { ensureResearchContextColumn, formatResearchContextForCentral } from "../lib/project-context"
-import { getAdviceForProject } from "../lib/project-advisor/rules"
+import { ensureResearchContextColumn } from "../lib/project-context"
+import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral } from "../lib/central-project-block"
 import { Router, Request, Response } from "express"
 import { sanitizeExternalAskBody } from "../lib/chat/access"
 import OpenAI from "openai"
@@ -14,7 +14,7 @@ import { callAgentAsk, getAgentReplyContent } from "../lib/orchestrator/agent-cl
 import { getCentralLlmCredentials, getCentralSystemPrompt, DEFAULT_CENTRAL_SYSTEM_PROMPT, isCentralRoutingEnabled, llmExtraBody } from "../lib/central-agent-config"
 import { getToolsManifestsForCentral, ToolManifestForCentral, ToolFunctionSpec } from "../lib/tools"
 import { getBootstrapEnv } from "../lib/settings"
-import { describeLifecycleForCentral, ensureProjectLifecycleColumn } from "../lib/project-lifecycle"
+import { ensureProjectLifecycleColumn } from "../lib/project-lifecycle"
 import { finalizeCentralAnswer, type ToolResultRef } from "../lib/central-sources"
 import { clipHistory } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
@@ -108,19 +108,6 @@ async function fetchUserProfileForCentral(userUrl?: string): Promise<string> {
   }
 }
 
-/** Tối đa 3 cảnh báo/gợi ý phương pháp (dựa luật) để Central nhắc người dùng khi phù hợp. */
-function buildAdviceForCentral(researchContext: unknown, lifecycle: unknown): string {
-  try {
-    const items = getAdviceForProject({ research_context: researchContext, lifecycle })
-      .filter((a) => a.severity !== "info")
-      .slice(0, 3)
-    if (!items.length) return ""
-    return "Lưu ý phương pháp (luật tự động, chỉ nhắc khi liên quan câu hỏi):\n" + items.map((a) => `- ${a.titleVi}: ${a.detailVi}`).join("\n")
-  } catch {
-    return ""
-  }
-}
-
 /**
  * Hỗ trợ Project: người dùng đã chọn một dự án ("DỰ ÁN CỦA TÔI").
  * Portal gửi context.project_id (UUID) và context.project (tên). Ưu tiên tra DB theo project_id
@@ -130,23 +117,19 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
   const id = typeof projectId === "string" && UUID_RE.test(projectId.trim()) ? projectId.trim() : null
   if (id) {
     try {
-      let r: { rows: { name: string; description: string | null; lifecycle?: unknown; research_context?: unknown }[] }
+      let r: { rows: { name: string; description: string | null; is_member?: boolean; lifecycle?: unknown; research_context?: unknown }[] }
       try {
         await ensureProjectLifecycleColumn()
-        // Vòng đời nghiên cứu chỉ đưa vào ngữ cảnh khi người hỏi là chủ dự án hoặc thành viên được chia sẻ
-        // (email lấy từ user_url do chat.ts gắn từ phiên đăng nhập); ngược lại lifecycle = NULL.
+        // is_member: người hỏi là chủ dự án hoặc thành viên được chia sẻ (email lấy từ user_url do chat.ts
+        // gắn từ phiên đăng nhập). Chỉ khi đó vòng đời và bối cảnh nghiên cứu mới vào lời nhắc.
         const seg = extractLastPathSegment(userUrl)
         let callerEmail = ""
         try { callerEmail = seg ? decodeURIComponent(seg).trim().toLowerCase() : "" } catch { callerEmail = (seg || "").trim().toLowerCase() }
         await ensureResearchContextColumn()
-        r = await query<{ name: string; description: string | null; lifecycle?: unknown; research_context?: unknown }>(
-          `SELECT p.name, p.description,
-                  CASE WHEN $2::text <> '' AND (LOWER(u.email) = $2::text
-                         OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.team_members) m WHERE LOWER(m) = $2::text))
-                       THEN p.lifecycle ELSE NULL END AS lifecycle,
-                  CASE WHEN $2::text <> '' AND (LOWER(u.email) = $2::text
-                         OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.team_members) m WHERE LOWER(m) = $2::text))
-                       THEN p.research_context ELSE NULL END AS research_context
+        r = await query<{ name: string; description: string | null; is_member: boolean; lifecycle?: unknown; research_context?: unknown }>(
+          `SELECT p.name, p.description, p.lifecycle, p.research_context,
+                  ($2::text <> '' AND (COALESCE(LOWER(u.email) = $2::text, false)
+                         OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.team_members) m WHERE LOWER(m) = $2::text))) AS is_member
            FROM ai_portal.projects p LEFT JOIN ai_portal.users u ON u.id = p.user_id
            WHERE p.id = $1::uuid LIMIT 1`,
           [id, callerEmail]
@@ -160,17 +143,8 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
       }
       const p = r.rows[0]
       if (p) {
-        const desc = (p.description || "").trim()
-        const lifecycleText = describeLifecycleForCentral(p.lifecycle)
-        const researchText = formatResearchContextForCentral({ name: p.name, research_context: p.research_context })
-        const adviceText = buildAdviceForCentral(p.research_context, p.lifecycle)
-        return (
-          `\n\n---\nDỰ ÁN NGƯỜI DÙNG ĐANG CHỌN (bối cảnh công việc hiện tại — ưu tiên gắn câu trả lời với dự án này khi phù hợp):\n` +
-          `- Tên dự án: ${p.name}${desc ? `\n- Mô tả: ${desc}` : ""}` +
-          (lifecycleText ? `\n${lifecycleText}` : "") +
-          (researchText ? `\n${researchText}` : "") +
-          (adviceText ? `\n${adviceText}` : "")
-        )
+        // formatProjectBlockForCentral chỉ đưa vòng đời/bối cảnh vào lời nhắc khi isMember.
+        return formatProjectBlockForCentral({ ...p, isMember: p.is_member === true })
       }
     } catch (e: any) {
       console.warn("[orchestrator] fetchProjectForCentral lỗi:", e?.message || e)
@@ -179,7 +153,7 @@ async function fetchProjectForCentral(projectId?: string, projectName?: string, 
   // Fallback: chỉ có tên (id không tra được / không hợp lệ) — vẫn cho model biết tên dự án đang mở.
   const nm = typeof projectName === "string" ? projectName.trim() : ""
   if (nm && !isValidUrl(nm) && nm.toLowerCase() !== "demo-project") {
-    return `\n\n---\nDỰ ÁN NGƯỜI DÙNG ĐANG CHỌN (bối cảnh công việc hiện tại):\n- Tên dự án: ${nm}`
+    return formatNamedProjectBlockForCentral(nm)
   }
   return ""
 }
@@ -529,7 +503,7 @@ async function buildCentralContext(): Promise<string> {
           "KHÔNG bịa tên chuyên gia.\n" +
           "10. **Dự án & Vòng đời nghiên cứu**: hệ thống CÓ quản lý Dự án; mỗi dự án có Vòng đời nghiên cứu 6 giai đoạn " +
           "(Tìm hiểu → Tổng quan → Thiết kế và thu thập dữ liệu → Phân tích → Viết và phản biện → Công bố và tài trợ), mỗi giai đoạn có " +
-          "trạng thái, ngày dự kiến, ghi chú, việc cần làm và công cụ gợi ý (chủ dự án chỉnh ở nút «Quản lý vòng đời»). " +
+          "trạng thái, ngày dự kiến, ghi chú, việc cần làm và công cụ gợi ý (chủ dự án và thành viên quyền Biên tập chỉnh ở nút «Quản lý vòng đời»). " +
           "Khi người dùng hỏi về tiến độ/giai đoạn mà ngữ cảnh KHÔNG có dự án đang mở, đừng nói hệ thống không có tính năng này: " +
           "hướng dẫn tạo dự án (nút + ở mục Dự án bên trái) hoặc mở dự án của mình để xem vòng đời.\n" +
           "11. **Hội thảo / quỹ — ngày tháng**: mỗi mục kết quả đã có sẵn trường deadline_note / start_note (còn N ngày hoặc ĐÃ QUA N ngày so với hôm nay): " +
