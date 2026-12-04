@@ -8,7 +8,9 @@ import { parseEuropePmc, buildEuropePmcUrl } from "../src/lib/literature/sources
 import { parseArxiv, buildArxivUrl } from "../src/lib/literature/sources/arxiv"
 import { parseSemanticScholar, buildSemanticScholarUrl } from "../src/lib/literature/sources/semanticscholar"
 import { parseCore, buildCoreUrl } from "../src/lib/literature/sources/core"
-import { parseLibrary, buildLibraryUrl } from "../src/lib/literature/sources/library"
+import { parseLibrary, buildLibraryUrl, librarySource } from "../src/lib/literature/sources/library"
+import { setSettingsCache } from "../src/lib/settings"
+import { getAllowedKeys } from "../src/lib/runtime-config"
 import {
   abstractFromInvertedIndex,
   classifyType,
@@ -158,7 +160,7 @@ test("CORE (theo tài liệu, chưa kiểm chứng khoá thật): mọi kết qu
   assert.equal(ps[1].language, "vi") // phát hiện từ dấu tiếng Việt trong tiêu đề
 })
 
-test("Thư viện KTQD (khung, chờ tích hợp): URL mẫu và hợp đồng dự kiến", () => {
+test("Thư viện: URL mẫu và phản hồi dạng chung", () => {
   assert.equal(buildLibraryUrl("https://lib.example.test/s?q={query}", "kinh tế"), "https://lib.example.test/s?q=kinh%20t%E1%BA%BF")
   assert.equal(buildLibraryUrl("https://lib.example.test/s", "a b"), "https://lib.example.test/s?q=a%20b")
   assert.equal(buildLibraryUrl("ftp://x", "a"), null)
@@ -188,4 +190,37 @@ test("URL truy vấn: bộ lọc năm / OA được chuyển đúng cú pháp t�
   const co = new URL(buildCoreUrl("learning analytics", o))
   assert.equal(co.pathname, "/v3/search/works/", "thiếu dấu / cuối thì CORE trả 301")
   assert.equal(co.searchParams.get("q"), "learning analytics AND yearPublished>=2015 AND yearPublished<=2020")
+})
+
+test("Thư viện KTQD: đọc được phản hồi của công cụ tra cứu thư viện (cột tiếng Việt), xen kẽ các loại tài liệu", () => {
+  const ps = parseLibrary(json("library.searchapp.json"))
+  assert.equal(ps.length, 6, "dòng không có nhan đề thì bỏ")
+  assert.deepEqual(
+    ps.slice(0, 4).map((p) => p.venue),
+    ["Sách tiếng Việt", "ProQuest Ebook Central", "Luận án (thư viện số)", "OER (thư viện số)"],
+    "API xếp hết sách in lên đầu; phải xen kẽ để luận án, ebook không bị cắt mất"
+  )
+  const [book, ebook, thesis, oer] = ps
+  assert.equal(book.title, "Lập trình Java cơ bản / Nguyễn Văn A")
+  assert.deepEqual(book.authors, ["Nguyễn, Văn A"])
+  assert.equal(book.year, 2021, "sách in chỉ có năm trong cột «Xuất bản»")
+  assert.equal(book.type, "book")
+  assert.equal(book.abstract, undefined, "cột «Ghi chú» không phải tóm tắt")
+  assert.equal(book.key, "library:1_a:VV001")
+  assert.equal(ebook.url, "https://ebook.example.test/docDetail?docID=1")
+  assert.equal(ebook.isOpenAccess, false)
+  assert.deepEqual(thesis.authors, ["Trần, Thị B", "Lê, Văn C"])
+  assert.equal(thesis.abstract, "Tóm tắt mẫu.")
+  assert.equal(oer.isOpenAccess, true)
+  assert.equal(oer.oaUrl, "https://oer.example.test/java")
+})
+
+test("nguồn thư viện: mỗi bản triển khai tự đặt tên tab; mặc định là tên chung", () => {
+  setSettingsCache({ LIBRARY_SEARCH_LABEL: "" })
+  assert.equal(librarySource.label, "Thư viện")
+  setSettingsCache({ LIBRARY_SEARCH_LABEL: "ThuVienMau" })
+  assert.equal(librarySource.label, "ThuVienMau")
+  setSettingsCache({ LIBRARY_SEARCH_LABEL: "" })
+  assert.ok(librarySource.settingKeys.includes("LIBRARY_SEARCH_LABEL"), "quản trị viên đổi được ở ô khoá")
+  assert.ok(getAllowedKeys().has("LIBRARY_SEARCH_LABEL"), "không nằm trong danh sách này thì lưu và nạp đều bị bỏ qua")
 })

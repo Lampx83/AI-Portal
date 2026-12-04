@@ -26,6 +26,7 @@ export const pnavVi: Record<string, string> = {
   "admin.config.desc.CORE_API_KEY": "Khoá CORE cho tra cứu bài báo (bí mật)",
   "admin.config.desc.LITERATURE_CONTACT_EMAIL": "Email liên hệ gửi kèm khi gọi các API tài liệu mở",
   "admin.config.desc.LIBRARY_SEARCH_URL": "Địa chỉ dịch vụ tra cứu của Thư viện",
+  "admin.config.desc.LIBRARY_SEARCH_LABEL": "Tên tab nguồn thư viện",
   "admin.config.desc.LIBRARY_SEARCH_KEY": "Khoá dịch vụ tra cứu của Thư viện (bí mật)",
   "admin.config.desc.RESEARCH_EXPORT_SALT": "Muối băm để ẩn danh dữ liệu nghiên cứu khi xuất (bí mật)",
 }
@@ -57,6 +58,7 @@ export const pnavEn: Record<string, string> = {
   "admin.config.desc.CORE_API_KEY": "CORE key for paper search (secret)",
   "admin.config.desc.LITERATURE_CONTACT_EMAIL": "Contact email sent with open literature API calls",
   "admin.config.desc.LIBRARY_SEARCH_URL": "Library search service URL",
+  "admin.config.desc.LIBRARY_SEARCH_LABEL": "Tab name of the library source",
   "admin.config.desc.LIBRARY_SEARCH_KEY": "Library search service key (secret)",
   "admin.config.desc.RESEARCH_EXPORT_SALT": "Hash salt used to anonymise exported research data (secret)",
 }

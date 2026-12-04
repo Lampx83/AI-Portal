@@ -110,7 +110,7 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
             ) : (
               <button type="button" role="tab" aria-selected={tab === s.id} disabled={!!s.blocked} className={tabClass(tab === s.id)} onClick={() => go(s.id)}>
                 {s.label}
-                {s.blocked === "needs_key" && <span className="text-xs">· {t("lit.tab.needsKey")}</span>}
+                {s.blocked && <span className="text-xs">· {t(s.blocked === "needs_key" ? "lit.tab.needsKey" : "lit.tab.off")}</span>}
               </button>
             )}
           </span>
