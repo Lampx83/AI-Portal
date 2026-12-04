@@ -326,7 +326,11 @@ function DashboardLayoutInner({
         project={selectedProjectForEdit}
         initialTab={editProjectInitialTab}
         onDelete={handleDeleteProject}
-        onSuccess={loadProjectsAndSyncActive}
+        onSuccess={() => {
+          void loadProjectsAndSyncActive()
+          // Trang đang mở (ví dụ gợi ý bài báo) lấy dữ liệu từ dự án thì tải lại.
+          window.dispatchEvent(new Event("project-saved"))
+        }}
       />
       <ProjectChatHistoryDialog
         isOpen={isChatHistoryOpen}

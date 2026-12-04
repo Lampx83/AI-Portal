@@ -14,6 +14,7 @@ import { InfoTip } from "@/components/ui/info-tip"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ScrollPage } from "@/components/scroll-page"
+import { ReasonChips, RecommendationWhy, SuggestionSources, useSignalActions } from "@/components/suggestion-why"
 import { useToast } from "@/hooks/use-toast"
 import { useTools } from "@/hooks/use-tools"
 import { useLanguage } from "@/contexts/language-context"
@@ -143,6 +144,8 @@ export function LiteratureSearchView({
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [rec, setRec] = useState<Recommendation | null>(null)
   const [recOpen, setRecOpen] = useState<boolean | null>(null)
+  const [recVersion, setRecVersion] = useState(0)
+  const [sourcesOpen, setSourcesOpen] = useState(false)
   const [store, setStore] = useState<StorePage | null>(null)
   const [storePage, setStorePage] = useState(1)
   const [storeFailed, setStoreFailed] = useState(false)
@@ -191,16 +194,32 @@ export function LiteratureSearchView({
   }, [sourceList])
 
   // Gợi ý theo sở thích + từ khoá dự án (hộp gợi ý khi chưa tìm)
+  useEffect(() => setRec(null), [projectId])
   useEffect(() => {
     let alive = true
-    setRec(null)
     getRecommendations(projectId !== NONE ? projectId : undefined)
       .then((r) => alive && setRec(r))
-      .catch(() => alive && setRec(null))
+      // Tải lại không được (ví dụ bấm quá nhanh) thì giữ danh sách đang có.
+      .catch(() => {})
     return () => {
       alive = false
     }
-  }, [projectId])
+  }, [projectId, recVersion])
+
+  // Sửa dự án xong (nguồn của gợi ý) thì lấy lại dự án và gợi ý.
+  useEffect(() => {
+    const onSaved = () => {
+      getProjects().then(setProjects).catch(() => {})
+      setRecVersion((v) => v + 1)
+    }
+    window.addEventListener("project-saved", onSaved)
+    return () => window.removeEventListener("project-saved", onSaved)
+  }, [])
+
+  const signalActions = useSignalActions((id, hidden) => {
+    if (hidden) setRec((r) => r && { ...r, items: r.items.filter((p) => !p.because || `${p.because.kind}:${p.because.ref}` !== id) })
+    setRecVersion((v) => v + 1)
+  })
 
   const refreshSaved = useCallback(async (items: LitPaper[]) => {
     if (!items.length) return
@@ -385,6 +404,7 @@ export function LiteratureSearchView({
 
   const itemProps = (p: LitPaper, rank: number): PaperItemProps => ({
     sourceName,
+    projectId: projectId !== NONE ? projectId : undefined,
     paper: p,
     rank,
     saved: !!savedIds[p.key],
@@ -425,11 +445,11 @@ export function LiteratureSearchView({
 
   const totalPages = result ? Math.min(MAX_RESULT_PAGES, Math.max(1, Math.ceil(result.total / result.pageSize))) : 1
   const statuses = only ? allStatus : (result?.sourceStatus ?? [])
-  const recItems = (rec?.items ?? []).map((p) => {
-    if (!p.because) return p
-    const label = p.because.label.length > 70 ? `${p.because.label.slice(0, 70)}…` : p.because.label
-    return { ...p, reasons: [fill(t(`lit.because.${p.because.kind}`), { label }), ...p.reasons] }
-  })
+  const recItems = rec?.items ?? []
+  const searchAgain = (text: string) => {
+    setQ(text)
+    void run(1, text, null)
+  }
   const showRec = recOpen ?? !storeTab
 
   // Thời gian đọc tóm tắt đang hiện trên màn hình. Máy chủ bỏ qua khách và người đã tắt theo dõi.
@@ -523,7 +543,7 @@ export function LiteratureSearchView({
         </div>
       )}
 
-      {!result && !loading && recItems.length > 0 && (
+      {!result && !loading && rec?.arm === "personalized" && (
         <div className="space-y-2">
           <button type="button" className="inline-flex items-center gap-1 text-sm font-medium" aria-expanded={showRec} onClick={() => setRecOpen(!showRec)}>
             {showRec ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
@@ -533,20 +553,27 @@ export function LiteratureSearchView({
             <>
               <p className="text-xs text-muted-foreground">
                 {t("lit.recommendSources")}{" "}
+                <button type="button" className="font-medium text-primary underline underline-offset-2" aria-expanded={sourcesOpen} onClick={() => setSourcesOpen((v) => !v)}>
+                  {t("lit.src.panel")}
+                </button>
+                {" · "}
                 <Link href="/privacy-data#levels" className="underline underline-offset-2">
                   {t("lit.recommendManage")}
                 </Link>
               </p>
+              {sourcesOpen && <SuggestionSources projectId={projectId !== NONE ? projectId : undefined} refreshKey={recVersion} actions={signalActions} onSearch={searchAgain} />}
+              {recItems.length === 0 && <p className="text-sm text-muted-foreground">{t(rec.reason === "no_signal" ? "lit.recommendEmpty" : "lit.recommendNone")}</p>}
               <ul className={tool ? "grid gap-3 xl:grid-cols-2" : "space-y-3"}>
                 {recItems.map((p, i) => (
                   <PaperCard
                     key={p.key}
                     {...itemProps(p, i + 1)}
+                    why={p.because && <RecommendationWhy because={p.because} match={p.match} actions={signalActions} onSearch={searchAgain} />}
                     onToggleAbstract={() => setOpen((o) => ({ ...o, [p.key]: !o[p.key] }))}
                     onOpenLink={() => {}}
                     onFeedback={(v) => {
                       setFeedback((f) => ({ ...f, [p.key]: v }))
-                      trackEvent({ type: "suggestion_feedback", objectType: "paper", objectId: p.key, payload: { value: v, surface: "literature_recommend", rank: i + 1, arm: rec?.arm } })
+                      trackEvent({ type: "suggestion_feedback", objectType: "paper", objectId: p.key, payload: { value: v, surface: "literature_recommend", rank: i + 1, arm: rec.arm } })
                       toast({ title: t("lit.thanks") })
                     }}
                   />
@@ -556,7 +583,6 @@ export function LiteratureSearchView({
           )}
         </div>
       )}
-      {!result && !loading && !storeTab && rec && rec.items.length === 0 && rec.reason === "no_signal" && <p className="text-sm text-muted-foreground">{t("lit.recommendEmpty")}</p>}
 
       {!result && !loading && storeOn && storeTab && (
         <div className="space-y-3">
@@ -742,6 +768,10 @@ export function LiteratureSearchView({
 type PaperItemProps = {
   /** Tên hiển thị của nguồn (do máy chủ trả); không có thì dùng mã nguồn. */
   sourceName: (id: string) => string
+  /** Dự án đang chọn: lý do xếp hạng từ dự án bấm vào thì mở dự án này. */
+  projectId?: string
+  /** Khối «Vì sao gợi ý» của bài được gợi ý. */
+  why?: React.ReactNode
   paper: LitPaper
   rank: number
   saved: boolean
@@ -829,20 +859,6 @@ function PaperLinks(props: PaperItemProps) {
   )
 }
 
-function PaperReasons({ reasons }: { reasons: string[] }) {
-  const { t } = useLanguage()
-  if (!reasons.length) return null
-  return (
-    <div className="flex flex-wrap items-center gap-1.5" aria-label={t("lit.why")}>
-      {reasons.map((r) => (
-        <span key={r} className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-          {r}
-        </span>
-      ))}
-    </div>
-  )
-}
-
 function PaperVotes({ feedback, onFeedback }: Pick<PaperItemProps, "feedback" | "onFeedback">) {
   const { t } = useLanguage()
   return (
@@ -913,7 +929,7 @@ function PaperTable({ rows }: { rows: PaperItemProps[] }) {
                     <td />
                     <td colSpan={4} className="space-y-2 px-3 pb-3 pt-1">
                       <p className="whitespace-pre-line leading-relaxed">{p.abstract ?? t("lit.noAbstract")}</p>
-                      <PaperReasons reasons={p.reasons} />
+                      <ReasonChips reasons={p.reasons} projectId={row.projectId} />
                       <div className="flex flex-wrap items-center gap-3">
                         {row.onOpenStore && (
                           <button type="button" className="inline-flex items-center gap-1 text-sm text-primary hover:underline" onClick={row.onOpenStore}>
@@ -968,7 +984,8 @@ function PaperCard(props: PaperItemProps) {
             <PaperLinks {...props} />
           </div>
 
-          <PaperReasons reasons={p.reasons} />
+          {props.why}
+          <ReasonChips reasons={p.reasons} projectId={props.projectId} />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button type="button" onClick={props.onToggleAbstract} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" aria-expanded={expanded}>

@@ -93,10 +93,35 @@ export type StorePage = { items: LitPaper[]; total: number; page: number; pageSi
 /** Danh mục kho bài báo của hệ thống khi chưa tìm gì. */
 export const browseStore = (page: number, pageSize: number) => call<StorePage>(`/store?page=${page}&pageSize=${pageSize}`)
 
-/** Tín hiệu khiến một bài được gợi ý. */
-export type RecBecause = { kind: "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"; label: string }
-export type Recommendation = { items: (LitPaper & { because?: RecBecause })[]; arm: "control" | "personalized"; basedOn?: RecBecause[]; reason?: string }
+/** «Nên đọc ở giai đoạn này» của một dự án. */
+export type StageReading = {
+  stage: StageId
+  currentStage: StageId
+  questions: { vi: string; en: string }[]
+  /** query = câu đã dùng để tìm nhóm bài, lấy từ từ khoá, phương pháp hay tạp chí đích của dự án. */
+  groups: { id: string; query: string; papers: (LitPaper & { match?: PaperMatch })[] }[]
+  guides: { title: string; url: string; why: { vi: string; en: string } }[]
+  /** Tài liệu riêng của đơn vị, do quản trị khai. */
+  resources: { title: string; url: string; note?: string }[]
+  tools: { alias: string; name: string }[]
+  reason?: "no_topic"
+}
+export const getStageReading = (projectId: string, stage?: StageId) =>
+  call<StageReading>(`/stage-reading?projectId=${encodeURIComponent(projectId)}${stage ? `&stage=${stage}` : ""}`)
+
+export type SignalKind = "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"
+/** Nguồn khiến một bài được gợi ý. ref = mã dự án, hoặc câu chữ của nguồn. */
+export type RecBecause = { kind: SignalKind; ref: string; label: string }
+/** Cụm từ của câu truy vấn thấy được trong bài. */
+export type PaperMatch = { terms: string[]; inTitle: boolean }
+export type Recommendation = { items: (LitPaper & { because?: RecBecause; match?: PaperMatch })[]; arm: "control" | "personalized"; basedOn?: RecBecause[]; reason?: string }
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")
+
+/** Một nguồn đang tạo gợi ý, hoặc đã bị người dùng tắt. used = đang được dùng để tìm bài. */
+export type SignalEntry = { id: string; kind: SignalKind; ref: string; label: string; muted: boolean; used: boolean }
+export const getSignals = (projectId?: string) => call<{ signals: SignalEntry[] }>(projectId ? `/signals?projectId=${encodeURIComponent(projectId)}` : "/signals")
+export const setSignalMuted = (body: { id: string; label: string; muted: boolean }) => call<{ muted: unknown }>("/signals", { method: "PUT", body: JSON.stringify(body) })
+export const forgetSearchSignal = (ref: string) => call<{ removed: number }>(`/signals/search?ref=${encodeURIComponent(ref)}`, { method: "DELETE" })
 
 export type PublicSourceInfo = { id: LitSourceId; label: string; requiresKey: boolean; configured: boolean; available: boolean; note: string }
 export const getSources = () => call<{ sources: PublicSourceInfo[] }>("/sources")

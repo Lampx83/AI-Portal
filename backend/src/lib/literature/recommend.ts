@@ -12,7 +12,8 @@ import { foldText } from "./normalize"
 import { stemmedTokens } from "./rank"
 import type { RankedPaper } from "./types"
 
-export type SignalKind = "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"
+export const SIGNAL_KINDS = ["project", "writing", "search", "saved", "interest", "map", "work"] as const
+export type SignalKind = (typeof SIGNAL_KINDS)[number]
 
 export interface Signal {
   kind: SignalKind
@@ -21,6 +22,8 @@ export interface Signal {
   /** Chữ hiện cho người dùng để giải thích vì sao gợi ý. */
   label: string
   weight: number
+  /** Nguồn gốc: mã dự án, còn lại là câu chữ đã chuẩn hoá. Dùng để mở đúng chỗ sửa và để tắt. */
+  ref: string
 }
 
 export interface ProjectSignal {
@@ -42,14 +45,17 @@ export interface RecommendInput {
   interests: InterestItem[]
   maps: { topic: string; updatedAt: Date | string }[]
   works: { title: string; year?: number }[]
+  /** Mã nguồn («loại:ref») người dùng không muốn dùng để gợi ý. */
+  muted?: string[]
 }
 
 export interface Because {
   kind: SignalKind
+  ref: string
   label: string
 }
 
-export type Recommended = RankedPaper & { because: Because }
+export type Recommended = RankedPaper & { because: Because; match?: Match }
 
 const DAY_MS = 86_400_000
 export const SEARCH_WINDOW_DAYS = 60
@@ -76,7 +82,7 @@ export function isMeaningfulTopic(text: string): boolean {
 /** Cụm mở đầu chung chung của đề tài/câu hỏi tiếng Việt và Anh: bỏ đi để truy vấn đi thẳng vào chủ đề. */
 const LEADS = /^(nghiên cứu|đề tài|đánh giá|phân tích|khảo sát|tìm hiểu|ảnh hưởng của|tác động của|vai trò của|các yếu tố ảnh hưởng đến|yếu tố ảnh hưởng đến|a study (of|on)|an? analysis of|the (effect|impact|role) of|exploring|investigating)\s+/i
 
-function condense(text: string): string {
+export function condense(text: string): string {
   let s = text.normalize("NFC").replace(/[«»"“”?!:()[\]]/g, " ").replace(/\s+/g, " ").trim()
   for (let prev = ""; prev !== s; ) {
     prev = s
@@ -87,15 +93,23 @@ function condense(text: string): string {
 
 const ageDays = (when: Date | string, now: Date): number => Math.max(0, (now.getTime() - new Date(when).getTime()) / DAY_MS)
 
+/** Mã các lượt tìm đã tạo ra tín hiệu có mã `ref`, để người dùng xoá khỏi lịch sử. */
+export function matchingSearchIds(rows: { id: unknown; query: unknown }[], ref: string): string[] {
+  if (!ref) return []
+  return rows.filter((r) => typeof r.query === "string" && foldText(condense(r.query)) === ref).map((r) => String(r.id))
+}
+
 export function buildSignals(input: RecommendInput): Signal[] {
   const now = input.now ?? new Date()
   const byText = new Map<string, Signal>()
-  const add = (kind: SignalKind, text: string, label: string, weight: number) => {
+  const muted = new Set(input.muted ?? [])
+  const add = (kind: SignalKind, text: string, label: string, weight: number, ref?: string) => {
     const q = condense(text)
     if (!isMeaningfulTopic(q)) return
     const key = foldText(q)
+    if (muted.has(`${kind}:${ref ?? key}`)) return
     const old = byText.get(key)
-    if (!old || weight > old.weight) byText.set(key, { kind, text: q, label: label.slice(0, 120), weight })
+    if (!old || weight > old.weight) byText.set(key, { kind, ref: ref ?? key, text: q, label: label.slice(0, 120), weight })
   }
 
   for (const p of input.projects) {
@@ -104,7 +118,7 @@ export function buildSignals(input: RecommendInput): Signal[] {
     const keywords = p.keywords.filter(isMeaningfulTopic).slice(0, 3)
     const text = keywords.length ? keywords.join(" ") : p.question && isMeaningfulTopic(p.question) ? p.question : p.name
     const publishing = p.stage === "write" || p.stage === "publish"
-    add("project", text, p.name || text, current ? 1.3 : publishing ? 0.85 : 0.65)
+    add("project", text, p.name || text, current ? 1.3 : publishing ? 0.85 : 0.65, p.id)
   }
 
   for (const w of input.writings) {
@@ -166,12 +180,46 @@ export function pickQueries(signals: Signal[], max = 4): Signal[] {
 }
 
 /** Bài có thật sự nói về truy vấn không: đủ số từ của truy vấn xuất hiện trong tiêu đề + tóm tắt. */
-function matches(paper: RankedPaper, query: string): boolean {
+export function matchesTopic(paper: RankedPaper, query: string): boolean {
   const wanted = [...new Set(stemmedTokens(query))]
   if (!wanted.length) return false
   const have = new Set(stemmedTokens(`${paper.title} ${paper.abstract ?? ""}`))
   const need = wanted.length === 1 ? 1 : Math.max(2, Math.ceil(wanted.length * 0.35))
   return wanted.filter((t) => have.has(t)).length >= need
+}
+
+export interface Match {
+  /** Cụm từ của truy vấn có trong bài, giữ nguyên cách viết; chỉ gộp thành cụm khi bài cũng viết liền như vậy. */
+  terms: string[]
+  inTitle: boolean
+}
+
+/** Giải thích một bài khớp truy vấn ở đâu: đúng những gì dùng để chọn bài, không suy diễn thêm. */
+export function explainMatch(paper: RankedPaper, query: string): Match | undefined {
+  const title = new Set(stemmedTokens(paper.title))
+  const titleText = stemmedTokens(paper.title)
+  const bodyText = stemmedTokens(paper.abstract ?? "")
+  const have = new Set([...titleText, ...bodyText])
+  const joined = [titleText, bodyText].map((t) => ` ${t.join(" ")} `)
+  const adjacent = (words: string[]) => joined.some((t) => t.includes(` ${stemmedTokens(words.join(" ")).join(" ")} `))
+  const terms: string[] = []
+  let phrase: string[] = []
+  let inTitle = false
+  const flush = () => {
+    if (phrase.length) terms.push(phrase.join(" "))
+    phrase = []
+  }
+  for (const word of query.split(/\s+/)) {
+    const stems = stemmedTokens(word)
+    if (stems.length && stems.every((t) => have.has(t))) {
+      if (phrase.length && !adjacent([...phrase, word])) flush()
+      phrase.push(word)
+      if (stems.some((t) => title.has(t))) inTitle = true
+    } else flush()
+  }
+  flush()
+  const unique = [...new Set(terms)].slice(0, 3)
+  return unique.length ? { terms: unique, inTitle } : undefined
 }
 
 export function mergeRecommendations(
@@ -185,7 +233,8 @@ export function mergeRecommendations(
     .sort((a, b) => b.signal.weight - a.signal.weight)
     .map(({ signal, translated, items }) => ({
       signal,
-      items: items.filter((p) => matches(p, signal.text) || (!!translated && matches(p, translated))).sort((a, b) => b.score - a.score),
+      translated,
+      items: items.filter((p) => matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))).sort((a, b) => b.score - a.score),
     }))
   const out: Recommended[] = []
   while (out.length < limit && queues.some((q) => q.items.length)) {
@@ -196,8 +245,61 @@ export function mergeRecommendations(
       if (!next) continue
       keys.add(next.key)
       titles.add(foldText(next.title))
-      out.push({ ...next, because: { kind: q.signal.kind, label: q.signal.label } })
+      const match = explainMatch(next, q.signal.text) ?? (q.translated ? explainMatch(next, q.translated) : undefined)
+      out.push({ ...next, because: { kind: q.signal.kind, ref: q.signal.ref, label: q.signal.label }, ...(match ? { match } : {}) })
     }
   }
   return out
+}
+
+export interface MutedSignal {
+  id: string
+  label: string
+}
+
+const MAX_MUTED = 200
+
+export function isSignalId(v: unknown): v is string {
+  if (typeof v !== "string" || v.length > 500) return false
+  const at = v.indexOf(":")
+  return at > 0 && at < v.length - 1 && (SIGNAL_KINDS as readonly string[]).includes(v.slice(0, at))
+}
+
+/** Nguồn người dùng đã tắt, lưu ở settings_json.personalization.mutedSignals. */
+export function mutedSignals(settings: unknown): MutedSignal[] {
+  const list = (settings as { personalization?: { mutedSignals?: unknown } } | null)?.personalization?.mutedSignals
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((x): x is MutedSignal => !!x && isSignalId((x as MutedSignal).id) && typeof (x as MutedSignal).label === "string")
+    .map((x) => ({ id: x.id, label: x.label }))
+}
+
+export function updateMuted(list: MutedSignal[], entry: MutedSignal, muted: boolean): MutedSignal[] {
+  const rest = list.filter((x) => x.id !== entry.id)
+  return muted ? [...rest, { id: entry.id, label: entry.label.slice(0, 120) }].slice(-MAX_MUTED) : rest
+}
+
+export interface SignalRow {
+  id: string
+  kind: SignalKind
+  ref: string
+  label: string
+  muted: boolean
+  /** Đang nằm trong số câu được dùng để gợi ý. */
+  used: boolean
+}
+
+/** Bảng «Nguồn gợi ý»: mọi nguồn đang có, kèm nguồn đã tắt để bật lại. */
+export function listSignals(input: RecommendInput, muted: MutedSignal[]): SignalRow[] {
+  const active = buildSignals({ ...input, muted: muted.map((m) => m.id) })
+  const used = new Set(pickQueries(active).map((s) => `${s.kind}:${s.ref}`))
+  const rows: SignalRow[] = active.map((s) => {
+    const id = `${s.kind}:${s.ref}`
+    return { id, kind: s.kind, ref: s.ref, label: s.label, muted: false, used: used.has(id) }
+  })
+  for (const m of muted) {
+    const at = m.id.indexOf(":")
+    rows.push({ id: m.id, kind: m.id.slice(0, at) as SignalKind, ref: m.id.slice(at + 1), label: m.label, muted: true, used: false })
+  }
+  return rows
 }

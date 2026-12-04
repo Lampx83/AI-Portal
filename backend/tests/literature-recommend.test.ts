@@ -77,7 +77,7 @@ test("chỉ giữ bài thật sự khớp chủ đề, luân phiên giữa các 
     {}
   )
   assert.deepEqual(out.map((p) => p.key), ["1", "3", "2"])
-  assert.deepEqual(out[1].because, { kind: "map", label: "auditor independence" })
+  assert.deepEqual([out[1].because.kind, out[1].because.label], ["map", "auditor independence"])
 })
 
 test("bài đã lưu, đã chê hay là công trình của chính mình thì không gợi ý lại", () => {
