@@ -9,7 +9,7 @@
  * Đổi ngày hạn → mốc mới → có thể nhận thông báo mới (đúng ý: hạn mới).
  *
  * Tắt: app_settings.lifecycle_due_notifications_enabled = 'false' hoặc biến môi trường LIFECYCLE_DUE_NOTIFY=off.
- * Người nhận: chủ dự án (projects.user_id).
+ * Người nhận: chủ dự án và các thành viên được chia sẻ (đã có tài khoản).
  */
 import { query, withTransaction } from "./db"
 import { LIFECYCLE_STAGES, normalizeLifecycle } from "./project-lifecycle"
@@ -42,6 +42,8 @@ export interface ProjectRowForDue {
   name: string
   user_id: string
   lifecycle: unknown
+  /** id tài khoản của thành viên được chia sẻ (không gồm chủ) */
+  member_ids?: string[] | null
 }
 
 /** Số ngày giữa hai ngày YYYY-MM-DD (b - a). */
@@ -80,17 +82,21 @@ export function selectDueNotices(projects: ProjectRowForDue[], today: string, wi
       if (diff < 0) kind = "overdue"
       else if (diff <= windowDays) kind = "soon"
       if (!kind) return
-      out.push({
-        userId: p.user_id,
-        projectId: p.id,
-        projectName: p.name || "",
-        stageId: st.id,
-        stageName: LIFECYCLE_STAGES[i]?.name ?? st.id,
-        dueDate: st.dueDate,
-        kind,
-        days: Math.abs(diff),
-        dedupeKey: dueDedupeKey(p.id, st.id, st.dueDate, kind),
-      })
+      const key = dueDedupeKey(p.id, st.id, st.dueDate, kind)
+      for (const userId of new Set([p.user_id, ...(p.member_ids ?? [])])) {
+        out.push({
+          userId,
+          projectId: p.id,
+          projectName: p.name || "",
+          stageId: st.id,
+          stageName: LIFECYCLE_STAGES[i]?.name ?? st.id,
+          dueDate: st.dueDate,
+          kind,
+          days: Math.abs(diff),
+          // Khoá của chủ giữ như cũ (không gửi lại thông báo đã gửi); mỗi thành viên một khoá riêng.
+          dedupeKey: userId === p.user_id ? key : `${key}:${userId}`,
+        })
+      }
     })
   }
   return out
@@ -158,7 +164,9 @@ export async function runLifecycleDueCheck(now: Date = new Date()): Promise<numb
     const lock: { rows: { ok: boolean }[] } = await client.query(`SELECT pg_try_advisory_xact_lock($1) AS ok`, [ADVISORY_LOCK_KEY])
     if (!lock.rows[0]?.ok) return null // bản sao backend khác đang chạy
     const r: { rows: ProjectRowForDue[] } = await client.query(
-      `SELECT p.id::text AS id, p.name, p.user_id::text AS user_id, p.lifecycle
+      `SELECT p.id::text AS id, p.name, p.user_id::text AS user_id, p.lifecycle,
+              ARRAY(SELECT u.id::text FROM ai_portal.users u
+                     WHERE u.id <> p.user_id AND COALESCE(p.team_members, '[]'::jsonb) ? lower(u.email::text)) AS member_ids
          FROM ai_portal.projects p
         WHERE p.lifecycle IS NOT NULL
           AND EXISTS (

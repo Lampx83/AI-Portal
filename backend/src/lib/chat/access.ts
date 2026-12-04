@@ -7,6 +7,7 @@
  * Quy tắc:
  *  - Quản trị viên (JWT is_admin / role admin) được truy cập mọi phiên.
  *  - Người dùng đăng nhập chỉ truy cập phiên của chính mình.
+ *  - Ngoại lệ chỉ đọc (allowProjectRead): chủ và thành viên dự án đọc được phiên của nhau trong dự án đó (project-read.ts).
  *  - Phiên thuộc “bucket công khai” (SYSTEM_USER_ID: nhúng ẩn danh; GUEST_USER_ID: tài khoản Khách) truy cập được bằng UUID
  *    (mô hình capability — UUID không đoán được và không còn xuất hiện trong danh sách công khai).
  */
@@ -16,6 +17,7 @@ import { getSetting } from "../settings"
 import { parseCookies } from "../parse-cookies"
 import { isAlwaysAdmin } from "../admin-utils"
 import { UUID_RE, SYSTEM_USER_ID, GUEST_USER_ID } from "./constants"
+import { canReadAsProjectMember } from "./project-read"
 
 export interface Caller {
   id: string | null
@@ -63,7 +65,7 @@ export async function authorizeSessionAccess(
   req: Request,
   res: Response,
   sessionId: string,
-  opts?: { allowMissing?: boolean }
+  opts?: { allowMissing?: boolean; allowProjectRead?: boolean }
 ): Promise<boolean> {
   if (!UUID_RE.test(sessionId)) return true // để route tự trả 400
   let owner: string | null = null
@@ -82,6 +84,13 @@ export async function authorizeSessionAccess(
   }
   const caller = await getCaller(req)
   if (canAccessOwner(caller, owner)) return true
+  if (opts?.allowProjectRead) {
+    try {
+      if (await canReadAsProjectMember(caller, sessionId)) return true
+    } catch {
+      /* không xác minh được → từ chối */
+    }
+  }
   res.status(caller.id ? 403 : 401).json({ error: caller.id ? "Forbidden" : "Authentication required" })
   return false
 }

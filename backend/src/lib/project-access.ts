@@ -125,6 +125,14 @@ export function roleOf(row: { user_id: string; team_members?: unknown; member_ro
   return memberRolesOf(row)[e] ?? "viewer"
 }
 
+/** Id người dùng của chủ và các thành viên (đã có tài khoản) của một dự án. */
+export async function projectPeopleIds(row: { user_id: string; team_members?: unknown }): Promise<string[]> {
+  const emails = memberEmailsOf(row)
+  if (!emails.length) return [row.user_id]
+  const r = await query<{ id: string }>(`SELECT id::text AS id FROM ai_portal.users WHERE lower(email::text) = ANY($1::text[])`, [emails])
+  return [...new Set([row.user_id, ...r.rows.map((x) => x.id)])]
+}
+
 /** Một hàm quyền duy nhất cho mọi route dự án. null = không thuộc dự án (hoặc không tồn tại). */
 export async function getProjectAccess(
   projectId: string,

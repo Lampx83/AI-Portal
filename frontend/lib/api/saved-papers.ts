@@ -18,6 +18,9 @@ export type SavedPaper = {
   projectId?: string
   note?: string
   tags: string[]
+  /** false = thành viên khác lưu vào dự án chung (chỉ xem) */
+  isMine?: boolean
+  savedBy?: string
   createdAt: string
   updatedAt: string
 }

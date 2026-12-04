@@ -28,6 +28,7 @@ import { safeRandomUUID } from "@/lib/crypto-polyfill"
 import ApplicationsSection from "@/components/sidebar/applications-section"
 import AssistantsSection from "@/components/sidebar/assistants-section"
 import MyProjectsSection from "@/components/sidebar/my-projects-section"
+import { usePadvText } from "@/lib/padv-text"
 import ChatHistorySection, { type ChatHistoryItem } from "@/components/sidebar/chat-history-section"
 import { AssistantChatHistoryDialog } from "@/components/sidebar/assistant-chat-history-dialog"
 
@@ -81,6 +82,7 @@ export function Sidebar({
   const LG_BREAKPOINT = 1024
   const userToggledRef = useRef(false)
   const { t, toolNames } = useLanguage()
+  const pt = usePadvText()
 
   // Apps: from tools table; only pinned (admin + user) show in sidebar (cần toolsLoading trước để truyền vào useAssistants)
   const { pinnedTools: appAssistants, loading: toolsLoading } = useTools()
@@ -138,8 +140,13 @@ export function Sidebar({
   const { items, loading, error, hasMore, loadMore, reload, reloadSilent } = useChatSessions({
     userId: userEmail,
     projectId: activeProject?.id != null ? String(activeProject.id) : undefined,
+    // Trong dự án: thấy cuộc trò chuyện của mọi thành viên (của người khác chỉ xem).
+    scope: activeProject?.id != null && !isGuest ? "project" : undefined,
     pageSize: 20,
   })
+  // Hẹn giờ và sự kiện đăng ký một lần: gọi qua ref để luôn dùng đúng dự án đang mở.
+  const reloadRef = useRef({ reload, reloadSilent })
+  reloadRef.current = { reload, reloadSilent }
 
   // Chỉ refresh khi pathname đổi (không gọi reload ngay lúc mount → tránh trùng với useChatSessions)
   const prevPathnameRef = useRef<string | null>(null)
@@ -153,7 +160,7 @@ export function Sidebar({
   // Cập nhật danh sách chat định kỳ (reloadSilent = không bật loading, tránh spinner quay liên tục)
   useEffect(() => {
     const interval = setInterval(() => {
-      reloadSilent()
+      reloadRef.current.reloadSilent()
     }, 30_000)
 
     return () => clearInterval(interval)
@@ -164,7 +171,7 @@ export function Sidebar({
   useEffect(() => {
     const handleChatMessageSent = () => {
       // Reload when new message is sent
-      reload()
+      reloadRef.current.reload()
     }
 
     if (typeof window !== 'undefined') {
@@ -186,9 +193,11 @@ export function Sidebar({
         id: s.id,
         title: label,
         assistant_alias: s.assistant_alias ?? "central",
+        author: s.is_mine === false ? s.author_name || pt("padv.share.member") : undefined,
+        projectId: s.project_id ?? undefined,
       }
     })
-  }, [items, t])
+  }, [items, t, pt])
 
   const totalMessages = useMemo(() => {
     return items.reduce((sum, item) => sum + (item.message_count || 0), 0)
@@ -264,6 +273,11 @@ export function Sidebar({
   const handlePickChatSession = (item: ChatHistoryItem) => {
     const rawAlias = item.assistant_alias ?? "central"
     const alias = rawAlias === "main" ? "central" : rawAlias
+    // Cuộc trò chuyện của chính dự án đang mở: mở ngay trong dự án (cần để người cùng dự án xem được ở chế độ chỉ đọc).
+    if (item.projectId && activeProject?.id != null && String(activeProject.id) === item.projectId) {
+      router.push(`/assistants/${alias}?sid=${item.id}&rid=${item.projectId}`)
+      return
+    }
     setActiveProject(null)
     if (alias === "central") {
       router.push(`/assistants/central?sid=${item.id}&openFloating=1`)

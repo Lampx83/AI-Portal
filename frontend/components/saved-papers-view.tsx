@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { SavedPaperNotes } from "@/components/saved-paper-notes"
+import { usePadvText } from "@/lib/padv-text"
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/contexts/language-context"
 import { getProjects, type ProjectRow } from "@/lib/api/projects"
@@ -17,6 +18,7 @@ import { trackEvent } from "@/lib/events"
 /** «Bài báo đã lưu»: tìm, lọc theo dự án, ghi chú, thẻ, gán dự án, bỏ lưu. */
 export function SavedPapersView() {
   const { t } = useLanguage()
+  const padv = usePadvText()
   const { toast } = useToast()
   const [items, setItems] = useState<SavedPaper[]>([])
   const [total, setTotal] = useState(0)
@@ -26,7 +28,6 @@ export function SavedPapersView() {
   const [projectId, setProjectId] = useState("")
   const [loading, setLoading] = useState(true)
   const [openAbs, setOpenAbs] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Record<string, { note: string; tags: string }>>({})
   const [busy, setBusy] = useState<string | null>(null)
 
   const fail = useCallback(
@@ -56,19 +57,11 @@ export function SavedPapersView() {
   }, [load])
 
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
-  const draftOf = (p: SavedPaper) => draft[p.id] ?? { note: p.note ?? "", tags: p.tags.join(", ") }
-  const setDraftOf = (p: SavedPaper, patch: Partial<{ note: string; tags: string }>) =>
-    setDraft((d) => ({ ...d, [p.id]: { ...draftOf(p), ...patch } }))
-
   const patch = async (p: SavedPaper, body: Parameters<typeof updateSavedPaper>[1]) => {
     setBusy(p.id)
     try {
       const upd = await updateSavedPaper(p.id, body)
       setItems((prev) => prev.map((x) => (x.id === p.id ? upd : x)))
-      setDraft((d) => {
-        const { [p.id]: _drop, ...rest } = d
-        return rest
-      })
       toast({ title: t("pdata.common.saved") })
     } catch (e) {
       fail(e)
@@ -97,7 +90,7 @@ export function SavedPapersView() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t("pdata.saved.title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("pdata.saved.intro")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("pdata.saved.intro")} {padv("padv.share.savedHint")}</p>
         </div>
         <Button asChild variant="outline">
           <Link href="/literature">
@@ -145,8 +138,7 @@ export function SavedPapersView() {
           </p>
           <ul className="space-y-3">
             {items.map((p) => {
-              const d = draftOf(p)
-              const dirty = d.note !== (p.note ?? "") || d.tags !== p.tags.join(", ")
+              const mine = p.isMine !== false
               return (
                 <li key={p.id}>
                   <Card>
@@ -159,6 +151,7 @@ export function SavedPapersView() {
                           </p>
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             {p.projectId && projectName.get(p.projectId) && <Badge variant="secondary">{projectName.get(p.projectId)}</Badge>}
+                            {!mine && <Badge>{padv("padv.share.savedBy", { name: p.savedBy || padv("padv.share.member") })}</Badge>}
                             {p.oaUrl && (
                               <Badge variant="outline" className="gap-1">
                                 <Unlock className="h-3 w-3" />
@@ -181,9 +174,11 @@ export function SavedPapersView() {
                               </a>
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => void unsave(p)} aria-label={t("pdata.saved.unsave")}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {mine && (
+                            <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => void unsave(p)} aria-label={t("pdata.saved.unsave")}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </div>
 
@@ -196,16 +191,9 @@ export function SavedPapersView() {
                         </div>
                       )}
 
-                      <div className="grid gap-2 md:grid-cols-2">
-                        <label className="text-xs font-medium">
-                          {t("pdata.saved.note")}
-                          <Textarea className="mt-1" rows={2} maxLength={2000} value={d.note} onChange={(e) => setDraftOf(p, { note: e.target.value })} />
-                        </label>
-                        <div className="space-y-2">
-                          <label className="block text-xs font-medium">
-                            {t("pdata.saved.tags")}
-                            <Input className="mt-1" value={d.tags} maxLength={400} placeholder={t("pdata.saved.tagsPlaceholder")} onChange={(e) => setDraftOf(p, { tags: e.target.value })} />
-                          </label>
+                      {mine ? (
+                        <div className="grid items-start gap-2 md:grid-cols-2">
+                          <SavedPaperNotes paper={p} onSaved={(upd) => setItems((prev) => prev.map((x) => (x.id === upd.id ? upd : x)))} onError={fail} />
                           <label className="block text-xs font-medium">
                             {t("pdata.saved.project")}
                             <select
@@ -223,23 +211,13 @@ export function SavedPapersView() {
                             </select>
                           </label>
                         </div>
-                      </div>
-                      {dirty && (
-                        <div className="flex justify-end">
-                          <Button
-                            size="sm"
-                            disabled={busy === p.id}
-                            onClick={() =>
-                              void patch(p, {
-                                note: d.note.trim() || null,
-                                tags: d.tags.split(",").map((s) => s.trim()).filter(Boolean),
-                              })
-                            }
-                          >
-                            {busy === p.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-                            {t("pdata.common.save")}
-                          </Button>
-                        </div>
+                      ) : (
+                        p.note && (
+                          <p className="whitespace-pre-line text-sm">
+                            <span className="text-xs font-medium">{t("pdata.saved.note")}: </span>
+                            {p.note}
+                          </p>
+                        )
                       )}
                     </CardContent>
                   </Card>

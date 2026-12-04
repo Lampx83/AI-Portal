@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { fetchChatSessions, type ChatSessionDTO } from "@/lib/chat"
 
-export function useChatSessions(opts?: { userId?: string; projectId?: string | null; pageSize?: number; q?: string }) {
+export function useChatSessions(opts?: { userId?: string; projectId?: string | null; pageSize?: number; q?: string; scope?: "project" }) {
     const [items, setItems] = useState<ChatSessionDTO[]>([])
     const [offset, setOffset] = useState(0)
     const [total, setTotal] = useState(0)
@@ -25,6 +25,7 @@ export function useChatSessions(opts?: { userId?: string; projectId?: string | n
                 userId: opts?.userId,
                 projectId: opts?.projectId,
                 q: opts?.q,
+                scope: opts?.scope,
                 limit: pageSize,
                 offset: 0,
             }, { signal })
@@ -50,6 +51,7 @@ export function useChatSessions(opts?: { userId?: string; projectId?: string | n
                 userId: opts?.userId,
                 projectId: opts?.projectId,
                 q: opts?.q,
+                scope: opts?.scope,
                 limit: pageSize,
                 offset: 0,
             }, { signal })
@@ -73,6 +75,7 @@ export function useChatSessions(opts?: { userId?: string; projectId?: string | n
                 userId: opts?.userId,
                 projectId: opts?.projectId,
                 q: opts?.q,
+                scope: opts?.scope,
                 limit: pageSize,
                 offset,
             }, { signal })
@@ -102,7 +105,7 @@ export function useChatSessions(opts?: { userId?: string; projectId?: string | n
             aborter.current?.abort()
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [opts?.userId, opts?.projectId, opts?.q, pageSize])
+    }, [opts?.userId, opts?.projectId, opts?.q, opts?.scope, pageSize])
 
     return { items, total, loading, error, hasMore, reload, reloadSilent, loadMore }
 }

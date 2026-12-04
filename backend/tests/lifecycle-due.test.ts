@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { daysBetween, noticeText, selectDueNotices, vnNow } from "../src/lib/lifecycle-due-notifier"
+import { daysBetween, dueDedupeKey, noticeText, selectDueNotices, vnNow } from "../src/lib/lifecycle-due-notifier"
 
 function project(id: string, stages: Record<string, unknown>[]) {
   return { id, name: `Dự án ${id}`, user_id: "u-" + id, lifecycle: { version: 1, stages } }
@@ -53,4 +53,12 @@ test("giờ Việt Nam: 00:30 UTC = 07:30 cùng ngày; 18:00 UTC = 01:00 ngày h
   assert.deepEqual(vnNow(new Date("2026-10-15T00:30:00Z")), { date: "2026-10-15", hour: 7 })
   assert.deepEqual(vnNow(new Date("2026-10-15T18:00:00Z")), { date: "2026-10-16", hour: 1 })
   assert.equal(daysBetween("2026-10-15", "2026-11-01"), 17)
+})
+
+test("nhắc hạn gửi cả cho thành viên được chia sẻ; khoá chống trùng của chủ giữ nguyên, mỗi thành viên một khoá", () => {
+  const lifecycle = { stages: [{ id: "explore", status: "doing", dueDate: "2026-12-05" }] }
+  const notices = selectDueNotices([{ id: "p1", name: "P", user_id: "o", lifecycle, member_ids: ["m1", "m2", "o"] }], "2026-12-04")
+  assert.deepEqual(notices.map((x) => x.userId), ["o", "m1", "m2"])
+  assert.equal(notices[0].dedupeKey, dueDedupeKey("p1", "explore", "2026-12-05", "soon"))
+  assert.equal(new Set(notices.map((x) => x.dedupeKey)).size, 3)
 })
