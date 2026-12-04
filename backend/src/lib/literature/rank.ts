@@ -142,6 +142,8 @@ export const WEIGHTS = {
   newcomerReview: 0.1,
   newcomerEasy: 0.06,
   expertRecency: 0.05,
+  /** Bài trong kho của hệ thống thường thiếu tóm tắt và số trích dẫn: nâng nhẹ theo mức liên quan, giống nhau ở cả hai nhánh. */
+  ownStore: 0.25,
 } as const
 
 export function recencyScore(year: number | undefined, currentYear: number): number {
@@ -207,6 +209,10 @@ export function rankPapers(papers: LitPaper[], opt: RankOptions): RankedPaper[] 
     const rel = maxRaw > 0 ? raw[i] / maxRaw : 0
     let score = WEIGHTS.relevance * rel
     score += (personalized ? WEIGHTS.recencyPersonalized : WEIGHTS.recencyControl) * recencyScore(p.year, year)
+    if (rel > 0 && p.sources.includes("store")) {
+      score += WEIGHTS.ownStore * rel
+      reasons.push("Có trong kho của hệ thống")
+    }
 
     if (p.year && p.year >= year - 1) reasons.push(`Mới (${p.year})`)
     if (p.isOpenAccess) reasons.push("Truy cập mở")

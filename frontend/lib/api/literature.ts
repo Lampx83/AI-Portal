@@ -6,8 +6,8 @@ const base = () => API_CONFIG.baseUrl.replace(/\/+$/, "")
 
 export type LitType = "review" | "empirical" | "method" | "preprint" | "book" | "other"
 export const LIT_TYPES: LitType[] = ["review", "empirical", "method", "preprint", "book", "other"]
-export type LitSourceId = "openalex" | "crossref" | "europepmc" | "arxiv" | "semanticscholar" | "core" | "library"
-export const LIT_SOURCES: LitSourceId[] = ["openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
+export type LitSourceId = "store" | "openalex" | "crossref" | "europepmc" | "arxiv" | "semanticscholar" | "core" | "library"
+export const LIT_SOURCES: LitSourceId[] = ["store", "openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
 export type StageId = "explore" | "review" | "design" | "analyze" | "write" | "publish"
 export const STAGE_IDS: StageId[] = ["explore", "review", "design", "analyze", "write", "publish"]
 
@@ -27,6 +27,8 @@ export type LitPaper = {
   typeInferred?: boolean
   language?: string
   sources: LitSourceId[]
+  /** Số thứ tự trong kho bài báo của hệ thống. */
+  storeId?: string
   score: number
   reasons: string[]
 }
@@ -82,6 +84,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const searchPapers = (body: LitSearchBody) => call<LitSearchResult>("/search", { method: "POST", body: JSON.stringify(body) })
+
+export type StorePage = { items: LitPaper[]; total: number; page: number; pageSize: number; label: string }
+/** Danh mục kho bài báo của hệ thống khi chưa tìm gì. */
+export const browseStore = (page: number, pageSize: number) => call<StorePage>(`/store?page=${page}&pageSize=${pageSize}`)
 
 export type Recommendation = { items: LitPaper[]; arm: "control" | "personalized"; basedOn?: string[]; reason?: string }
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")

@@ -1,6 +1,6 @@
 /**
  * Tra cứu nhiều nguồn: dịch truy vấn → gọi song song các nguồn bật (có cache + mạch ngắt) → loại trùng → lọc → xếp hạng → phân trang.
- * Mỗi nguồn lấy tối đa PER_SOURCE_LIMIT kết quả; phân trang diễn ra trên tập đã gộp (trang sau lấy từ cache nên không gọi lại nguồn).
+ * Mỗi nguồn lấy tối đa PER_SOURCE_LIMIT kết quả (kho của hệ thống lấy nhiều hơn); phân trang diễn ra trên tập đã gộp (trang sau lấy từ cache nên không gọi lại nguồn).
  */
 import { makeCacheKey, normalizeQueryForCache, pgCache, SEARCH_TTL_MS, type LitCache } from "./cache"
 import { dedupePapers } from "./dedupe"
@@ -28,7 +28,7 @@ function cap<T>(arr: T[], n: number): T[] {
 export async function runSource(
   src: LitSource,
   query: string,
-  filters: { yearFrom?: number; yearTo?: number; oaOnly?: boolean },
+  filters: { yearFrom?: number; yearTo?: number; oaOnly?: boolean; altQuery?: string },
   cache: LitCache,
   bypassCache = false
 ): Promise<{ status: SourceStatus; papers: LitPaper[] }> {
@@ -37,15 +37,16 @@ export async function runSource(
     if (src.requiresKey) return { status: { ...base, ok: false, count: 0, code: "needs_key", error: `${src.label}: cần khoá API (${src.settingKeys.join(", ")})` }, papers: [] }
     return { status: { ...base, ok: false, count: 0, code: "disabled", error: `${src.label}: chưa bật` }, papers: [] }
   }
-  const key = makeCacheKey("search", { source: src.id, q: normalizeQueryForCache(query), ...filters, limit: PER_SOURCE_LIMIT })
-  if (!bypassCache) {
+  const limit = src.limit ?? PER_SOURCE_LIMIT
+  const key = makeCacheKey("search", { source: src.id, q: normalizeQueryForCache(query), ...filters, limit })
+  if (!bypassCache && !src.live) {
     const hit = await cache.get<{ papers: LitPaper[] }>(key)
     if (hit && Array.isArray(hit.papers)) return { status: { ...base, ok: true, count: hit.papers.length, cached: true }, papers: hit.papers }
   }
   const t0 = Date.now()
   try {
-    const papers = cap(await src.search(query, { limit: PER_SOURCE_LIMIT, ...filters }), PER_SOURCE_LIMIT)
-    await cache.set(key, "search", { source: src.id, q: normalizeQueryForCache(query), ...filters }, { papers }, SEARCH_TTL_MS)
+    const papers = cap(await src.search(query, { limit, ...filters }), limit)
+    if (!src.live) await cache.set(key, "search", { source: src.id, q: normalizeQueryForCache(query), ...filters }, { papers }, SEARCH_TTL_MS)
     return { status: { ...base, ok: true, count: papers.length, ms: Date.now() - t0 }, papers }
   } catch (e) {
     const fe = friendlyError(src.label, e, src.settingKeys.length ? `Admin → Settings: ${src.settingKeys[0]}` : undefined)
@@ -55,7 +56,8 @@ export async function runSource(
 
 export async function searchLiterature(req: SearchRequest, deps: AggregateDeps = {}): Promise<SearchResponse> {
   const cache = deps.cache ?? pgCache
-  const all = deps.sources ?? ALL_SOURCES
+  // Hệ thống không có kho bài báo thì không nhắc tới nguồn này.
+  const all = (deps.sources ?? ALL_SOURCES).filter((s) => s.id !== "store" || s.isConfigured())
   const wanted = req.sources && req.sources.length ? all.filter((s) => req.sources!.includes(s.id)) : all
   const pageSize = Math.min(Math.max(1, Math.floor(req.pageSize) || 20), MAX_PAGE_SIZE)
   const page = Math.max(1, Math.floor(req.page) || 1)
@@ -65,8 +67,12 @@ export async function searchLiterature(req: SearchRequest, deps: AggregateDeps =
   const searchQuery = translated ?? req.query
   const srcFilters = { yearFrom: f.yearFrom, yearTo: f.yearTo, oaOnly: f.oaOnly }
 
+  // Kho của hệ thống và thư viện có nhiều tài liệu tiếng Việt nên nhận câu gốc; kho nhận thêm bản dịch.
   const settled = await Promise.allSettled(
-    wanted.map((s) => runSource(s, s.id === "library" ? req.query : searchQuery, srcFilters, cache))
+    wanted.map((s) => {
+      if (s.id === "store") return runSource(s, req.query, { ...srcFilters, ...(translated ? { altQuery: translated } : {}) }, cache)
+      return runSource(s, s.id === "library" ? req.query : searchQuery, srcFilters, cache)
+    })
   )
   const statuses: SourceStatus[] = []
   let pool: LitPaper[] = []

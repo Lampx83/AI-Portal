@@ -6,8 +6,8 @@ import type { ExperimentArm, PersonalContext, StageId } from "../personalization
 export type LitType = "review" | "empirical" | "method" | "preprint" | "book" | "other"
 export const LIT_TYPES: readonly LitType[] = ["review", "empirical", "method", "preprint", "book", "other"]
 
-export type LitSourceId = "semanticscholar" | "openalex" | "crossref" | "arxiv" | "core" | "europepmc" | "library"
-export const LIT_SOURCE_IDS: readonly LitSourceId[] = ["openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
+export type LitSourceId = "store" | "semanticscholar" | "openalex" | "crossref" | "arxiv" | "core" | "europepmc" | "library"
+export const LIT_SOURCE_IDS: readonly LitSourceId[] = ["store", "openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
 
 export function isLitSourceId(v: unknown): v is LitSourceId {
   return typeof v === "string" && (LIT_SOURCE_IDS as readonly string[]).includes(v)
@@ -36,6 +36,8 @@ export interface LitPaper {
   /** Mã ngôn ngữ ISO ngắn ("en", "vi"…) nếu biết. */
   language?: string
   sources: LitSourceId[]
+  /** Số thứ tự trong kho bài báo của hệ thống, để mở chi tiết ngay trong kho. */
+  storeId?: string
 }
 
 export interface SourceSearchOptions {
@@ -44,6 +46,8 @@ export interface SourceSearchOptions {
   yearFrom?: number
   yearTo?: number
   oaOnly?: boolean
+  /** Bản dịch của câu tìm, cho nguồn tìm bằng câu gốc nhưng cần cả hai ngôn ngữ. */
+  altQuery?: string
 }
 
 export type SourceErrorCode = "needs_key" | "rate_limited" | "timeout" | "disabled" | "circuit_open" | "http" | "parse" | "network"
@@ -57,6 +61,10 @@ export interface LitSource {
   isConfigured(): boolean
   /** Gợi ý khi chưa cấu hình (tên khoá ở Admin → Settings). */
   settingKeys: string[]
+  /** Số kết quả lấy tối đa nếu khác mức chung. */
+  limit?: number
+  /** true: dữ liệu ở ngay trong hệ thống, không lưu đệm. */
+  live?: boolean
   search(query: string, opts: SourceSearchOptions): Promise<LitPaper[]>
 }
 

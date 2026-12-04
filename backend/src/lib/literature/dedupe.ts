@@ -69,6 +69,7 @@ export function mergeGroup(group: LitPaper[]): LitPaper {
       best.key = `doi:${p.doi}`
     }
     if (!best.abstract && p.abstract) best.abstract = p.abstract
+    if (!best.storeId && p.storeId) best.storeId = p.storeId
     if (!best.venue && p.venue) best.venue = p.venue
     if (!best.year && p.year) best.year = p.year
     if (best.authors.length === 0 && p.authors.length) best.authors = p.authors

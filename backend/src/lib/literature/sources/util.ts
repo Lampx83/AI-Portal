@@ -52,6 +52,7 @@ export function buildPaper(r: RawPaper): LitPaper | null {
     sources: [r.source],
   }
   if (doi) paper.doi = doi
+  if (r.source === "store" && r.id) paper.storeId = r.id
   if (year) paper.year = year
   const venue = cleanText(r.venue, 300)
   if (venue) paper.venue = venue

@@ -2,6 +2,7 @@
  * Tra cứu bài báo nhiều nguồn (mount /api/literature):
  *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
  *   GET  /recommend  ?projectId=  gợi ý theo sở thích + từ khoá dự án (cache theo người 6 giờ, tối đa 10 bài)
+ *   GET  /store      ?page=&pageSize=  danh mục kho bài báo của hệ thống (bài mới nhất trước)
  *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
  * Yêu cầu đăng nhập (khách dùng chung không tra cứu). Giới hạn 20 truy vấn/phút/người.
  */
@@ -18,7 +19,8 @@ import { getPersonalContextForSearch } from "../lib/literature/context"
 import { breakerSnapshot } from "../lib/literature/circuit"
 import { createLimiter } from "../lib/literature/ratelimit"
 import { ALL_SOURCES } from "../lib/literature/sources"
-import { isLitSourceId, isLitType, type LitSourceId, type LitType, type RankedPaper, type SearchFilters } from "../lib/literature/types"
+import { browseStore } from "../lib/literature/sources/store"
+import { isLitSourceId, isLitType, LIT_SOURCE_IDS, type LitSourceId, type LitType, type RankedPaper, type SearchFilters } from "../lib/literature/types"
 
 const router = Router()
 
@@ -54,7 +56,7 @@ export function parseSearchBody(body: unknown): ParsedSearchBody | { error: stri
   const yearTo = paramInt(b.yearTo, 1900, 2100)
   if (yearFrom && yearTo && yearFrom > yearTo) return { error: "Khoảng năm không hợp lệ" }
   const types = Array.isArray(b.types) ? (b.types.filter(isLitType) as LitType[]).slice(0, 6) : undefined
-  const sources = Array.isArray(b.sources) ? (b.sources.filter(isLitSourceId) as LitSourceId[]).slice(0, 7) : undefined
+  const sources = Array.isArray(b.sources) ? (b.sources.filter(isLitSourceId) as LitSourceId[]).slice(0, LIT_SOURCE_IDS.length) : undefined
   const projectId = typeof b.projectId === "string" && /^[0-9a-f-]{36}$/i.test(b.projectId) ? b.projectId : undefined
   if (typeof b.projectId === "string" && b.projectId && !projectId) return { error: "projectId không hợp lệ" }
   return {
@@ -207,6 +209,17 @@ router.get("/recommend", async (req: Request, res: Response) => {
   } catch (e) {
     console.error("[literature] recommend lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không lấy được gợi ý" })
+  }
+})
+
+router.get("/store", async (req: Request, res: Response) => {
+  const user = await requireUser(req, res)
+  if (!user) return
+  try {
+    res.json(await browseStore(paramInt(req.query.page, 1, 10_000) ?? 1, paramInt(req.query.pageSize, 1, 100) ?? 20))
+  } catch (e) {
+    console.error("[literature] đọc kho lỗi:", (e as Error)?.message || e)
+    res.status(502).json({ error: "Không đọc được kho bài báo" })
   }
 })
 

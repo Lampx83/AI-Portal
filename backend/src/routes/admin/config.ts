@@ -167,6 +167,8 @@ router.get("/config", adminOnly, async (req: Request, res: Response) => {
           addItemKeys({ key: "OPENALEX_API_KEY", value: mask(!!getSetting("OPENALEX_API_KEY")), descriptionKey: CONFIG_KEYS.desc.OPENALEX_API_KEY, secret: true }),
           addItemKeys({ key: "CORE_API_KEY", value: mask(!!getSetting("CORE_API_KEY")), descriptionKey: CONFIG_KEYS.desc.CORE_API_KEY, secret: true }),
           addItemKeys({ key: "LITERATURE_CONTACT_EMAIL", value: getSetting("LITERATURE_CONTACT_EMAIL") || notSet, descriptionKey: CONFIG_KEYS.desc.LITERATURE_CONTACT_EMAIL }),
+          addItemKeys({ key: "LITERATURE_STORE_LABEL", value: getSetting("LITERATURE_STORE_LABEL") || notSet, descriptionKey: CONFIG_KEYS.desc.LITERATURE_STORE_LABEL }),
+          addItemKeys({ key: "LITERATURE_STORE_URL", value: getSetting("LITERATURE_STORE_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.LITERATURE_STORE_URL }),
           addItemKeys({ key: "LIBRARY_SEARCH_LABEL", value: getSetting("LIBRARY_SEARCH_LABEL") || notSet, descriptionKey: CONFIG_KEYS.desc.LIBRARY_SEARCH_LABEL }),
           addItemKeys({ key: "LIBRARY_SEARCH_URL", value: getSetting("LIBRARY_SEARCH_URL") || notSet, descriptionKey: CONFIG_KEYS.desc.LIBRARY_SEARCH_URL }),
           addItemKeys({ key: "LIBRARY_SEARCH_KEY", value: mask(!!getSetting("LIBRARY_SEARCH_KEY")), descriptionKey: CONFIG_KEYS.desc.LIBRARY_SEARCH_KEY, secret: true }),

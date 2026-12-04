@@ -1,8 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type React from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Loader2, Search, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck, Unlock } from "lucide-react"
+import { BookOpen, ChevronDown, ChevronUp, ExternalLink, LayoutGrid, List, Loader2, Search, SlidersHorizontal, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck, Unlock } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -11,13 +12,15 @@ import { Input } from "@/components/ui/input"
 import { InfoTip } from "@/components/ui/info-tip"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ScrollPage } from "@/components/scroll-page"
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/contexts/language-context"
 import { getProjects, type ProjectRow } from "@/lib/api/projects"
 import { checkSaved, removeSavedPaper, savePaper } from "@/lib/api/saved-papers"
 import {
+  browseStore,
   getRecommendations,
-  LIT_SOURCES,
+  getSources,
   LIT_TYPES,
   searchPapers,
   STAGE_IDS,
@@ -28,11 +31,47 @@ import {
   type Recommendation,
   type SourceStatus,
   type StageId,
+  type StorePage,
 } from "@/lib/api/literature"
 import { trackEvent } from "@/lib/events"
 import { externalSearchLinks, scholarTitleUrl } from "@/lib/literature-external"
+import { activeFilterCount, onlySource, parseResultView, type ResultView } from "@/lib/literature-view"
+import { activeSources, sourceTabs, toggleSource, type SourceTab } from "@/lib/paper-tabs"
 
 const PAGE_SIZE = 20
+/** Máy chủ chỉ trả tối đa 10 trang kết quả gộp. */
+const MAX_RESULT_PAGES = 10
+const OFF_KEY = "lit-sources-off"
+const VIEW_KEY = "lit-view"
+
+// localStorage chỉ là tiện ích trên máy này: không đọc/ghi được thì bỏ qua.
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStored(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+function readOff(): string[] {
+  try {
+    const v = JSON.parse(readStored(OFF_KEY) ?? "[]")
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []
+  } catch {
+    return []
+  }
+}
+
+const pillClass = (selected: boolean) =>
+  `rounded-full border px-3 py-1 text-xs transition-colors disabled:cursor-default ${selected ? "border-primary bg-primary/10 font-medium text-primary" : "hover:border-primary/50"}`
 
 const AUTO = "__auto"
 const NONE = "__none"
@@ -55,15 +94,25 @@ function statusTone(s: SourceStatus): string {
 }
 
 export function LiteratureSearchView({
-  embedded = false,
-  fixedSources,
-  hideRecommendations = false,
+  tool = false,
+  sourceList,
+  toolbarEnd,
+  panel,
+  onOpenStore,
+  onPasteKey,
 }: {
-  /** Nằm trong tab của công cụ: bỏ tiêu đề trang. */
-  embedded?: boolean
-  /** Nguồn do thanh tab quyết định: ẩn ô chọn nguồn, đổi nguồn thì tìm lại câu vừa tìm. */
-  fixedSources?: LitSourceId[]
-  hideRecommendations?: boolean
+  /** Nằm trong công cụ tra cứu bài báo: chiếm cả khung, thanh tìm đứng yên, kết quả cuộn bên dưới. */
+  tool?: boolean
+  /** Danh sách nguồn do công cụ lấy sẵn; không truyền thì tự lấy. */
+  sourceList?: SourceTab[]
+  /** Nút thêm ở cuối thanh tìm. */
+  toolbarEnd?: React.ReactNode
+  /** Khung mở ngay dưới thanh tìm (ô dán khoá của quản trị viên). */
+  panel?: React.ReactNode
+  /** Mở chi tiết một bài ngay trong kho của hệ thống. */
+  onOpenStore?: (storeId: string) => void
+  /** Có thì nguồn đang chờ khoá hiện liên kết dán khoá (cho quản trị viên). */
+  onPasteKey?: () => void
 } = {}) {
   const { t } = useLanguage()
   const { toast } = useToast()
@@ -77,31 +126,65 @@ export function LiteratureSearchView({
   const [yearFrom, setYearFrom] = useState("")
   const [yearTo, setYearTo] = useState("")
   const [types, setTypes] = useState<LitType[]>([])
-  const [sources, setSources] = useState<LitSourceId[]>([...LIT_SOURCES])
+  const [ownTabs, setOwnTabs] = useState<SourceTab[] | null>(null)
+  const [off, setOff] = useState<string[]>(readOff)
+  const [only, setOnly] = useState<LitSourceId | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [view, setView] = useState<ResultView>(() => parseResultView(readStored(VIEW_KEY)))
   const [page, setPage] = useState(1)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<LitSearchResult | null>(null)
+  const [allStatus, setAllStatus] = useState<SourceStatus[]>([])
   const [lastQuery, setLastQuery] = useState("")
   const [savedIds, setSavedIds] = useState<Record<string, string>>({})
   const [feedback, setFeedback] = useState<Record<string, 1 | -1>>({})
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [rec, setRec] = useState<Recommendation | null>(null)
+  const [recOpen, setRecOpen] = useState<boolean | null>(null)
+  const [store, setStore] = useState<StorePage | null>(null)
+  const [storePage, setStorePage] = useState(1)
+  const [storeFailed, setStoreFailed] = useState(false)
   const reqSeq = useRef(0)
   const autoRan = useRef(false)
   const submitted = useRef("")
-  const wanted = fixedSources ?? sources
-  const sourceKey = fixedSources?.join(",") ?? ""
-  const prevSourceKey = useRef(sourceKey)
+
+  const tabs = sourceList ?? ownTabs
+  const active = useMemo(() => activeSources(tabs ?? [], off), [tabs, off])
+  const activeKey = active.join(",")
+  const prevActiveKey = useRef<string | null>(null)
+  const storeTab = tabs?.find((s) => s.id === "store")
+  const storeOn = active.includes("store")
+  const usableCount = tabs?.filter((s) => !s.blocked).length ?? 0
 
   const project = useMemo(() => projects.find((p) => p.id === projectId), [projects, projectId])
   const projectStage = stageOfProject(project)
   const selectedStage: StageId | undefined = stage === AUTO ? undefined : (stage as StageId)
+  const filterCount = activeFilterCount({
+    hasProject: projectId !== NONE,
+    hasStage: stage !== AUTO,
+    oaOnly,
+    yearFrom,
+    yearTo,
+    types,
+    sources: tabs ? { chosen: active.length, total: usableCount } : null,
+  })
 
   useEffect(() => {
     getProjects().then(setProjects).catch(() => setProjects([]))
   }, [])
+
+  useEffect(() => {
+    if (sourceList) return
+    let alive = true
+    getSources()
+      .then((r) => alive && setOwnTabs(sourceTabs(r.sources)))
+      .catch(() => alive && setOwnTabs([]))
+    return () => {
+      alive = false
+    }
+  }, [sourceList])
 
   // Gợi ý theo sở thích + từ khoá dự án (hộp gợi ý khi chưa tìm)
   useEffect(() => {
@@ -121,17 +204,36 @@ export function LiteratureSearchView({
     setSavedIds((prev) => ({ ...prev, ...r.ids }))
   }, [])
 
+  // Khi chưa tìm gì: xem luôn bài mới nhất trong kho của hệ thống.
+  useEffect(() => {
+    if (!storeOn || result) return
+    let alive = true
+    setStoreFailed(false)
+    browseStore(storePage, PAGE_SIZE)
+      .then((r) => {
+        if (!alive) return
+        setStore(r)
+        void refreshSaved(r.items)
+      })
+      .catch(() => alive && setStoreFailed(true))
+    return () => {
+      alive = false
+    }
+  }, [storeOn, storePage, result, refreshSaved])
+
   const run = useCallback(
-    async (nextPage: number, queryText?: string) => {
+    async (nextPage: number, queryText?: string, pick: LitSourceId | null = only) => {
       const text = (queryText ?? q).trim()
       if (text.length < 2) return
       const seq = ++reqSeq.current
       submitted.current = text
+      setOnly(pick)
       setLoading(true)
       setError(null)
       try {
         const yf = Number(yearFrom)
         const yt = Number(yearTo)
+        const chosen = pick ? [pick] : active
         const r = await searchPapers({
           query: text,
           projectId: projectId !== NONE ? projectId : undefined,
@@ -140,12 +242,13 @@ export function LiteratureSearchView({
           yearFrom: Number.isInteger(yf) && yf > 0 ? yf : undefined,
           yearTo: Number.isInteger(yt) && yt > 0 ? yt : undefined,
           types: types.length ? types : undefined,
-          sources: wanted.length && wanted.length < LIT_SOURCES.length ? wanted : undefined,
+          sources: chosen.length ? chosen : undefined,
           page: nextPage,
           pageSize: PAGE_SIZE,
         })
         if (seq !== reqSeq.current) return
         setResult(r)
+        if (!pick) setAllStatus(r.sourceStatus)
         setPage(nextPage)
         setLastQuery(text)
         void refreshSaved(r.items)
@@ -157,31 +260,54 @@ export function LiteratureSearchView({
         if (seq === reqSeq.current) setLoading(false)
       }
     },
-    // wanted đổi tham chiếu mỗi lần vẽ khi lấy từ thanh tab, nên theo dõi bằng sourceKey
+    // active đổi tham chiếu theo danh sách nguồn nên theo dõi bằng activeKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, projectId, selectedStage, oaOnly, yearFrom, yearTo, types, sources, sourceKey, refreshSaved, t]
+    [q, only, projectId, selectedStage, oaOnly, yearFrom, yearTo, types, activeKey, refreshSaved, t]
   )
 
-  // Mở từ liên kết /literature?q=…&projectId=… thì tìm ngay một lần
+  // Mở từ liên kết ?q=…&projectId=… thì tìm ngay một lần, sau khi đã biết các nguồn.
   useEffect(() => {
-    if (autoRan.current) return
+    if (autoRan.current || tabs === null) return
     const initial = params?.get("q")?.trim()
     if (initial && initial.length >= 2) {
       autoRan.current = true
       void run(1, initial)
     }
-  }, [params, run])
+  }, [params, run, tabs])
 
-  // Đổi tab nguồn hoặc dấu ✓: tìm lại câu vừa tìm trên bộ nguồn mới.
+  // Bật/tắt nguồn: tìm lại câu vừa tìm trên bộ nguồn mới.
   useEffect(() => {
-    if (prevSourceKey.current === sourceKey) return
-    prevSourceKey.current = sourceKey
-    if (!submitted.current) return
-    setResult(null)
-    void run(1, submitted.current)
-  }, [sourceKey, run])
+    if (tabs === null) return
+    const before = prevActiveKey.current
+    prevActiveKey.current = activeKey
+    if (before === null || before === activeKey || !submitted.current) return
+    void run(1, submitted.current, null)
+  }, [activeKey, run, tabs])
 
   const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+
+  const flipSource = (id: LitSourceId) => {
+    const next = toggleSource(tabs ?? [], off, id)
+    setOff(next)
+    writeStored(OFF_KEY, JSON.stringify(next))
+  }
+
+  const chooseView = (v: ResultView) => {
+    setView(v)
+    writeStored(VIEW_KEY, v)
+  }
+
+  // Xoá ô tìm thì trở về danh mục kho.
+  const changeQuery = (v: string) => {
+    setQ(v)
+    if (v.trim()) return
+    reqSeq.current++
+    submitted.current = ""
+    setLoading(false)
+    setError(null)
+    setResult(null)
+    setOnly(null)
+  }
 
   const toggleOpen = (p: LitPaper, rank: number) => {
     const next = !open[p.key]
@@ -189,10 +315,18 @@ export function LiteratureSearchView({
     if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, arm: result?.arm } })
   }
 
-  const sourceName = (id: string) => result?.sourceStatus.find((x) => x.source === id)?.label ?? id
+  const sourceName = (id: string) => tabs?.find((x) => x.id === id)?.label ?? result?.sourceStatus.find((x) => x.source === id)?.label ?? id
 
   const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
     trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
+
+  const openStore = onOpenStore
+    ? (p: LitPaper, rank: number) => {
+        if (!p.storeId) return
+        onOpenLink(p, rank, "landing")
+        onOpenStore(p.storeId)
+      }
+    : undefined
 
   const onFeedback = (p: LitPaper, rank: number, value: 1 | -1) => {
     setFeedback((f) => ({ ...f, [p.key]: value }))
@@ -229,11 +363,170 @@ export function LiteratureSearchView({
     }
   }
 
-  const totalPages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1
+  const itemProps = (p: LitPaper, rank: number): PaperItemProps => ({
+    sourceName,
+    paper: p,
+    rank,
+    saved: !!savedIds[p.key],
+    feedback: feedback[p.key],
+    expanded: !!open[p.key],
+    onToggleAbstract: () => toggleOpen(p, rank),
+    onOpenLink: (kind) => onOpenLink(p, rank, kind),
+    onOpenStore: openStore && p.storeId ? () => openStore(p, rank) : undefined,
+    onFeedback: (v) => onFeedback(p, rank, v),
+    onToggleSave: () => onToggleSave(p),
+  })
+
+  const list = (items: LitPaper[], offset: number) =>
+    view === "table" ? (
+      <PaperTable rows={items.map((p, i) => itemProps(p, offset + i + 1))} />
+    ) : (
+      <ul className={tool ? "grid gap-3 xl:grid-cols-2" : "space-y-3"}>
+        {items.map((p, i) => (
+          <PaperCard key={p.key} {...itemProps(p, offset + i + 1)} />
+        ))}
+      </ul>
+    )
+
+  const pager = (current: number, total: number, go: (n: number) => void) =>
+    total > 1 && (
+      <div className="flex items-center justify-center gap-4">
+        <Button type="button" variant="outline" size="sm" disabled={loading || current <= 1} onClick={() => go(current - 1)}>
+          {t("lit.prev")}
+        </Button>
+        <span className="text-sm tabular-nums text-muted-foreground">
+          {fill(t("lit.page"), { n: current })} / {total}
+        </span>
+        <Button type="button" variant="outline" size="sm" disabled={loading || current >= total} onClick={() => go(current + 1)}>
+          {t("lit.next")}
+        </Button>
+      </div>
+    )
+
+  const totalPages = result ? Math.min(MAX_RESULT_PAGES, Math.max(1, Math.ceil(result.total / result.pageSize))) : 1
+  const statuses = only ? allStatus : (result?.sourceStatus ?? [])
+  const recItems = rec?.items ?? []
+  const showRec = recOpen ?? !storeTab
+  const viewButton = (v: ResultView, Icon: typeof List, label: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={view === v}
+      className={`flex h-9 w-9 items-center justify-center ${view === v ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+      onClick={() => chooseView(v)}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
+  )
+
+  const content = (
+    <div className={tool ? "space-y-3 px-4 py-3" : "space-y-3"}>
+      {error && (
+        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+      {loading && !result && (
+        <p role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {t("lit.searching")}
+        </p>
+      )}
+
+      {result && (
+        <div className={`space-y-3 ${loading ? "opacity-60" : ""}`}>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("lit.sourceStatus")}>
+            <button type="button" className={pillClass(!only)} aria-pressed={!only} onClick={() => only && void run(1, lastQuery, null)}>
+              {t("lit.tool.allSources")}
+            </button>
+            {statuses.map((s) => (
+              <button
+                type="button"
+                key={s.source}
+                disabled={!s.ok}
+                title={s.error ?? (s.cached ? t("lit.sourceCached") : undefined)}
+                aria-pressed={only === s.source}
+                className={`${pillClass(only === s.source)} ${s.ok ? "" : statusTone(s)}`}
+                onClick={() => void run(1, lastQuery, onlySource(active, only, s.source))}
+              >
+                {s.label}
+                {s.ok ? `: ${s.count}` : ""}
+              </button>
+            ))}
+            <InfoTip text={t("lit.tool.onlyHint")} />
+          </div>
+          {result.sourceStatus
+            .filter((s) => !s.ok && s.error && s.code !== "disabled")
+            .map((s) => (
+              <p key={s.source} className="text-xs text-amber-700 dark:text-amber-400">
+                {s.error}
+              </p>
+            ))}
+          <p className="text-sm">
+            <span className="font-medium">{fill(t("lit.results"), { n: result.total })}</span>
+            {result.translatedQuery && <span className="text-muted-foreground"> · {fill(t("lit.translated"), { q: result.translatedQuery })}</span>}
+          </p>
+          {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} englishQuery={result.translatedQuery} />}
+
+          {result.items.length === 0 ? <p className="text-sm text-muted-foreground">{t("lit.noResults")}</p> : list(result.items, (page - 1) * PAGE_SIZE)}
+          {pager(page, totalPages, (n) => void run(n, lastQuery))}
+          <p className="text-xs text-muted-foreground">{t("lit.disclaimer")}</p>
+        </div>
+      )}
+
+      {!result && !loading && recItems.length > 0 && (
+        <div className="space-y-2">
+          <button type="button" className="inline-flex items-center gap-1 text-sm font-medium" aria-expanded={showRec} onClick={() => setRecOpen(!showRec)}>
+            {showRec ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
+            {fill(t("lit.tool.recommend"), { n: recItems.length })}
+          </button>
+          {showRec && (
+            <>
+              {rec?.basedOn && rec.basedOn.length > 0 && <p className="text-xs text-muted-foreground">{fill(t("lit.recommendBasedOn"), { topics: rec.basedOn.join("; ") })}</p>}
+              <ul className={tool ? "grid gap-3 xl:grid-cols-2" : "space-y-3"}>
+                {recItems.map((p, i) => (
+                  <PaperCard
+                    key={p.key}
+                    {...itemProps(p, i + 1)}
+                    onToggleAbstract={() => setOpen((o) => ({ ...o, [p.key]: !o[p.key] }))}
+                    onOpenLink={() => {}}
+                    onFeedback={(v) => {
+                      setFeedback((f) => ({ ...f, [p.key]: v }))
+                      trackEvent({ type: "suggestion_feedback", objectType: "paper", objectId: p.key, payload: { value: v, surface: "literature_recommend", rank: i + 1, arm: rec?.arm } })
+                      toast({ title: t("lit.thanks") })
+                    }}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      {!result && !loading && !storeTab && rec && rec.items.length === 0 && rec.reason === "no_signal" && <p className="text-sm text-muted-foreground">{t("lit.recommendEmpty")}</p>}
+
+      {!result && !loading && storeOn && storeTab && (
+        <div className="space-y-3">
+          {storeFailed && (
+            <p role="alert" className="text-sm text-destructive">
+              {fill(t("lit.tool.storeError"), { name: storeTab.label })}
+            </p>
+          )}
+          {!storeFailed && store && (
+            <>
+              <h2 className="text-sm font-medium">{fill(t("lit.tool.latest"), { name: storeTab.label, n: store.total })}</h2>
+              {list(store.items, (store.page - 1) * store.pageSize)}
+              {pager(store.page, Math.max(1, Math.ceil(store.total / store.pageSize)), setStorePage)}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
 
   return (
-    <div className="space-y-4">
-      {!embedded && (
+    <div className={tool ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
+      {!tool && (
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">
             <BookOpen className="h-6 w-6" aria-hidden /> {t("lit.title")}
@@ -243,201 +536,157 @@ export function LiteratureSearchView({
       )}
 
       <form
-        className="space-y-3"
+        className={tool ? "shrink-0 border-b bg-background" : "space-y-3"}
         onSubmit={(e) => {
           e.preventDefault()
-          void run(1)
+          void run(1, undefined, null)
         }}
       >
-        <div className="flex gap-2">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder={t("lit.searchPlaceholder")} aria-label={t("lit.search")} />
-          <Button type="submit" disabled={loading || q.trim().length < 2}>
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Search className="mr-2 h-4 w-4" aria-hidden />}
-            {loading ? t("lit.searching") : t("lit.search")}
+        <div data-testid="paper-search-bar" className={`flex flex-wrap items-center gap-2 ${tool ? "px-4 py-2" : ""}`}>
+          {tool && (
+            <h1 className="hidden items-center gap-2 pr-2 text-base font-semibold md:flex">
+              <BookOpen className="h-5 w-5 text-primary" aria-hidden />
+              {t("lit.tool.title")}
+            </h1>
+          )}
+          <div className="relative mx-auto min-w-[12rem] max-w-3xl flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              type="search"
+              className="h-9 pl-9"
+              value={q}
+              onChange={(e) => changeQuery(e.target.value)}
+              maxLength={300}
+              placeholder={storeTab ? fill(t("lit.tool.placeholder"), { name: storeTab.label }) : t("lit.searchPlaceholder")}
+              aria-label={t("lit.search")}
+            />
+          </div>
+          <Button type="submit" size="icon" className="h-9 w-9" disabled={loading || q.trim().length < 2} aria-label={t("lit.search")} title={t("lit.search")}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
           </Button>
+          <Button
+            type="button"
+            variant={filtersOpen || filterCount ? "secondary" : "outline"}
+            className="h-9 gap-1.5 px-2.5"
+            aria-expanded={filtersOpen}
+            aria-label={t("lit.filters")}
+            title={t("lit.filters")}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            {filterCount > 0 && <span className="text-xs tabular-nums">{filterCount}</span>}
+          </Button>
+          <div className="flex overflow-hidden rounded-md border">
+            {viewButton("table", List, t("lit.tool.table"))}
+            {viewButton("grid", LayoutGrid, t("lit.tool.grid"))}
+          </div>
+          {toolbarEnd}
         </div>
 
-        <Card>
-          <CardContent className="grid gap-4 p-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>{t("lit.project")}</Label>
-              <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>{t("lit.projectNone")}</SelectItem>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {projectStage && stage === AUTO && <p className="text-xs text-muted-foreground">{fill(t("lit.currentStage"), { stage: t(`lifecycle.stage.${projectStage}.name`) })}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t("lit.stage")}</Label>
-              <Select value={stage} onValueChange={setStage}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={AUTO}>{t("lit.stageAuto")}</SelectItem>
-                  {STAGE_IDS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`lifecycle.stage.${s}.name`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Checkbox id="lit-oa" checked={oaOnly} onCheckedChange={(v) => setOaOnly(v === true)} />
-              <Label htmlFor="lit-oa" className="cursor-pointer">
-                {t("lit.oaOnly")}
-              </Label>
-              <InfoTip text={t("lit.oaHelp")} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="lit-yf">{t("lit.yearFrom")}</Label>
-                <Input id="lit-yf" inputMode="numeric" maxLength={4} value={yearFrom} onChange={(e) => setYearFrom(e.target.value.replace(/\D/g, ""))} placeholder="2015" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="lit-yt">{t("lit.yearTo")}</Label>
-                <Input id="lit-yt" inputMode="numeric" maxLength={4} value={yearTo} onChange={(e) => setYearTo(e.target.value.replace(/\D/g, ""))} placeholder={String(new Date().getFullYear())} />
-              </div>
-            </div>
-
-            <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium">{t("lit.types")}</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                {LIT_TYPES.map((ty) => (
-                  <label key={ty} className="flex cursor-pointer items-center gap-1.5 text-sm">
-                    <Checkbox checked={types.includes(ty)} onCheckedChange={() => setTypes((l) => toggle(l, ty))} />
-                    {t(`lit.type.${ty}`)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {!fixedSources && (
-              <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">{t("lit.sources")}</legend>
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                  {LIT_SOURCES.map((s) => (
-                    <label key={s} className="flex cursor-pointer items-center gap-1.5 text-sm">
-                      <Checkbox checked={sources.includes(s)} onCheckedChange={() => setSources((l) => toggle(l, s))} />
-                      {result?.sourceStatus.find((x) => x.source === s)?.label ?? s}
-                    </label>
-                  ))}
+        {filtersOpen && (
+          <div data-testid="paper-filters" className={tool ? "max-h-[55vh] overflow-y-auto border-t bg-muted/30" : ""}>
+            <Card className={tool ? "border-0 bg-transparent shadow-none" : ""}>
+              <CardContent className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
+                {tabs && tabs.length > 0 && (
+                  <fieldset className="space-y-1.5 md:col-span-2 xl:col-span-4">
+                    <legend className="flex items-center gap-1.5 text-sm font-medium">
+                      {t("lit.sources")}
+                      <InfoTip text={t("lit.tool.sourcesHelp")} />
+                    </legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                      {tabs.map((s) => (
+                        <span key={s.id} className="flex items-center gap-1.5 text-sm">
+                          <label className={`flex items-center gap-1.5 ${s.blocked ? "text-muted-foreground" : "cursor-pointer"}`}>
+                            <Checkbox checked={active.includes(s.id)} disabled={!!s.blocked} onCheckedChange={() => flipSource(s.id)} />
+                            {s.label}
+                          </label>
+                          {s.blocked === "needs_key" && onPasteKey ? (
+                            <button type="button" className="text-xs text-primary underline" onClick={onPasteKey}>
+                              {t("lit.tab.pasteKey")}
+                            </button>
+                          ) : (
+                            s.blocked && <span className="text-xs text-muted-foreground">· {t(s.blocked === "needs_key" ? "lit.tab.needsKey" : "lit.tab.off")}</span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+                <div className="space-y-1.5">
+                  <Label>{t("lit.project")}</Label>
+                  <Select value={projectId} onValueChange={setProjectId}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>{t("lit.projectNone")}</SelectItem>
+                      {projects.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {projectStage && stage === AUTO && <p className="text-xs text-muted-foreground">{fill(t("lit.currentStage"), { stage: t(`lifecycle.stage.${projectStage}.name`) })}</p>}
                 </div>
-              </fieldset>
-            )}
-          </CardContent>
-        </Card>
+                <div className="space-y-1.5">
+                  <Label>{t("lit.stage")}</Label>
+                  <Select value={stage} onValueChange={setStage}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={AUTO}>{t("lit.stageAuto")}</SelectItem>
+                      {STAGE_IDS.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {t(`lifecycle.stage.${s}.name`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lit-yf">{t("lit.yearFrom")}</Label>
+                    <Input id="lit-yf" inputMode="numeric" maxLength={4} value={yearFrom} onChange={(e) => setYearFrom(e.target.value.replace(/\D/g, ""))} placeholder="2015" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lit-yt">{t("lit.yearTo")}</Label>
+                    <Input id="lit-yt" inputMode="numeric" maxLength={4} value={yearTo} onChange={(e) => setYearTo(e.target.value.replace(/\D/g, ""))} placeholder={String(new Date().getFullYear())} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox id="lit-oa" checked={oaOnly} onCheckedChange={(v) => setOaOnly(v === true)} />
+                  <Label htmlFor="lit-oa" className="cursor-pointer">
+                    {t("lit.oaOnly")}
+                  </Label>
+                  <InfoTip text={t("lit.oaHelp")} />
+                </div>
+                <fieldset className="space-y-1.5 md:col-span-2 xl:col-span-4">
+                  <legend className="text-sm font-medium">{t("lit.types")}</legend>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {LIT_TYPES.map((ty) => (
+                      <label key={ty} className="flex cursor-pointer items-center gap-1.5 text-sm">
+                        <Checkbox checked={types.includes(ty)} onCheckedChange={() => setTypes((l) => toggle(l, ty))} />
+                        {t(`lit.type.${ty}`)}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </form>
 
-      {error && (
-        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+      {panel}
 
-      {result && (
-        <div className="space-y-3">
-          <div className="space-y-1.5" aria-label={t("lit.sourceStatus")}>
-            <div className="flex flex-wrap gap-2">
-              {result.sourceStatus.map((s) => (
-                <Badge key={s.source} variant="outline" className={statusTone(s)} title={s.error}>
-                  {s.label}
-                  {s.ok ? `: ${fill(t("lit.sourceCount"), { n: s.count })}${s.cached ? ` (${t("lit.sourceCached")})` : ""}` : ""}
-                </Badge>
-              ))}
-            </div>
-            {result.sourceStatus
-              .filter((s) => !s.ok && s.error && s.code !== "disabled")
-              .map((s) => (
-                <p key={s.source} className="text-xs text-amber-700 dark:text-amber-400">
-                  {s.error}
-                </p>
-              ))}
-          </div>
-          {result.translatedQuery && <p className="text-sm text-muted-foreground">{fill(t("lit.translated"), { q: result.translatedQuery })}</p>}
-          <p className="text-sm font-medium">{fill(t("lit.results"), { n: result.total })}</p>
-          {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} englishQuery={result.translatedQuery} />}
-
-          {result.items.length === 0 && !loading && <p className="text-sm text-muted-foreground">{t("lit.noResults")}</p>}
-
-          <ul className="space-y-3">
-            {result.items.map((p, i) => (
-              <PaperCard
-                sourceName={sourceName}
-                key={p.key}
-                paper={p}
-                rank={(page - 1) * PAGE_SIZE + i + 1}
-                saved={!!savedIds[p.key]}
-                feedback={feedback[p.key]}
-                expanded={!!open[p.key]}
-                onToggleAbstract={() => toggleOpen(p, (page - 1) * PAGE_SIZE + i + 1)}
-                onOpenLink={(kind) => onOpenLink(p, (page - 1) * PAGE_SIZE + i + 1, kind)}
-                onFeedback={(v) => onFeedback(p, (page - 1) * PAGE_SIZE + i + 1, v)}
-                onToggleSave={() => onToggleSave(p)}
-              />
-            ))}
-          </ul>
-
-          {result.total > result.pageSize && (
-            <div className="flex items-center justify-between">
-              <Button variant="outline" disabled={loading || page <= 1} onClick={() => void run(page - 1, lastQuery)}>
-                {t("lit.prev")}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {fill(t("lit.page"), { n: page })} / {totalPages}
-              </span>
-              <Button variant="outline" disabled={loading || page >= totalPages} onClick={() => void run(page + 1, lastQuery)}>
-                {t("lit.next")}
-              </Button>
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">{t("lit.disclaimer")}</p>
-        </div>
-      )}
-
-      {!hideRecommendations && !result && !loading && rec && rec.items.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("lit.recommendTitle")}</h2>
-          {rec.basedOn && rec.basedOn.length > 0 && <p className="text-xs text-muted-foreground">{fill(t("lit.recommendBasedOn"), { topics: rec.basedOn.join("; ") })}</p>}
-          <ul className="space-y-3">
-            {rec.items.map((p, i) => (
-              <PaperCard
-                sourceName={sourceName}
-                key={p.key}
-                paper={p}
-                rank={i + 1}
-                saved={!!savedIds[p.key]}
-                feedback={feedback[p.key]}
-                expanded={!!open[p.key]}
-                onToggleAbstract={() => setOpen((o) => ({ ...o, [p.key]: !o[p.key] }))}
-                onOpenLink={() => {}}
-                onFeedback={(v) => {
-                  setFeedback((f) => ({ ...f, [p.key]: v }))
-                  trackEvent({ type: "suggestion_feedback", objectType: "paper", objectId: p.key, payload: { value: v, surface: "literature_recommend", rank: i + 1, arm: rec.arm } })
-                  toast({ title: t("lit.thanks") })
-                }}
-                onToggleSave={() => onToggleSave(p)}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-      {!hideRecommendations && !result && !loading && rec && rec.items.length === 0 && rec.reason === "no_signal" && <p className="text-sm text-muted-foreground">{t("lit.recommendEmpty")}</p>}
+      {tool ? <ScrollPage>{content}</ScrollPage> : content}
     </div>
   )
 }
 
-function PaperCard(props: {
+type PaperItemProps = {
   /** Tên hiển thị của nguồn (do máy chủ trả); không có thì dùng mã nguồn. */
   sourceName: (id: string) => string
   paper: LitPaper
@@ -447,9 +696,192 @@ function PaperCard(props: {
   expanded: boolean
   onToggleAbstract: () => void
   onOpenLink: (kind: "landing" | "oa" | "scholar") => void
+  /** Có khi bài nằm trong kho của hệ thống và mở được chi tiết ở đó. */
+  onOpenStore?: () => void
   onFeedback: (v: 1 | -1) => void
   onToggleSave: () => void
-}) {
+}
+
+/** Tiêu đề: bài trong kho mở chi tiết trong kho; bài ngoài mở trang gốc; không có gì để mở thì xổ phần thêm. */
+function PaperTitle(props: PaperItemProps) {
+  const { paper: p } = props
+  const cls = "text-left font-medium leading-snug text-primary hover:underline"
+  if (props.onOpenStore)
+    return (
+      <button type="button" className={cls} onClick={props.onOpenStore}>
+        {p.title}
+      </button>
+    )
+  if (p.url)
+    return (
+      <a href={p.url} target="_blank" rel="noopener noreferrer" className={cls} onClick={() => props.onOpenLink("landing")}>
+        {p.title}
+      </a>
+    )
+  return (
+    <button type="button" className={cls} onClick={props.onToggleAbstract}>
+      {p.title}
+    </button>
+  )
+}
+
+function PaperBadges({ paper: p, sourceName }: Pick<PaperItemProps, "paper" | "sourceName">) {
+  const { t } = useLanguage()
+  return (
+    <>
+      <Badge variant="secondary" title={p.typeInferred ? t("lit.typeGuess") : undefined}>
+        {t(`lit.type.${p.type}`)}
+        {p.typeInferred ? "*" : ""}
+      </Badge>
+      {p.isOpenAccess && (
+        <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+          <Unlock className="mr-1 h-3 w-3" aria-hidden />
+          {t("lit.openAccess")}
+        </Badge>
+      )}
+      {p.sources.map((s) => (
+        <Badge key={s} variant="outline" className={s === "store" ? "border-primary/50 text-primary" : "text-muted-foreground"}>
+          {sourceName(s)}
+        </Badge>
+      ))}
+    </>
+  )
+}
+
+function PaperLinks(props: PaperItemProps) {
+  const { paper: p } = props
+  const { t } = useLanguage()
+  return (
+    <>
+      {p.oaUrl && (
+        <a href={p.oaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline" onClick={() => props.onOpenLink("oa")}>
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          {t("lit.openFile")}
+        </a>
+      )}
+      <a
+        href={scholarTitleUrl(p.title)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
+        title={t("lit.scholarTitleHelp")}
+        onClick={() => props.onOpenLink("scholar")}
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        {t("lit.scholarTitle")}
+      </a>
+    </>
+  )
+}
+
+function PaperReasons({ reasons }: { reasons: string[] }) {
+  const { t } = useLanguage()
+  if (!reasons.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label={t("lit.why")}>
+      {reasons.map((r) => (
+        <span key={r} className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+          {r}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function PaperVotes({ feedback, onFeedback }: Pick<PaperItemProps, "feedback" | "onFeedback">) {
+  const { t } = useLanguage()
+  return (
+    <div className="flex items-center gap-1">
+      <Button type="button" size="sm" variant={feedback === 1 ? "secondary" : "ghost"} onClick={() => onFeedback(1)} aria-label={t("lit.like")} title={t("lit.like")} aria-pressed={feedback === 1}>
+        <ThumbsUp className="h-4 w-4" aria-hidden />
+      </Button>
+      <Button type="button" size="sm" variant={feedback === -1 ? "secondary" : "ghost"} onClick={() => onFeedback(-1)} aria-label={t("lit.dislike")} title={t("lit.dislike")} aria-pressed={feedback === -1}>
+        <ThumbsDown className="h-4 w-4" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+/** Dạng bảng giống kho bài báo. */
+function PaperTable({ rows }: { rows: PaperItemProps[] }) {
+  const { t } = useLanguage()
+  const iconClass = "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary"
+  return (
+    <div className="overflow-x-auto rounded-md border">
+      <table data-testid="paper-table" className="w-full text-sm">
+        <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="w-12 px-3 py-2 font-medium">#</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t("lit.tool.colTitle")}</th>
+            <th scope="col" className="hidden w-1/4 px-3 py-2 font-medium md:table-cell">{t("lit.tool.colAuthors")}</th>
+            <th scope="col" className="w-16 px-3 py-2 font-medium">{t("lit.tool.colYear")}</th>
+            <th scope="col" className="w-28 px-3 py-2 text-right font-medium">{t("lit.tool.colActions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const p = row.paper
+            const shown = p.authors.slice(0, 4).join(", ")
+            const more = p.authors.length > 4 ? ` ${fill(t("lit.authorsMore"), { n: p.authors.length - 4 })}` : ""
+            const authors = shown ? shown + more : <span className="italic text-muted-foreground">{t("lit.tool.noAuthors")}</span>
+            const link = p.url ?? p.oaUrl
+            return (
+              <Fragment key={p.key}>
+                <tr className="border-t align-top hover:bg-muted/30">
+                  <td className="px-3 py-2 tabular-nums text-muted-foreground">{row.rank}</td>
+                  <td className="space-y-1 px-3 py-2">
+                    <PaperTitle {...row} />
+                    <p className="md:hidden">{authors}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <PaperBadges paper={p} sourceName={row.sourceName} />
+                      {(p.venue || !!p.citationCount) && <span className="text-xs text-muted-foreground">{[p.venue, p.citationCount ? fill(t("lit.cites"), { n: p.citationCount }) : ""].filter(Boolean).join(" · ")}</span>}
+                    </div>
+                  </td>
+                  <td className="hidden px-3 py-2 md:table-cell">{authors}</td>
+                  <td className="px-3 py-2 tabular-nums">{p.year ?? "-"}</td>
+                  <td className="whitespace-nowrap px-2 py-1 text-right">
+                    <button type="button" className={`${iconClass} ${row.saved ? "text-primary" : ""}`} aria-pressed={row.saved} aria-label={row.saved ? t("lit.saved") : t("lit.save")} title={row.saved ? t("lit.saved") : t("lit.save")} onClick={row.onToggleSave}>
+                      {row.saved ? <BookmarkCheck className="h-4 w-4" aria-hidden /> : <Bookmark className="h-4 w-4" aria-hidden />}
+                    </button>
+                    {link && (
+                      <a className={iconClass} href={link} target="_blank" rel="noopener noreferrer" aria-label={t("lit.openLink")} title={t("lit.openLink")} onClick={() => row.onOpenLink(p.url ? "landing" : "oa")}>
+                        <ExternalLink className="h-4 w-4" aria-hidden />
+                      </a>
+                    )}
+                    <button type="button" className={iconClass} aria-expanded={row.expanded} aria-label={t("lit.tool.details")} title={t("lit.tool.details")} onClick={row.onToggleAbstract}>
+                      {row.expanded ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
+                    </button>
+                  </td>
+                </tr>
+                {row.expanded && (
+                  <tr className="bg-muted/20">
+                    <td />
+                    <td colSpan={4} className="space-y-2 px-3 pb-3 pt-1">
+                      <p className="whitespace-pre-line leading-relaxed">{p.abstract ?? t("lit.noAbstract")}</p>
+                      <PaperReasons reasons={p.reasons} />
+                      <div className="flex flex-wrap items-center gap-3">
+                        {row.onOpenStore && (
+                          <button type="button" className="inline-flex items-center gap-1 text-sm text-primary hover:underline" onClick={row.onOpenStore}>
+                            <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                            {t("lit.tool.openInStore")}
+                          </button>
+                        )}
+                        <PaperLinks {...row} />
+                        <PaperVotes feedback={row.feedback} onFeedback={row.onFeedback} />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function PaperCard(props: PaperItemProps) {
   const { paper: p, saved, feedback, expanded } = props
   const { t } = useLanguage()
   const shown = p.authors.slice(0, 4).join(", ")
@@ -460,14 +892,8 @@ function PaperCard(props: {
         <CardContent className="space-y-2 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <h3 className="text-base font-semibold leading-snug">
-                {p.url ? (
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="hover:underline" onClick={() => props.onOpenLink("landing")}>
-                    {p.title}
-                  </a>
-                ) : (
-                  p.title
-                )}
+              <h3 className="text-base leading-snug">
+                <PaperTitle {...props} />
               </h3>
               <p className="text-sm text-muted-foreground">
                 {[shown + more, p.venue, p.year].filter(Boolean).join(" · ")}
@@ -475,7 +901,7 @@ function PaperCard(props: {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <Button size="sm" variant={saved ? "secondary" : "outline"} onClick={props.onToggleSave} aria-pressed={saved}>
+              <Button type="button" size="sm" variant={saved ? "secondary" : "outline"} onClick={props.onToggleSave} aria-pressed={saved}>
                 {saved ? <BookmarkCheck className="mr-1 h-4 w-4" aria-hidden /> : <Bookmark className="mr-1 h-4 w-4" aria-hidden />}
                 {saved ? t("lit.saved") : t("lit.save")}
               </Button>
@@ -483,63 +909,18 @@ function PaperCard(props: {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary" title={p.typeInferred ? t("lit.typeGuess") : undefined}>
-              {t(`lit.type.${p.type}`)}
-              {p.typeInferred ? "*" : ""}
-            </Badge>
-            {p.isOpenAccess && (
-              <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
-                <Unlock className="mr-1 h-3 w-3" aria-hidden />
-                {t("lit.openAccess")}
-              </Badge>
-            )}
-            {p.sources.map((s) => (
-              <Badge key={s} variant="outline" className="text-muted-foreground">
-                {props.sourceName(s)}
-              </Badge>
-            ))}
-            {p.oaUrl && (
-              <a href={p.oaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline" onClick={() => props.onOpenLink("oa")}>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                {t("lit.openFile")}
-              </a>
-            )}
-            <a
-              href={scholarTitleUrl(p.title)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
-              title={t("lit.scholarTitleHelp")}
-              onClick={() => props.onOpenLink("scholar")}
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              {t("lit.scholarTitle")}
-            </a>
+            <PaperBadges paper={p} sourceName={props.sourceName} />
+            <PaperLinks {...props} />
           </div>
 
-          {p.reasons.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5" aria-label={t("lit.why")}>
-              {p.reasons.map((r) => (
-                <span key={r} className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                  {r}
-                </span>
-              ))}
-            </div>
-          )}
+          <PaperReasons reasons={p.reasons} />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button type="button" onClick={props.onToggleAbstract} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" aria-expanded={expanded}>
               {expanded ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
               {expanded ? t("lit.hideAbstract") : t("lit.showAbstract")}
             </button>
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant={feedback === 1 ? "secondary" : "ghost"} onClick={() => props.onFeedback(1)} aria-label={t("lit.like")} title={t("lit.like")} aria-pressed={feedback === 1}>
-                <ThumbsUp className="h-4 w-4" aria-hidden />
-              </Button>
-              <Button size="sm" variant={feedback === -1 ? "secondary" : "ghost"} onClick={() => props.onFeedback(-1)} aria-label={t("lit.dislike")} title={t("lit.dislike")} aria-pressed={feedback === -1}>
-                <ThumbsDown className="h-4 w-4" aria-hidden />
-              </Button>
-            </div>
+            <PaperVotes feedback={feedback} onFeedback={props.onFeedback} />
           </div>
           {expanded && <p className="whitespace-pre-line text-sm leading-relaxed">{p.abstract ?? t("lit.noAbstract")}</p>}
         </CardContent>
