@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -9,16 +9,15 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { User, Target, Plus, X } from "lucide-react"
+import { User, Target, Plus, X, CheckCircle2 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getProfile, getDepartments, patchProfile, type UserProfile, type Department } from "@/lib/api/users"
 import { useLanguage } from "@/contexts/language-context"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ResearchProfileView } from "@/components/research-profile-view"
+import { ResearchProfileView, type ResearchProfileSave } from "@/components/research-profile-view"
 
 export type ProfileTab = "personal" | "research"
 
-/** Sự kiện toàn cục để mở hộp Hồ sơ ở đúng tab (dùng từ header, banner nhắc hồ sơ…). */
+/** Sự kiện toàn cục để mở hộp Hồ sơ; "research" cuộn tới mục hồ sơ nghiên cứu (dùng từ header, banner nhắc hồ sơ…). */
 export const OPEN_PROFILE_DIALOG_EVENT = "open-profile-dialog"
 export function openProfileDialog(tab: ProfileTab = "personal") {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(OPEN_PROFILE_DIALOG_EVENT, { detail: { tab } }))
@@ -45,10 +44,15 @@ const POSITION_OPTIONS: { value: string; labelKey: string }[] = [
 export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettingsViewProps) {
   const { data: session } = useSession()
   const { t } = useLanguage()
-  const [tab, setTab] = useState<ProfileTab>(initialTab ?? "personal")
+  const researchRef = useRef<HTMLElement>(null)
+  const researchSave = useRef<ResearchProfileSave | null>(null)
+  const [researchReady, setResearchReady] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const onResearchReady = useCallback(() => setResearchReady(true), [])
+  // Cả hai phần nằm trên một trang cuộn; mở từ "Hồ sơ nghiên cứu" thì cuộn tới mục đó khi dữ liệu đã tải xong.
   useEffect(() => {
-    if (initialTab) setTab(initialTab)
-  }, [initialTab])
+    if (initialTab === "research" && researchReady) researchRef.current?.scrollIntoView({ block: "start" })
+  }, [initialTab, researchReady])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,6 +100,7 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
   const onSave = async () => {
     if (!profile) return
     setSaving(true)
+    setSaved(false)
     setError(null)
     try {
       const body: { position?: string | null; department_id?: string | null; intro?: string | null; direction?: string[] | null; full_name?: string | null } = {
@@ -111,6 +116,13 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
       setDepartmentId(res.profile.department_id ?? "")
       setIntro(res.profile.intro ?? "")
       setDirections(Array.isArray(res.profile.direction) ? res.profile.direction : [])
+      // Một nút lưu cho cả trang: còn lỗi ở phần nghiên cứu thì giữ hộp mở để không mất nội dung vừa nhập.
+      const researchError = (await researchSave.current?.()) ?? null
+      if (researchError) {
+        setError(researchError)
+        return
+      }
+      setSaved(true)
       onSaveSuccess?.()
     } catch (e) {
       setError((e as Error)?.message ?? t("profile.saveError"))
@@ -119,35 +131,17 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
     }
   }
 
-
-  const renderTabs = (personal: ReactNode) => (
-    <Tabs value={tab} onValueChange={(v) => setTab(v as ProfileTab)} className="w-full">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="personal">{t("profile.personalInfo")}</TabsTrigger>
-          <TabsTrigger value="research">{t("rprofile.title")}</TabsTrigger>
-        </TabsList>
-      </div>
-      <TabsContent value="personal" className="mt-0">{personal}</TabsContent>
-      <TabsContent value="research" className="mt-0">
-        <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
-          <ResearchProfileView embedded />
-        </div>
-      </TabsContent>
-    </Tabs>
-  )
-
   if (loading) {
-    return renderTabs(
-      <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    return (
+      <div className="p-4 sm:p-6 lg:p-8">
         <p className="text-muted-foreground text-center py-8">{t("profile.loading")}</p>
       </div>
     )
   }
 
   if (error && !profile) {
-    return renderTabs(
-      <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    return (
+      <div className="p-4 sm:p-6 lg:p-8">
         <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-red-800 dark:text-red-200">
           {error}
         </div>
@@ -155,8 +149,8 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
     )
   }
 
-  return renderTabs(
-    <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto">
+  return (
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-4 mb-8">
           <Avatar className="w-20 h-20">
@@ -176,12 +170,6 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
             </p>
           </div>
         </div>
-
-        {error && (
-          <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-3 text-red-800 dark:text-red-200 text-sm">
-            {error}
-          </div>
-        )}
 
         <div className="space-y-6">
           <Card>
@@ -299,7 +287,25 @@ export function ProfileSettingsView({ onSaveSuccess, initialTab }: ProfileSettin
           </Card>
         </div>
 
-        <div className="flex justify-end">
+        <section ref={researchRef} aria-labelledby="research-profile-heading" className="space-y-4 border-t pt-6">
+          <h2 id="research-profile-heading" className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            {t("rprofile.title")}
+          </h2>
+          <ResearchProfileView embedded saveRef={researchSave} onReady={onResearchReady} />
+        </section>
+
+        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-1 py-3">
+          {error && (
+            <p role="alert" className="mr-auto text-sm text-red-700 dark:text-red-300">
+              {error}
+            </p>
+          )}
+          {saved && !error && (
+            <span className="mr-auto flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
+              {t("rprofile.saved")}
+            </span>
+          )}
           <Button className="bg-brand hover:bg-brand/90" onClick={onSave} disabled={saving}>
             {saving ? t("profile.saving") : t("profile.saveChanges")}
           </Button>

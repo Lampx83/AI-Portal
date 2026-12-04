@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from "react"
 import Link from "next/link"
 import { CheckCircle2, Lock, Loader2 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -206,7 +206,18 @@ function FieldInput({
   )
 }
 
-export function ResearchProfileView({ embedded = false }: { embedded?: boolean } = {}) {
+/** Lưu phần tự khai đang sửa dở; trả về thông báo lỗi, hoặc null khi lưu được (hay không có gì để lưu). */
+export type ResearchProfileSave = () => Promise<string | null>
+
+type ResearchProfileViewProps = {
+  /** Nằm trong trang Hồ sơ: ẩn tiêu đề và nút lưu riêng, trang cha lưu qua saveRef. */
+  embedded?: boolean
+  saveRef?: MutableRefObject<ResearchProfileSave | null>
+  /** Gọi một lần khi dữ liệu đã tải xong (thành công hay lỗi). */
+  onReady?: () => void
+}
+
+export function ResearchProfileView({ embedded = false, saveRef, onReady }: ResearchProfileViewProps = {}) {
   const { t, locale } = useLanguage()
   const pick = useCallback((vi: string, en: string) => (locale === "vi" ? vi : en), [locale])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -251,8 +262,12 @@ export function ResearchProfileView({ embedded = false }: { embedded?: boolean }
     setDraft((d) => ({ ...d, [id]: v }))
   }
 
-  const onSave = async () => {
-    if (!profile || dirtyIds.length === 0) return
+  useEffect(() => {
+    if (!loading) onReady?.()
+  }, [loading, onReady])
+
+  const onSave = async (): Promise<string | null> => {
+    if (!profile || dirtyIds.length === 0) return null
     setSaving(true)
     setError(null)
     try {
@@ -266,12 +281,16 @@ export function ResearchProfileView({ embedded = false }: { embedded?: boolean }
       setProfile(next)
       setDraft(toDraft(next.declared))
       setSaved(true)
+      return null
     } catch (e) {
-      setError((e as Error)?.message || t("rprofile.saveError"))
+      const message = (e as Error)?.message || t("rprofile.saveError")
+      setError(message)
+      return message
     } finally {
       setSaving(false)
     }
   }
+  if (saveRef) saveRef.current = onSave
 
   if (loading) {
     return (
@@ -354,7 +373,7 @@ export function ResearchProfileView({ embedded = false }: { embedded?: boolean }
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={embedded ? "hidden" : "flex flex-wrap items-center gap-3"}>
         <Button onClick={() => void onSave()} disabled={saving || dirtyIds.length === 0}>
           {saving ? t("rprofile.saving") : t("rprofile.save")}
         </Button>
