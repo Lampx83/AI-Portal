@@ -189,6 +189,8 @@ export function LiteratureSearchView({
     if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, arm: result?.arm } })
   }
 
+  const sourceName = (id: string) => result?.sourceStatus.find((x) => x.source === id)?.label ?? id
+
   const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
     trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
 
@@ -371,6 +373,7 @@ export function LiteratureSearchView({
           <ul className="space-y-3">
             {result.items.map((p, i) => (
               <PaperCard
+                sourceName={sourceName}
                 key={p.key}
                 paper={p}
                 rank={(page - 1) * PAGE_SIZE + i + 1}
@@ -409,6 +412,7 @@ export function LiteratureSearchView({
           <ul className="space-y-3">
             {rec.items.map((p, i) => (
               <PaperCard
+                sourceName={sourceName}
                 key={p.key}
                 paper={p}
                 rank={i + 1}
@@ -434,6 +438,8 @@ export function LiteratureSearchView({
 }
 
 function PaperCard(props: {
+  /** Tên hiển thị của nguồn (do máy chủ trả); không có thì dùng mã nguồn. */
+  sourceName: (id: string) => string
   paper: LitPaper
   rank: number
   saved: boolean
@@ -489,7 +495,7 @@ function PaperCard(props: {
             )}
             {p.sources.map((s) => (
               <Badge key={s} variant="outline" className="text-muted-foreground">
-                {s}
+                {props.sourceName(s)}
               </Badge>
             ))}
             {p.oaUrl && (

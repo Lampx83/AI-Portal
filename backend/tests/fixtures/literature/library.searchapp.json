@@ -1,0 +1,14 @@
+{
+  "query": "java",
+  "total": 6,
+  "returned": 6,
+  "results": [
+    { "_source_id": "1_a", "_source_name": "Sách tiếng Việt", "_category": "Sách in", "Nhan đề": "Lập trình Java cơ bản / Nguyễn Văn A", "Tác giả": "Nguyễn, Văn A", "Xuất bản": "Hà Nội : Đại học quốc gia, 2021", "Barcode": "VV001;\"VV002\"", "Ghi chú": "ghi chú nội bộ" },
+    { "_source_id": "1_a", "_source_name": "Sách tiếng Việt", "_category": "Sách in", "Nhan đề": "Java nâng cao", "Năm XB": "2012" },
+    { "_source_id": "1_a", "_source_name": "Sách tiếng Việt", "_category": "Sách in", "Nhan đề": "Java thực hành", "Năm XB": "2019" },
+    { "_source_id": "5_b", "_source_name": "ProQuest Ebook Central", "_category": "Ebook / CSDL", "Nhan đề": "Java Programming", "Tác giả": "Farrell, Joyce", "Năm XB": "2022", "Link": "https://ebook.example.test/docDetail?docID=1" },
+    { "_source_id": "9_c", "_source_name": "Luận án (thư viện số)", "_category": "Luận án", "Nhan đề": "Một luận án mẫu", "Tác giả": "Trần, Thị B||Lê, Văn C", "Năm XB": "2020", "Link": "https://dlib.example.test/handle/1", "Tóm tắt": "Tóm tắt mẫu." },
+    { "_source_id": "12_d", "_source_name": "OER (thư viện số)", "_category": "Học liệu mở (OER)", "Nhan đề": "Programming with Java", "Năm XB": "2025", "Link": "https://oer.example.test/java" },
+    { "_source_id": "12_d", "_source_name": "OER (thư viện số)", "_category": "Học liệu mở (OER)", "Năm XB": "2025" }
+  ]
+}
