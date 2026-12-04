@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { BookOpen, ChevronDown, ChevronUp, ExternalLink, LayoutGrid, List, Loader2, Search, SlidersHorizontal, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck, Unlock, Network } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +38,7 @@ import {
   type StorePage,
 } from "@/lib/api/literature"
 import { trackEvent } from "@/lib/events"
+import { createReadTimer } from "@/lib/read-time"
 import { externalSearchLinks, scholarTitleUrl } from "@/lib/literature-external"
 import { BIBLIOMAP_IMPORT_KEY, BIBLIOMAP_TOOL_ALIAS, buildBibliomapImport } from "@/lib/bibliomap-handoff"
 import { activeFilterCount, allSourcesFailed, answeredSources, onlySource, parseResultView, type ResultView } from "@/lib/literature-view"
@@ -314,7 +316,7 @@ export function LiteratureSearchView({
   const toggleOpen = (p: LitPaper, rank: number) => {
     const next = !open[p.key]
     setOpen((o) => ({ ...o, [p.key]: next }))
-    if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, arm: result?.arm } })
+    if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { title: p.title, query: lastQuery, rank, arm: result?.arm } })
   }
 
   const sourceName = (id: string) => tabs?.find((x) => x.id === id)?.label ?? result?.sourceStatus.find((x) => x.source === id)?.label ?? id
@@ -336,7 +338,7 @@ export function LiteratureSearchView({
   }
 
   const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
-    trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
+    trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { title: p.title, query: lastQuery, rank, kind, arm: result?.arm } })
 
   const openStore = onOpenStore
     ? (p: LitPaper, rank: number) => {
@@ -429,6 +431,27 @@ export function LiteratureSearchView({
     return { ...p, reasons: [fill(t(`lit.because.${p.because.kind}`), { label }), ...p.reasons] }
   })
   const showRec = recOpen ?? !storeTab
+
+  // Thời gian đọc tóm tắt đang hiện trên màn hình. Máy chủ bỏ qua khách và người đã tắt theo dõi.
+  const readTimer = useRef<ReturnType<typeof createReadTimer> | null>(null)
+  if (!readTimer.current) {
+    readTimer.current = createReadTimer((key, seconds, title) => trackEvent({ type: "read_time", objectType: "paper", objectId: key, payload: { seconds, title } }))
+  }
+  useEffect(() => {
+    const timer = readTimer.current!
+    const onVisibility = () => (document.visibilityState === "hidden" ? timer.pause() : timer.resume())
+    // Pha capture: chạy trước bộ đẩy sự kiện lúc ẩn trang, để lượt đọc đang dở kịp vào lô gửi đi.
+    document.addEventListener("visibilitychange", onVisibility, true)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility, true)
+      timer.stop()
+    }
+  }, [])
+  useEffect(() => {
+    if (document.visibilityState === "hidden") return
+    const shown = result ? result.items : [...(showRec ? recItems : []), ...(store?.items ?? [])]
+    readTimer.current!.sync(shown.filter((p) => open[p.key]).map((p) => ({ key: p.key, title: p.title })))
+  })
   const viewButton = (v: ResultView, Icon: typeof List, label: string) => (
     <button
       type="button"
@@ -508,7 +531,12 @@ export function LiteratureSearchView({
           </button>
           {showRec && (
             <>
-              <p className="text-xs text-muted-foreground">{t("lit.recommendSources")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("lit.recommendSources")}{" "}
+                <Link href="/privacy-data#levels" className="underline underline-offset-2">
+                  {t("lit.recommendManage")}
+                </Link>
+              </p>
               <ul className={tool ? "grid gap-3 xl:grid-cols-2" : "space-y-3"}>
                 {recItems.map((p, i) => (
                   <PaperCard

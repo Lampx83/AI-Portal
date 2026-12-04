@@ -14,8 +14,10 @@ import {
   deleteInterest,
   listInterests,
   refreshInterests,
+  priorityOf,
   updateInterest,
   type Interest,
+  type InterestPriority,
 } from "@/lib/api/interests"
 
 /** «Sở thích của tôi»: xem, xác nhận, bỏ, sửa nhãn, thêm; hiện lý do hệ thống suy luận. */
@@ -144,7 +146,27 @@ export function InterestsView() {
                 {it.source === "inferred" && it.status === "confirmed" && <Badge variant="outline">{t("pdata.interests.confirmed")}</Badge>}
               </div>
             )}
-            {!isEditing && (
+            {!isEditing && mode === "mine" && (
+              <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                {t("pdata.interests.priority")}
+                <select
+                  className="rounded-md border bg-background px-2 py-1 text-xs text-foreground"
+                  value={priorityOf(it.weight)}
+                  disabled={busy === it.id}
+                  onChange={(e) => {
+                    const priority = e.target.value as InterestPriority
+                    void act(it.id, async () => replace(await updateInterest(it.id, { priority })))
+                  }}
+                >
+                  {(["high", "medium", "low"] as const).map((p) => (
+                    <option key={p} value={p}>
+                      {t(`pdata.interests.priority.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!isEditing && mode !== "mine" && (
               <div className="mt-2 flex items-center gap-2" aria-label={t("pdata.interests.weight")}>
                 <div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(Math.max(0, Math.min(1, it.weight)) * 100)}%` }} />

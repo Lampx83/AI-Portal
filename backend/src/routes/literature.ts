@@ -20,6 +20,7 @@ import { getPersonalContextForSearch } from "../lib/literature/context"
 import { breakerSnapshot } from "../lib/literature/circuit"
 import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
+import { applyLevelsToRecommendInput } from "../lib/personalization/levels"
 import { buildSignals, mergeRecommendations, pickQueries, type Because, type Recommended } from "../lib/literature/recommend"
 import { loadRecommendInput } from "../lib/literature/recommend-signals"
 import { ALL_SOURCES } from "../lib/literature/sources"
@@ -192,7 +193,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (arm === "control") return res.json({ items: [], arm, reason: "control" })
 
     const { input, exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
-    const queries = pickQueries(buildSignals(input))
+    const queries = pickQueries(buildSignals(applyLevelsToRecommendInput(input, ctxRes.levels)))
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.

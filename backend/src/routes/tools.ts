@@ -6,6 +6,8 @@ import multer from "multer"
 import AdmZip from "adm-zip"
 import { getToolConfigs, getToolByAlias, getAllTools, invalidateToolManifestCache } from "../lib/tools"
 import { recordToolOpen } from "../lib/tool-usage"
+import { getCaller } from "../lib/chat/access"
+import { recordEvent } from "../lib/events/record"
 import { getToken } from "next-auth/jwt"
 import { GUEST_USER_ID } from "../lib/chat/constants"
 import { getSetting, getBootstrapEnv } from "../lib/settings"
@@ -229,6 +231,10 @@ router.post("/:alias/opened", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Invalid alias" })
     }
     await recordToolOpen(alias)
+    // Lịch sử công cụ đã dùng (mức 3). recordEvent bỏ qua khách và người đã tắt theo dõi.
+    void getCaller(req)
+      .then((c) => recordEvent({ userId: c.id, type: "tool_open", objectType: "tool", objectId: alias.slice(0, 80) }))
+      .catch(() => {})
     res.status(204).send()
   } catch (error: unknown) {
     console.error(`POST /api/tools/${req.params.alias}/opened error:`, error)

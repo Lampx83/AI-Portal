@@ -132,7 +132,8 @@ export function buildSignals(input: RecommendInput): Signal[] {
     if (age <= ACTIVE_WINDOW_DAYS) add("saved", p.title, p.title, 0.4 + 0.3 * 0.5 ** (age / 60))
   }
   // Sở thích suy luận chưa được xác nhận nhẹ hơn hẳn: đó là phỏng đoán từ chính hành vi ở trên.
-  for (const i of input.interests) add("interest", i.label, i.label, i.source === "declared" ? 0.75 : 0.35)
+  // Chủ đề tự khai nặng theo mức độ quan tâm người dùng đặt (trọng số 0,3 / 0,8 / 1).
+  for (const i of input.interests) add("interest", i.label, i.label, i.source === "declared" ? 0.15 + 0.7 * Math.max(0, Math.min(1, i.weight)) : 0.35)
   for (const m of input.maps) {
     if (ageDays(m.updatedAt, now) <= ACTIVE_WINDOW_DAYS) add("map", m.topic, m.topic, 0.5)
   }

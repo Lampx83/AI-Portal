@@ -241,6 +241,16 @@ export const CATALOG_FIELDS: CatalogField[] = [
     helpEn: "Separate with commas, e.g. green finance, adaptive learning, spatial econometrics.",
   },
   {
+    id: "study_objects",
+    section: "interests",
+    type: "text",
+    maxLength: 300,
+    labelVi: "Đối tượng bạn muốn nghiên cứu",
+    labelEn: "Who or what you want to study",
+    helpVi: "Ví dụ: sinh viên, doanh nghiệp nhỏ và vừa, người tiêu dùng trẻ.",
+    helpEn: "For example: students, small and medium firms, young consumers.",
+  },
+  {
     id: "orientation",
     section: "interests",
     type: "single",

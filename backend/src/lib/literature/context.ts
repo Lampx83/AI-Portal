@@ -5,6 +5,7 @@
  * và cài đặt người dùng. Mọi truy vấn phụ bọc try/catch để không bao giờ làm hỏng tra cứu.
  */
 import { query } from "../db"
+import { applyLevelsToProfile, ALL_LEVELS_ON, levelSwitches, type LevelSwitches } from "../personalization/levels"
 import { computeCurrentStage, normalizeLifecycle } from "../project-lifecycle"
 import { getResearchProfile, profileToPersonalFields } from "../profile"
 import { getInterestsForContext } from "../interests/store"
@@ -18,6 +19,8 @@ export interface SearchContextResult {
   targetVenue?: string
   /** Người dùng đã tắt cá nhân hoá trong cài đặt (settings_json.ai.personalization = false). */
   personalizationOff: boolean
+  /** Bốn mức dữ liệu người dùng cho phép dùng. */
+  levels: LevelSwitches
 }
 
 export function stageFromLifecycle(lifecycle: unknown): StageId | undefined {
@@ -52,6 +55,7 @@ export async function getPersonalContextForSearch(
 ): Promise<SearchContextResult> {
   const ctx: PersonalContext = { userId, role: "unknown", interests: [], projectKeywords: [], languages: [], experience: {}, stage: opts.stage }
   let personalizationOff = false
+  let levels = ALL_LEVELS_ON
 
   // Cài đặt người dùng: ngôn ngữ giao diện (dự phòng) + công tắc cá nhân hoá
   let uiLang = ""
@@ -59,6 +63,7 @@ export async function getPersonalContextForSearch(
     const r = await query<{ settings_json: any }>(`SELECT settings_json FROM ai_portal.users WHERE id = $1::uuid LIMIT 1`, [userId])
     const s = r.rows[0]?.settings_json ?? {}
     if (s?.ai?.personalization === false) personalizationOff = true
+    levels = levelSwitches(s)
     uiLang = typeof s?.language === "string" ? s.language.slice(0, 2) : ""
   } catch {
     /* bỏ qua */
@@ -69,7 +74,7 @@ export async function getPersonalContextForSearch(
   try {
     const profile = await getResearchProfile(userId)
     if (profile) {
-      const f = profileToPersonalFields(profile)
+      const f = profileToPersonalFields(applyLevelsToProfile(profile, levels))
       ctx.role = f.role === "lecturer" || f.role === "student" ? f.role : "unknown"
       ctx.unit = f.unit
       ctx.level = f.level
@@ -85,7 +90,8 @@ export async function getPersonalContextForSearch(
   // Sở thích (mảng E): bỏ rejected, ưu tiên confirmed; tôn trọng việc người dùng tắt theo dõi hành vi.
   // Gộp thêm sở thích tự khai trong hồ sơ, khử trùng theo khoá.
   try {
-    const stored = await getInterestsForContext(userId, 20)
+    // Sở thích tự khai hoặc đã xác nhận thuộc mức 2; chủ đề suy luận đã tự lọc theo công tắc theo dõi (mức 3).
+    const stored = (await getInterestsForContext(userId, 20)).filter((i) => levels.profile || i.source !== "declared")
     const seen = new Set(stored.map((i) => i.key))
     ctx.interests = [...stored, ...declaredInterestItems.filter((i) => !seen.has(i.key))].slice(0, 25)
   } catch {
@@ -93,8 +99,8 @@ export async function getPersonalContextForSearch(
   }
 
   // Dự án: nếu nơi gọi đã kiểm quyền và đưa sẵn hàng dự án thì dùng, ngược lại đọc theo id (nơi gọi PHẢI đã kiểm quyền)
-  let proj = opts.projectRow ?? null
-  if (!proj && opts.projectId) {
+  let proj = levels.project ? (opts.projectRow ?? null) : null
+  if (!proj && levels.project && opts.projectId) {
     try {
       const r = await query(`SELECT lifecycle, research_context, tags FROM ai_portal.projects WHERE id = $1::uuid`, [opts.projectId])
       proj = (r.rows[0] as typeof proj) ?? null
@@ -113,5 +119,5 @@ export async function getPersonalContextForSearch(
     if (!ctx.stage) ctx.stage = stageFromLifecycle(proj.lifecycle)
   }
 
-  return { ctx, projectQuestion, targetVenue, personalizationOff }
+  return { ctx, projectQuestion, targetVenue, personalizationOff, levels }
 }
