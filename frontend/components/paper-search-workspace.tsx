@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { ArrowLeft, Database, KeyRound } from "lucide-react"
+import { ArrowLeft, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LiteratureSearchView } from "@/components/literature-search-view"
 import { PaperKeysPanel } from "@/components/paper-keys-panel"
@@ -15,7 +15,7 @@ import { paperToolHref, parsePaperView, sourceTabs, type SourceTab } from "@/lib
 
 /**
  * Công cụ tra cứu bài báo: một ô tìm chung cho kho của hệ thống và các nguồn ngoài. Kho (app nhúng, là `children`)
- * mở ở màn riêng để duyệt, quản lý và xem chi tiết. Cả hai được giữ nguyên khi chuyển qua lại nên không mất kết quả.
+ * mở ở màn riêng khi bấm tên một bài của kho (xem chi tiết, quản lý). Cả hai được giữ nguyên khi chuyển qua lại nên không mất kết quả.
  * Chưa đăng nhập thì chỉ dùng được kho. `enabled = false` (công cụ khác) thì chỉ hiện app.
  */
 export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, children }: { enabled: boolean; projectId?: string; isAdmin?: boolean; children: React.ReactNode }) {
@@ -68,8 +68,8 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
     return () => clearTimeout(timer)
   }, [showStore, pending])
 
-  const openStore = (storeId?: string) => {
-    if (storeId) setPending(Number(storeId))
+  const openStore = (storeId: string) => {
+    setPending(Number(storeId))
     router.push(paperToolHref("store"), { scroll: false })
   }
 
@@ -106,19 +106,11 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
               onPasteKey={isAdmin ? () => setKeysOpen(true) : undefined}
               panel={isAdmin && keysOpen ? <PaperKeysPanel onChanged={() => setVersion((v) => v + 1)} /> : null}
               toolbarEnd={
-                <>
-                  {store && (
-                    <Button type="button" variant="outline" className="h-9 gap-1.5 px-2.5" aria-label={t("lit.tool.browse").replace("{name}", store.label)} title={t("lit.tool.browse").replace("{name}", store.label)} onClick={() => openStore()}>
-                      <Database className="h-4 w-4" aria-hidden />
-                      <span className="hidden lg:inline">{t("lit.tool.browse").replace("{name}", store.label)}</span>
-                    </Button>
-                  )}
-                  {isAdmin && (
-                    <Button type="button" variant={keysOpen ? "secondary" : "ghost"} size="icon" className="h-9 w-9" aria-expanded={keysOpen} aria-label={t("lit.tab.keys")} title={t("lit.tab.keys")} onClick={() => setKeysOpen((v) => !v)}>
-                      <KeyRound className="h-4 w-4" aria-hidden />
-                    </Button>
-                  )}
-                </>
+                isAdmin ? (
+                  <Button type="button" variant={keysOpen ? "secondary" : "ghost"} size="icon" className="h-9 w-9" aria-expanded={keysOpen} aria-label={t("lit.tab.keys")} title={t("lit.tab.keys")} onClick={() => setKeysOpen((v) => !v)}>
+                    <KeyRound className="h-4 w-4" aria-hidden />
+                  </Button>
+                ) : null
               }
             />
           )}
