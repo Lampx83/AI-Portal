@@ -10,6 +10,7 @@ import { useActiveProject } from "@/contexts/active-project-context"
 import { API_CONFIG } from "@/lib/config"
 import { FloatingChatWidget } from "@/components/floating-chat-widget"
 import { ToolRatingButton } from "@/components/tool-rating-button"
+import { PaperSourceSwitch } from "@/components/paper-source-switch"
 
 /** Get basePath at runtime from pathname (e.g. /base-path/tools/datium → /base-path) when build does not set NEXT_PUBLIC_BASE_PATH. */
 function getRuntimeBasePath(pathname: string): string {
@@ -304,6 +305,11 @@ export default function ToolPage() {
             if (el && !iframeShownAtRef.current) iframeShownAtRef.current = Date.now()
           }}
         >
+          {alias === "paperfinder" && (
+            <div className="shrink-0 border-b bg-background px-4 py-2">
+              <PaperSourceSwitch current="library" />
+            </div>
+          )}
           <iframe
             ref={iframeRef}
             src={embedSrc}

@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { LiteratureSearchView } from "@/components/literature-search-view"
+import { PaperSourceSwitch } from "@/components/paper-source-switch"
 import { useLanguage } from "@/contexts/language-context"
 
 function LiteratureGate() {
@@ -23,7 +24,8 @@ function LiteratureGate() {
     )
   }
   return (
-    <div className="container max-w-5xl py-6">
+    <div className="container max-w-5xl space-y-4 py-6">
+      <PaperSourceSwitch current="external" />
       <LiteratureSearchView />
     </div>
   )
