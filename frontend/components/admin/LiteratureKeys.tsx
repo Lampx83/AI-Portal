@@ -53,6 +53,7 @@ export function LiteratureKeys({ sources, onSaved }: { sources: AdminSourceInfo[
           >
             <Label htmlFor={`lit-key-${key}`}>
               {s.label} <code className="text-xs text-muted-foreground">{key}</code>
+              {s.turnedOff && <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">{t("lit.admin.turnedOff")}</span>}
             </Label>
             <Input
               id={`lit-key-${key}`}

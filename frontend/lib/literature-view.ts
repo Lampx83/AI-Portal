@@ -28,3 +28,9 @@ export function onlySource<T extends string>(active: readonly T[], current: T | 
   if (clicked === current) return null
   return active.find((x) => x === clicked) ?? current
 }
+
+/** Chỉ nguồn trả lời được mới lên thanh kết quả; nguồn lỗi hay quá chậm thì ẩn đi cho đỡ vướng. */
+export const answeredSources = <T extends { ok: boolean }>(statuses: readonly T[]): T[] => statuses.filter((s) => s.ok)
+
+/** Không nguồn nào trả lời thì «không có kết quả» sẽ gây hiểu nhầm: cần nói là tra cứu không được. */
+export const allSourcesFailed = (statuses: readonly { ok: boolean }[]): boolean => statuses.length > 0 && statuses.every((s) => !s.ok)

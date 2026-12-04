@@ -14,7 +14,9 @@ import { getCorsOrigin } from "./lib/settings"
 import { resetPool, closePool } from "./lib/db"
 import { createAiRateLimiters, createBodyParsers } from "./lib/ai-guard"
 import { sandboxGate } from "./lib/sandbox"
+import { relaxConnectAttempts } from "./lib/net-patience"
 
+relaxConnectAttempts()
 const PORT = Number(getBootstrapEnv("PORT", "3001"))
 const app = express()
 

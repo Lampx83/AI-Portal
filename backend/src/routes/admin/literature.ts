@@ -7,6 +7,7 @@ import { Router, Request, Response } from "express"
 import { adminOnly } from "./middleware"
 import { cacheStats } from "../../lib/literature/cache"
 import { breakerSnapshot } from "../../lib/literature/circuit"
+import { disabledSourceIds } from "../../lib/literature/disabled"
 import { friendlyError, SourceError } from "../../lib/literature/http"
 import { ALL_SOURCES, getSource } from "../../lib/literature/sources"
 import { isLitSourceId } from "../../lib/literature/types"
@@ -16,6 +17,7 @@ const TEST_QUERY = "learning analytics"
 
 router.get("/status", adminOnly, async (_req: Request, res: Response) => {
   const stats = await cacheStats()
+  const turnedOff = disabledSourceIds()
   res.json({
     sources: ALL_SOURCES.map((s) => {
       const br = breakerSnapshot(s.id)
@@ -25,6 +27,7 @@ router.get("/status", adminOnly, async (_req: Request, res: Response) => {
         requiresKey: s.requiresKey,
         configured: s.isConfigured(),
         settingKeys: s.settingKeys,
+        turnedOff: turnedOff.has(s.id),
         paused: br.open,
         pausedReason: br.reason ?? null,
         retryInSeconds: Math.ceil(br.retryInMs / 1000),
