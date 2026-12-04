@@ -491,6 +491,10 @@ export function ProjectLifecyclePanel({ value, onChange, readOnly = false, onOpe
                   value={newItem}
                   maxLength={MAX_CHECKLIST_TEXT}
                   onChange={(e) => setNewItem(e.target.value)}
+                  onBlur={() => {
+                    addChecklistItem(newItem)
+                    setNewItem("")
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault()

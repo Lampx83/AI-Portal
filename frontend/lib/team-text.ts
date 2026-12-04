@@ -81,7 +81,7 @@ const VI = {
   "guide.setupRhythm": "Nhịp làm việc hằng tuần",
   "guide.close": "Đóng",
   "readOnly.viewer": "Bạn có quyền Xem: không sửa được dự án này.",
-  "readOnly.editor": "Bạn có quyền Biên tập: cập nhật vòng đời, tải tệp. Thông tin dự án và thành viên do chủ dự án quản lý.",
+  "readOnly.editor": "Bạn có quyền Biên tập: cập nhật vòng đời, bối cảnh nghiên cứu, tải tệp. Thông tin dự án và thành viên do chủ dự án quản lý.",
 } as const
 
 const EN: Record<keyof typeof VI, string> = {
@@ -162,7 +162,7 @@ const EN: Record<keyof typeof VI, string> = {
   "guide.setupRhythm": "Weekly rhythm",
   "guide.close": "Close",
   "readOnly.viewer": "You have View access: this project is read-only for you.",
-  "readOnly.editor": "You have Editor access: update the lifecycle and upload files. Project info and members are managed by the owner.",
+  "readOnly.editor": "You have Editor access: update the lifecycle and research context, and upload files. Project info and members are managed by the owner.",
 }
 
 export type TeamKey = keyof typeof VI

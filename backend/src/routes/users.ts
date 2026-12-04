@@ -2,15 +2,15 @@
 import { Router, Request, Response } from "express"
 import { adminOnly } from "./admin/middleware"
 import { getToken } from "next-auth/jwt"
-import { query } from "../lib/db"
+import { query, withTransaction } from "../lib/db"
 import multer from "multer"
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3"
 import { Readable } from "stream"
 import crypto from "crypto"
 import { getSetting, getBootstrapEnv } from "../lib/settings"
 import { GUEST_USER_ID } from "../lib/chat/constants"
-import { ensureProjectLifecycleColumn, parseLifecycleInput, LifecycleValidationError, normalizeLifecycle, diffLifecycle, LIFECYCLE_STAGES } from "../lib/project-lifecycle"
-import { ensureResearchContextColumn, parseResearchContextInput, ResearchContextValidationError } from "../lib/project-context"
+import { ensureProjectLifecycleColumn, parseLifecycleInput, mergeLifecycle, LifecycleValidationError, normalizeLifecycle, diffLifecycle, LIFECYCLE_STAGES } from "../lib/project-lifecycle"
+import { ensureResearchContextColumn, parseResearchContextInput, parseResearchContextPatch, ResearchContextValidationError } from "../lib/project-context"
 import {
   ensureProjectTeamwork, getProjectAccess, canEditContent, parseMembersInput, memberEmailsOf, memberRolesOf, roleOf, normEmail,
   cleanFolder, cleanFileName, fixUploadName, logProjectActivity, MAX_FILE_BYTES, MAX_FILES_PER_PROJECT,
@@ -852,13 +852,15 @@ router.get("/projects/:id/activity", async (req: Request, res: Response) => {
  *   Chủ: mọi trường (name, description, members/team_members, file_keys, tags, icon, lifecycle).
  *   Biên tập: chỉ lifecycle (trạng thái giai đoạn, ghi chú, hạn, checklist, giao việc).
  *   Xem: không được sửa.
+ * Tự lưu: `research_context_patch` chỉ đổi các trường được gửi; `lifecycle_base` (bản người dùng mở ra) khiến server
+ * gộp thay đổi vào bản đang lưu thay vì đè — hai thành viên sửa cùng lúc không mất phần của nhau.
  */
 router.patch("/projects/:id", async (req: Request, res: Response) => {
   try {
     const userId = await getCurrentUserId(req)
     if (!userId) return res.status(401).json({ error: "Chưa đăng nhập" })
     const id = paramStr(req.params.id)
-    const { name, description, file_keys, tags, icon, lifecycle, research_context } = req.body
+    const { name, description, file_keys, tags, icon, lifecycle, lifecycle_base, research_context, research_context_patch } = req.body
     await ensureProjectLifecycleColumn()
     await ensureResearchContextColumn()
     const actorEmail = normEmail(await getCurrentUserEmail(req))
@@ -870,7 +872,6 @@ router.patch("/projects/:id", async (req: Request, res: Response) => {
     if (!isOwner && (name !== undefined || description !== undefined || wantsMembers || file_keys !== undefined || tags !== undefined || icon !== undefined)) {
       return res.status(403).json({ error: "Chỉ chủ dự án được sửa thông tin, thành viên và danh sách tệp. Biên tập viên được cập nhật vòng đời và tải tệp." })
     }
-    const ownerRow = { rows: [acc.row] }
     const prevTeam = memberEmailsOf(acc.row)
     const prevRoles = memberRolesOf(acc.row)
     const projectName = String(acc.row.name ?? "")
@@ -909,43 +910,62 @@ router.patch("/projects/:id", async (req: Request, res: Response) => {
     if (tags !== undefined) { updates.push(`tags = $${idx++}::text[]`); values.push(Array.isArray(tags) ? tags.map((t: unknown) => String(t).trim()).filter(Boolean) : []) }
     if (icon !== undefined) { updates.push(`icon = $${idx++}`); values.push(typeof icon === "string" && icon.trim() ? icon.trim() : "FolderKanban") }
     let changes: ReturnType<typeof diffLifecycle> = []
-    if (lifecycle !== undefined) {
-      if (lifecycle === null) {
-        if (!isOwner) return res.status(403).json({ error: "Chỉ chủ dự án được xoá toàn bộ vòng đời." })
-        updates.push(`lifecycle = NULL`)
-      } else {
-        try {
-          const parsed = parseLifecycleInput(lifecycle, (ownerRow.rows[0] as { lifecycle?: unknown }).lifecycle, {
-            actorEmail: actorEmail || null,
-            assignableEmails: new Set([ownerEmail, ...membersAfter].filter(Boolean)),
-          })
-          changes = diffLifecycle((ownerRow.rows[0] as { lifecycle?: unknown }).lifecycle, parsed)
-          updates.push(`lifecycle = $${idx++}::jsonb`)
-          values.push(JSON.stringify(parsed))
-        } catch (e) {
-          if (e instanceof LifecycleValidationError) return res.status(400).json({ error: e.message })
-          throw e
-        }
+    const mergingLifecycle = lifecycle !== undefined && lifecycle !== null
+    if (lifecycle === null) {
+      if (!isOwner) return res.status(403).json({ error: "Chỉ chủ dự án được xoá toàn bộ vòng đời." })
+      updates.push(`lifecycle = NULL`)
+    } else if (mergingLifecycle) {
+      try {
+        parseLifecycleInput(lifecycle) // kiểm tra cấu trúc đầu vào trước khi gộp
+      } catch (e) {
+        if (e instanceof LifecycleValidationError) return res.status(400).json({ error: e.message })
+        throw e
       }
     }
     // Bối cảnh nghiên cứu: chủ và biên tập viên được sửa (là nội dung nghiên cứu, như vòng đời).
     // Gửi object = thay toàn bộ bối cảnh; null hoặc object rỗng = xoá.
-    if (research_context !== undefined) {
-      try {
+    try {
+      if (research_context !== undefined) {
         const rc = parseResearchContextInput(research_context)
         if (rc === null) updates.push(`research_context = NULL`)
         else {
           updates.push(`research_context = $${idx++}::jsonb`)
           values.push(JSON.stringify(rc))
         }
-      } catch (e) {
-        if (e instanceof ResearchContextValidationError) return res.status(400).json({ error: e.message })
-        throw e
+      } else if (research_context_patch !== undefined) {
+        const { set, unset } = parseResearchContextPatch(research_context_patch)
+        if (Object.keys(set).length || unset.length) {
+          // Gộp ngay trong câu UPDATE nên không có khoảng hở giữa đọc và ghi.
+          updates.push(`research_context = NULLIF((COALESCE(research_context, '{}'::jsonb) || $${idx++}::jsonb) - $${idx++}::text[], '{}'::jsonb)`)
+          values.push(JSON.stringify(set), unset)
+        }
       }
+    } catch (e) {
+      if (e instanceof ResearchContextValidationError) return res.status(400).json({ error: e.message })
+      throw e
     }
-    if (updates.length <= 1) return res.status(400).json({ error: "Không có trường nào để cập nhật" })
-    values.push(id)
-    await query(`UPDATE ai_portal.projects SET ${updates.join(", ")} WHERE id = $${idx}::uuid`, values)
+    if (updates.length <= 1 && !mergingLifecycle) return res.status(400).json({ error: "Không có trường nào để cập nhật" })
+    try {
+      await withTransaction(async (client) => {
+        if (mergingLifecycle) {
+          const locked = await client.query(`SELECT lifecycle FROM ai_portal.projects WHERE id = $1::uuid FOR UPDATE`, [id])
+          const previous = (locked.rows[0] as { lifecycle?: unknown } | undefined)?.lifecycle
+          const incoming = lifecycle_base !== undefined ? mergeLifecycle(lifecycle_base, lifecycle, previous) : lifecycle
+          const parsed = parseLifecycleInput(incoming, previous, {
+            actorEmail: actorEmail || null,
+            assignableEmails: new Set([ownerEmail, ...membersAfter].filter(Boolean)),
+          })
+          changes = diffLifecycle(previous, parsed)
+          updates.push(`lifecycle = $${idx++}::jsonb`)
+          values.push(JSON.stringify(parsed))
+        }
+        values.push(id)
+        await client.query(`UPDATE ai_portal.projects SET ${updates.join(", ")} WHERE id = $${idx}::uuid`, values)
+      })
+    } catch (e) {
+      if (e instanceof LifecycleValidationError) return res.status(400).json({ error: e.message })
+      throw e
+    }
 
     // Mời: thông báo cho email mới thêm
     if (wantsMembers) {

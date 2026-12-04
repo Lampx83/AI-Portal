@@ -33,8 +33,8 @@ export const STAGE_GUIDES: Record<StageGuide["id"], StageGuide> = {
       {
         title: "Chốt chủ đề và câu hỏi nghiên cứu sơ bộ",
         detail:
-          "Cả nhóm ghi ra 2–3 chủ đề, mỗi chủ đề kèm một câu hỏi dạng «X ảnh hưởng thế nào đến Y ở đối tượng Z?». Chọn chủ đề có dữ liệu tiếp cận được trong thời gian của nhóm. Ghi câu hỏi vào phần mô tả dự án.",
-        output: "Câu hỏi nghiên cứu sơ bộ (1–2 câu) trong mô tả dự án",
+          "Cả nhóm ghi ra 2–3 chủ đề, mỗi chủ đề kèm một câu hỏi dạng «X ảnh hưởng thế nào đến Y ở đối tượng Z?». Chọn chủ đề có dữ liệu tiếp cận được trong thời gian của nhóm. Ghi câu hỏi vào tab «Bối cảnh nghiên cứu» của dự án.",
+        output: "Câu hỏi nghiên cứu sơ bộ (1–2 câu) ở tab «Bối cảnh nghiên cứu» của dự án",
         who: "Cả nhóm, trưởng nhóm chốt",
       },
       {

@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { GUEST_USER_ID } from "@/lib/chat"
 import { ProjectLifecycleSummary } from "@/components/project-lifecycle-summary"
 import { ProjectNextSteps } from "@/components/project-next-steps"
+import { ProjectResearchQuestionCard } from "@/components/project-research-question-card"
 import { useTools } from "@/hooks/use-tools"
 import { LocalFolderCard } from "@/components/desktop/local-folder-card"
 
@@ -65,6 +66,7 @@ export function ProjectCenterView({ project, chatAssistants = [], onSelectAssist
         {t("projectDetail.selectAssistantOrTool")}
       </p>
 
+      {!isGuest && <ProjectResearchQuestionCard key={projectId} project={project} />}
       {!isGuest && <ProjectNextSteps project={project} />}
       {!isGuest && <ProjectLifecycleSummary project={project} />}
 

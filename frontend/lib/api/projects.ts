@@ -3,6 +3,7 @@ import { API_CONFIG } from "@/lib/config"
 import { portalRootForStorageDownload } from "@/lib/storage-url-browser"
 import type { ProjectLifecycle } from "@/lib/project-lifecycle"
 import type { ProjectResearchContext } from "@/lib/api/project-context"
+import type { ResearchContextPatch } from "@/lib/project-autosave"
 import type { ProjectFileMeta, ProjectMember } from "@/types"
 
 const base = () => API_CONFIG.baseUrl.replace(/\/+$/, "")
@@ -110,6 +111,10 @@ export async function patchProject(id: string, body: {
   lifecycle?: ProjectLifecycle | null
   /** Bối cảnh nghiên cứu: object = thay toàn bộ; null hoặc {} = xoá. Chủ và biên tập viên được gửi. */
   research_context?: ProjectResearchContext | null
+  /** Tự lưu: chỉ đổi các trường được gửi; null = xoá trường. */
+  research_context_patch?: ResearchContextPatch
+  /** Bản vòng đời lúc mở: server gộp thay đổi vào bản đang lưu thay vì đè. */
+  lifecycle_base?: ProjectLifecycle
 }): Promise<ProjectRow> {
   const res = await fetch(`${base()}/api/users/projects/${id}`, {
     method: "PATCH",

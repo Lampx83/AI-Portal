@@ -280,6 +280,40 @@ export function parseLifecycleInput(raw: unknown, previous?: unknown, ctx?: Life
   return next
 }
 
+/**
+ * Gộp ba bên khi tự lưu: chỉ áp những gì người lưu đã đổi (so với bản họ mở ra, `base`) lên bản đang lưu (`current`),
+ * để thành viên sửa trên bản cũ không xoá mất phần người khác vừa lưu. Cùng sửa một trường thì lấy bản lưu sau.
+ */
+export function mergeLifecycle(baseRaw: unknown, mineRaw: unknown, currentRaw: unknown): ProjectLifecycle {
+  const base = normalizeLifecycle(baseRaw)
+  const mine = normalizeLifecycle(mineRaw)
+  const current = normalizeLifecycle(currentRaw)
+  const pick = <T extends object>(b: T | undefined, m: T, c: T, keys: (keyof T)[]): T => {
+    const out = { ...c }
+    for (const k of keys) if (!b || m[k] !== b[k]) out[k] = m[k]
+    return out
+  }
+  const stages = current.stages.map((cur, i) => {
+    const b = base.stages[i]
+    const m = mine.stages[i]
+    const st = pick(b, m, cur, ["status", "startedAt", "doneAt", "dueDate", "note"])
+    const baseItems = new Map(b.checklist.map((x) => [x.id, x]))
+    const mineItems = new Map(m.checklist.map((x) => [x.id, x]))
+    const curIds = new Set(cur.checklist.map((x) => x.id))
+    const kept = cur.checklist
+      .filter((c) => mineItems.has(c.id) || !baseItems.has(c.id))
+      .map((c) => {
+        const mi = mineItems.get(c.id)
+        return mi ? pick(baseItems.get(c.id), mi, c, ["text", "done", "assignee", "due", "doneBy", "doneAt"]) : c
+      })
+    // Mục tôi mới thêm (hoặc tôi đã sửa mà người khác vừa xoá) được thêm lại ở cuối.
+    const added = m.checklist.filter((x) => !curIds.has(x.id) && JSON.stringify(x) !== JSON.stringify(baseItems.get(x.id)))
+    st.checklist = [...kept, ...added].slice(0, MAX_CHECK_ITEMS)
+    return st
+  })
+  return { version: 1, currentStage: computeCurrentStage(stages), stages }
+}
+
 export interface LifecycleChange {
   kind: "stage_status" | "item_done" | "item_assigned"
   stageId: string
