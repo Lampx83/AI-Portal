@@ -10,7 +10,8 @@ import { useActiveProject } from "@/contexts/active-project-context"
 import { API_CONFIG } from "@/lib/config"
 import { FloatingChatWidget } from "@/components/floating-chat-widget"
 import { ToolRatingButton } from "@/components/tool-rating-button"
-import { PaperSourceSwitch } from "@/components/paper-source-switch"
+import { PaperSearchWorkspace } from "@/components/paper-search-workspace"
+import { PAPER_TOOL_ALIAS } from "@/lib/paper-tabs"
 
 /** Get basePath at runtime from pathname (e.g. /base-path/tools/datium → /base-path) when build does not set NEXT_PUBLIC_BASE_PATH. */
 function getRuntimeBasePath(pathname: string): string {
@@ -305,40 +306,37 @@ export default function ToolPage() {
             if (el && !iframeShownAtRef.current) iframeShownAtRef.current = Date.now()
           }}
         >
-          {alias === "paperfinder" && (
-            <div className="shrink-0 border-b bg-background px-4 py-2">
-              <PaperSourceSwitch current="library" />
-            </div>
-          )}
-          <iframe
-            ref={iframeRef}
-            src={embedSrc}
-            className="w-full flex-1 min-h-0 border-0"
-            title={tool.name ?? alias}
-            onLoad={handleIframeLoad}
-          />
-          {iframeLoaded && <ToolRatingButton alias={tool.alias} toolName={tool.name ?? tool.alias} />}
-          {!iframeLoaded && (
-            <div
-              className="absolute inset-0 flex items-center justify-center bg-slate-50/95 dark:bg-gray-950/95 z-10"
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                <svg
-                  className="h-10 w-10 animate-spin text-slate-500 dark:text-gray-400"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  aria-hidden
-                >
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                <span className="text-sm font-medium">{t("common.loading")}</span>
+          <PaperSearchWorkspace enabled={alias === PAPER_TOOL_ALIAS} projectId={activeProjectId}>
+            <iframe
+              ref={iframeRef}
+              src={embedSrc}
+              className="w-full flex-1 min-h-0 border-0"
+              title={tool.name ?? alias}
+              onLoad={handleIframeLoad}
+            />
+            {iframeLoaded && <ToolRatingButton alias={tool.alias} toolName={tool.name ?? tool.alias} />}
+            {!iframeLoaded && (
+              <div
+                className="absolute inset-0 flex items-center justify-center bg-slate-50/95 dark:bg-gray-950/95 z-10"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                  <svg
+                    className="h-10 w-10 animate-spin text-slate-500 dark:text-gray-400"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden
+                  >
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  <span className="text-sm font-medium">{t("common.loading")}</span>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </PaperSearchWorkspace>
         </div>
         {floatingAssistantEnabled && floatingAssistantAlias && (
           <FloatingChatWidget alias={floatingAssistantAlias} allowExpandToFullPage projectId={activeProjectId} />

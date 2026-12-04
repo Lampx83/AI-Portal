@@ -86,6 +86,9 @@ export const searchPapers = (body: LitSearchBody) => call<LitSearchResult>("/sea
 export type Recommendation = { items: LitPaper[]; arm: "control" | "personalized"; basedOn?: string[]; reason?: string }
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")
 
+export type PublicSourceInfo = { id: LitSourceId; label: string; requiresKey: boolean; configured: boolean; available: boolean; note: string }
+export const getSources = () => call<{ sources: PublicSourceInfo[] }>("/sources")
+
 // ---- Quản trị ----
 
 export type AdminSourceInfo = {

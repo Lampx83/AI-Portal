@@ -54,7 +54,17 @@ function statusTone(s: SourceStatus): string {
   return "border-amber-500/50 text-amber-700 dark:text-amber-400"
 }
 
-export function LiteratureSearchView() {
+export function LiteratureSearchView({
+  embedded = false,
+  fixedSources,
+  hideRecommendations = false,
+}: {
+  /** Nằm trong tab của công cụ: bỏ tiêu đề trang. */
+  embedded?: boolean
+  /** Nguồn do thanh tab quyết định: ẩn ô chọn nguồn, đổi nguồn thì tìm lại câu vừa tìm. */
+  fixedSources?: LitSourceId[]
+  hideRecommendations?: boolean
+} = {}) {
   const { t } = useLanguage()
   const { toast } = useToast()
   const params = useSearchParams()
@@ -80,6 +90,10 @@ export function LiteratureSearchView() {
   const [rec, setRec] = useState<Recommendation | null>(null)
   const reqSeq = useRef(0)
   const autoRan = useRef(false)
+  const submitted = useRef("")
+  const wanted = fixedSources ?? sources
+  const sourceKey = fixedSources?.join(",") ?? ""
+  const prevSourceKey = useRef(sourceKey)
 
   const project = useMemo(() => projects.find((p) => p.id === projectId), [projects, projectId])
   const projectStage = stageOfProject(project)
@@ -112,6 +126,7 @@ export function LiteratureSearchView() {
       const text = (queryText ?? q).trim()
       if (text.length < 2) return
       const seq = ++reqSeq.current
+      submitted.current = text
       setLoading(true)
       setError(null)
       try {
@@ -125,7 +140,7 @@ export function LiteratureSearchView() {
           yearFrom: Number.isInteger(yf) && yf > 0 ? yf : undefined,
           yearTo: Number.isInteger(yt) && yt > 0 ? yt : undefined,
           types: types.length ? types : undefined,
-          sources: sources.length && sources.length < LIT_SOURCES.length ? sources : undefined,
+          sources: wanted.length && wanted.length < LIT_SOURCES.length ? wanted : undefined,
           page: nextPage,
           pageSize: PAGE_SIZE,
         })
@@ -142,7 +157,9 @@ export function LiteratureSearchView() {
         if (seq === reqSeq.current) setLoading(false)
       }
     },
-    [q, projectId, selectedStage, oaOnly, yearFrom, yearTo, types, sources, refreshSaved, t]
+    // wanted đổi tham chiếu mỗi lần vẽ khi lấy từ thanh tab, nên theo dõi bằng sourceKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q, projectId, selectedStage, oaOnly, yearFrom, yearTo, types, sources, sourceKey, refreshSaved, t]
   )
 
   // Mở từ liên kết /literature?q=…&projectId=… thì tìm ngay một lần
@@ -154,6 +171,15 @@ export function LiteratureSearchView() {
       void run(1, initial)
     }
   }, [params, run])
+
+  // Đổi tab nguồn hoặc dấu ✓: tìm lại câu vừa tìm trên bộ nguồn mới.
+  useEffect(() => {
+    if (prevSourceKey.current === sourceKey) return
+    prevSourceKey.current = sourceKey
+    if (!submitted.current) return
+    setResult(null)
+    void run(1, submitted.current)
+  }, [sourceKey, run])
 
   const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -205,12 +231,14 @@ export function LiteratureSearchView() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <BookOpen className="h-6 w-6" aria-hidden /> {t("lit.title")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("lit.subtitle")}</p>
-      </div>
+      {!embedded && (
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+            <BookOpen className="h-6 w-6" aria-hidden /> {t("lit.title")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("lit.subtitle")}</p>
+        </div>
+      )}
 
       <form
         className="space-y-3"
@@ -292,17 +320,19 @@ export function LiteratureSearchView() {
                 ))}
               </div>
             </fieldset>
-            <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium">{t("lit.sources")}</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                {LIT_SOURCES.map((s) => (
-                  <label key={s} className="flex cursor-pointer items-center gap-1.5 text-sm">
-                    <Checkbox checked={sources.includes(s)} onCheckedChange={() => setSources((l) => toggle(l, s))} />
-                    {result?.sourceStatus.find((x) => x.source === s)?.label ?? s}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            {!fixedSources && (
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium">{t("lit.sources")}</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                  {LIT_SOURCES.map((s) => (
+                    <label key={s} className="flex cursor-pointer items-center gap-1.5 text-sm">
+                      <Checkbox checked={sources.includes(s)} onCheckedChange={() => setSources((l) => toggle(l, s))} />
+                      {result?.sourceStatus.find((x) => x.source === s)?.label ?? s}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
           </CardContent>
         </Card>
       </form>
@@ -372,7 +402,7 @@ export function LiteratureSearchView() {
         </div>
       )}
 
-      {!result && !loading && rec && rec.items.length > 0 && (
+      {!hideRecommendations && !result && !loading && rec && rec.items.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t("lit.recommendTitle")}</h2>
           {rec.basedOn && rec.basedOn.length > 0 && <p className="text-xs text-muted-foreground">{fill(t("lit.recommendBasedOn"), { topics: rec.basedOn.join("; ") })}</p>}
@@ -398,7 +428,7 @@ export function LiteratureSearchView() {
           </ul>
         </div>
       )}
-      {!result && !loading && rec && rec.items.length === 0 && rec.reason === "no_signal" && <p className="text-sm text-muted-foreground">{t("lit.recommendEmpty")}</p>}
+      {!hideRecommendations && !result && !loading && rec && rec.items.length === 0 && rec.reason === "no_signal" && <p className="text-sm text-muted-foreground">{t("lit.recommendEmpty")}</p>}
     </div>
   )
 }
