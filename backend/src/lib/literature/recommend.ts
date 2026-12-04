@@ -76,7 +76,7 @@ export function isMeaningfulTopic(text: string): boolean {
 /** Cụm mở đầu chung chung của đề tài/câu hỏi tiếng Việt và Anh: bỏ đi để truy vấn đi thẳng vào chủ đề. */
 const LEADS = /^(nghiên cứu|đề tài|đánh giá|phân tích|khảo sát|tìm hiểu|ảnh hưởng của|tác động của|vai trò của|các yếu tố ảnh hưởng đến|yếu tố ảnh hưởng đến|a study (of|on)|an? analysis of|the (effect|impact|role) of|exploring|investigating)\s+/i
 
-function condense(text: string): string {
+export function condense(text: string): string {
   let s = text.normalize("NFC").replace(/[«»"“”?!:()[\]]/g, " ").replace(/\s+/g, " ").trim()
   for (let prev = ""; prev !== s; ) {
     prev = s
@@ -166,7 +166,7 @@ export function pickQueries(signals: Signal[], max = 4): Signal[] {
 }
 
 /** Bài có thật sự nói về truy vấn không: đủ số từ của truy vấn xuất hiện trong tiêu đề + tóm tắt. */
-function matches(paper: RankedPaper, query: string): boolean {
+export function matchesTopic(paper: RankedPaper, query: string): boolean {
   const wanted = [...new Set(stemmedTokens(query))]
   if (!wanted.length) return false
   const have = new Set(stemmedTokens(`${paper.title} ${paper.abstract ?? ""}`))
@@ -185,7 +185,7 @@ export function mergeRecommendations(
     .sort((a, b) => b.signal.weight - a.signal.weight)
     .map(({ signal, translated, items }) => ({
       signal,
-      items: items.filter((p) => matches(p, signal.text) || (!!translated && matches(p, translated))).sort((a, b) => b.score - a.score),
+      items: items.filter((p) => matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))).sort((a, b) => b.score - a.score),
     }))
   const out: Recommended[] = []
   while (out.length < limit && queues.some((q) => q.items.length)) {

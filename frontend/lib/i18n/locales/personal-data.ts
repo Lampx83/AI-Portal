@@ -58,7 +58,7 @@ export const pdataVi: Record<string, string> = {
   "pdata.levels.behaviour.help": "Tìm kiếm, xem và đọc tóm tắt, mở, lưu, đánh giá, công cụ đã dùng (180 ngày gần nhất). Tắt thì hệ thống ngừng ghi và ngừng dùng.",
   "pdata.levels.behaviour.empty": "Chưa có hoạt động nào được ghi.",
   "pdata.levels.project.title": "Dự án nghiên cứu",
-  "pdata.levels.project.help": "Tên, câu hỏi, từ khoá, giai đoạn và hạn của các dự án bạn tham gia. Khi bạn chat ngay trong một dự án, trợ lý vẫn đọc dự án đó.",
+  "pdata.levels.project.help": "Tên, câu hỏi, từ khoá, giai đoạn và hạn của các dự án bạn tham gia. Khi bạn đang ở trong một dự án (chat, nên đọc gì), hệ thống vẫn đọc dự án đó.",
   "pdata.levels.project.empty": "Bạn chưa có dự án nào.",
   "pdata.levels.minimal": "Cá nhân hoá không dùng mã số, điểm số, giấy tờ tuỳ thân hay nội dung tệp của bạn.",
   "pdata.interests.confirm": "Xác nhận",

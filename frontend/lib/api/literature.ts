@@ -93,6 +93,21 @@ export type StorePage = { items: LitPaper[]; total: number; page: number; pageSi
 /** Danh mục kho bài báo của hệ thống khi chưa tìm gì. */
 export const browseStore = (page: number, pageSize: number) => call<StorePage>(`/store?page=${page}&pageSize=${pageSize}`)
 
+/** «Nên đọc ở giai đoạn này» của một dự án. */
+export type StageReading = {
+  stage: StageId
+  currentStage: StageId
+  questions: { vi: string; en: string }[]
+  groups: { id: string; papers: LitPaper[] }[]
+  guides: { title: string; url: string; why: { vi: string; en: string } }[]
+  /** Tài liệu riêng của đơn vị, do quản trị khai. */
+  resources: { title: string; url: string; note?: string }[]
+  tools: { alias: string; name: string }[]
+  reason?: "no_topic"
+}
+export const getStageReading = (projectId: string, stage?: StageId) =>
+  call<StageReading>(`/stage-reading?projectId=${encodeURIComponent(projectId)}${stage ? `&stage=${stage}` : ""}`)
+
 /** Tín hiệu khiến một bài được gợi ý. */
 export type RecBecause = { kind: "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"; label: string }
 export type Recommendation = { items: (LitPaper & { because?: RecBecause })[]; arm: "control" | "personalized"; basedOn?: RecBecause[]; reason?: string }

@@ -3,6 +3,7 @@
  *   POST /search     { query, stage?, projectId?, oaOnly?, yearFrom?, yearTo?, types?, sources?, page?, pageSize? }
  *   POST /export     như /search nhưng trả trọn kết quả (tối đa 500) để chuyển sang công cụ phân tích; không ghi hành vi
  *   GET  /recommend  ?projectId=  gợi ý từ dự án, bài đang viết, lịch sử tìm, bài đã lưu, sở thích, công trình (tối đa 10 bài)
+ *   GET  /stage-reading ?projectId=&stage=  nên đọc gì ở từng giai đoạn dự án: câu hỏi, nhóm bài, tài liệu hướng dẫn, công cụ
  *   GET  /store      ?page=&pageSize=  danh mục kho bài báo của hệ thống (bài mới nhất trước)
  *   GET  /sources    trạng thái cấu hình từng nguồn (KHÔNG lộ khoá)
  * Yêu cầu đăng nhập (khách dùng chung không tra cứu). Giới hạn 20 truy vấn/phút/người.
@@ -16,7 +17,11 @@ import { getProjectAccess } from "../lib/project-access"
 import { isStageId, type ExperimentArm, type StageId } from "../lib/personalization/types"
 import { searchLiterature } from "../lib/literature/aggregate"
 import { makeCacheKey, pgCache, RECOMMEND_TTL_MS } from "../lib/literature/cache"
-import { getPersonalContextForSearch } from "../lib/literature/context"
+import { getPersonalContextForSearch, projectKeywordsOf, stageFromLifecycle } from "../lib/literature/context"
+import { readAppSetting } from "../lib/experiments"
+import { getAdviceForProject } from "../lib/project-advisor/rules"
+import { METHOD_CATALOG, normalizeResearchContext } from "../lib/project-context"
+import { mergeGroups, parseInstanceResources, projectTopic, readingPlan } from "../lib/literature/stage-reading"
 import { breakerSnapshot } from "../lib/literature/circuit"
 import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
@@ -33,6 +38,13 @@ const MAX_QUERY_LEN = 300
 const searchLimiter = createLimiter(20, 60_000)
 const recommendLimiter = createLimiter(6, 60_000)
 const exportLimiter = createLimiter(6, 60_000)
+const stageReadingLimiter = createLimiter(10, 60_000)
+
+function targetVenueOf(researchContext: unknown): string | undefined {
+  const rc = (researchContext && typeof researchContext === "object" ? researchContext : {}) as { targetVenue?: unknown; targetJournal?: unknown }
+  const v = rc.targetVenue ?? rc.targetJournal
+  return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined
+}
 export const EXPERIMENT_KEY = "personalized_search"
 
 function paramInt(v: unknown, min: number, max: number): number | undefined {
@@ -239,6 +251,86 @@ router.get("/recommend", async (req: Request, res: Response) => {
   } catch (e) {
     console.error("[literature] recommend lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không lấy được gợi ý" })
+  }
+})
+
+// «Nên đọc ở giai đoạn này» trên trang dự án. Truy vấn tự động nên không ghi là lượt tìm của người dùng.
+router.get("/stage-reading", async (req: Request, res: Response) => {
+  try {
+    const user = await requireUser(req, res)
+    if (!user) return
+    const projectId = typeof req.query.projectId === "string" && /^[0-9a-f-]{36}$/i.test(req.query.projectId) ? req.query.projectId : undefined
+    if (!projectId) return res.status(400).json({ error: "Thiếu projectId" })
+    if (!(await getProjectAccess(projectId, user.id, user.email))) return res.status(404).json({ error: "Không tìm thấy dự án" })
+    const r = await dbQuery(`SELECT name, tags, research_context, lifecycle FROM ai_portal.projects WHERE id = $1::uuid`, [projectId])
+    const row = r.rows[0] as { name?: string; tags?: unknown; research_context?: unknown; lifecycle?: unknown } | undefined
+    if (!row) return res.status(404).json({ error: "Không tìm thấy dự án" })
+
+    const current = stageFromLifecycle(row.lifecycle) ?? "explore"
+    const stage = isStageId(req.query.stage) ? req.query.stage : current
+    const ctxRes = await getPersonalContextForSearch(user.id, { projectRow: row, stage })
+    const { arm } = await resolveArm(user.id, ctxRes.personalizationOff)
+
+    const rc = normalizeResearchContext(row.research_context)
+    const plan = readingPlan(stage, {
+      topic: projectTopic({ name: String(row.name ?? ""), keywords: projectKeywordsOf(rc, Array.isArray(row.tags) ? (row.tags as string[]) : null), question: rc.researchQuestion }),
+      methods: METHOD_CATALOG.filter((m) => rc.methods?.includes(m.code)),
+      targetVenue: targetVenueOf(row.research_context),
+      adviceQueries: getAdviceForProject(row)
+        .filter((a) => a.severity !== "info" && a.literatureQuery)
+        .map((a) => a.literatureQuery!),
+    })
+    const base = {
+      stage,
+      currentStage: current,
+      questions: plan.questions,
+      guides: plan.guides,
+      tools: plan.tools,
+      resources: parseInstanceResources(await readAppSetting("STAGE_READING_RESOURCES")).filter((x) => x.stage === stage),
+    }
+    if (!plan.groups.length) return res.json({ ...base, groups: [], reason: "no_topic" })
+
+    const cacheKey = makeCacheKey("recommend", { stageReading: 1, user: user.id, project: projectId, stage, queries: plan.groups.map((g) => g.text) })
+    const hit = await pgCache.get<{ groups: ReturnType<typeof mergeGroups> }>(cacheKey)
+    if (hit && Array.isArray(hit.groups)) return res.json({ ...base, groups: hit.groups, cached: true })
+    if (!stageReadingLimiter.take(user.id)) return res.status(429).json({ error: "Quá nhiều yêu cầu, thử lại sau" })
+
+    const { exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: [] })
+    const results: Parameters<typeof mergeGroups>[0] = []
+    for (let i = 0; i < plan.groups.length; i += 2) {
+      results.push(
+        ...(await Promise.all(
+          plan.groups.slice(i, i + 2).map(async (group) => {
+            try {
+              const out = await searchLiterature({
+                query: group.text,
+                filters: {
+                  types: group.types,
+                  oaOnly: group.oaOnly,
+                  yearFrom: group.yearsBack ? new Date().getFullYear() - group.yearsBack : undefined,
+                },
+                page: 1,
+                pageSize: 50,
+                arm,
+                stage,
+                personal: ctxRes.ctx,
+                targetVenue: ctxRes.targetVenue,
+              })
+              return { group, translated: out.translatedQuery, items: out.items }
+            } catch {
+              return { group, items: [] }
+            }
+          })
+        ))
+      )
+    }
+    const groups = mergeGroups(results, exclude.keys)
+    if (groups.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, { groups }, RECOMMEND_TTL_MS)
+    void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "stage_reading", stage, count: groups.reduce((n, g) => n + g.papers.length, 0) } })
+    res.json({ ...base, groups })
+  } catch (e) {
+    console.error("[literature] stage-reading lỗi:", (e as Error)?.message || e)
+    res.status(500).json({ error: "Không lấy được gợi ý đọc" })
   }
 })
 
