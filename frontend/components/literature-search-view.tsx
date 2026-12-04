@@ -30,8 +30,10 @@ import {
   type StageId,
 } from "@/lib/api/literature"
 import { trackEvent } from "@/lib/events"
+import { externalSearchLinks, scholarTitleUrl } from "@/lib/literature-external"
 
 const PAGE_SIZE = 20
+
 const AUTO = "__auto"
 const NONE = "__none"
 
@@ -161,7 +163,7 @@ export function LiteratureSearchView() {
     if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, arm: result?.arm } })
   }
 
-  const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa") =>
+  const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
     trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
 
   const onFeedback = (p: LitPaper, rank: number, value: 1 | -1) => {
@@ -332,6 +334,7 @@ export function LiteratureSearchView() {
           </div>
           {result.translatedQuery && <p className="text-sm text-muted-foreground">{fill(t("lit.translated"), { q: result.translatedQuery })}</p>}
           <p className="text-sm font-medium">{fill(t("lit.results"), { n: result.total })}</p>
+          {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} englishQuery={result.translatedQuery} />}
 
           {result.items.length === 0 && !loading && <p className="text-sm text-muted-foreground">{t("lit.noResults")}</p>}
 
@@ -407,7 +410,7 @@ function PaperCard(props: {
   feedback?: 1 | -1
   expanded: boolean
   onToggleAbstract: () => void
-  onOpenLink: (kind: "landing" | "oa") => void
+  onOpenLink: (kind: "landing" | "oa" | "scholar") => void
   onFeedback: (v: 1 | -1) => void
   onToggleSave: () => void
 }) {
@@ -465,6 +468,17 @@ function PaperCard(props: {
                 {t("lit.openFile")}
               </a>
             )}
+            <a
+              href={scholarTitleUrl(p.title)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
+              title={t("lit.scholarTitleHelp")}
+              onClick={() => props.onOpenLink("scholar")}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {t("lit.scholarTitle")}
+            </a>
           </div>
 
           {p.reasons.length > 0 && (
@@ -495,5 +509,22 @@ function PaperCard(props: {
         </CardContent>
       </Card>
     </li>
+  )
+}
+
+/** Dẫn sang các trang tra cứu không tích hợp được qua API (Google Scholar, ResearchRabbit…) với cùng từ khoá. */
+function ExternalSearchLinks({ query, englishQuery }: { query: string; englishQuery?: string }) {
+  const { t } = useLanguage()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+      <span className="text-muted-foreground">{t("lit.externalTitle")}</span>
+      {externalSearchLinks(query, englishQuery).map((x) => (
+        <a key={x.id} href={x.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          {x.label}
+        </a>
+      ))}
+      <InfoTip text={t("lit.externalHelp")} />
+    </div>
   )
 }

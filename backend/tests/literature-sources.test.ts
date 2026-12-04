@@ -186,5 +186,6 @@ test("URL truy vấn: bộ lọc năm / OA được chuyển đúng cú pháp t�
   assert.match(ss, /year=2015-2020/)
   assert.match(ss, /&openAccessPdf$/)
   const co = new URL(buildCoreUrl("learning analytics", o))
+  assert.equal(co.pathname, "/v3/search/works/", "thiếu dấu / cuối thì CORE trả 301")
   assert.equal(co.searchParams.get("q"), "learning analytics AND yearPublished>=2015 AND yearPublished<=2020")
 })
