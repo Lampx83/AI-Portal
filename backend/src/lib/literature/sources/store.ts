@@ -56,7 +56,13 @@ export function parseStore(json: unknown): LitPaper[] {
       authors: r.authors_missing === true ? [] : splitAuthors(r.authors),
       year: r.year,
     })
-    if (p) out.push(p)
+    if (!p) continue
+    // Kho không có tóm tắt: không có gì để đoán bài là «thực nghiệm», chỉ giữ loại khi tiêu đề nói rõ.
+    if (p.type === "empirical" && p.typeInferred) {
+      p.type = "other"
+      delete p.typeInferred
+    }
+    out.push(p)
   }
   return out
 }

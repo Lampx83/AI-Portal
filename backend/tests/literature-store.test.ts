@@ -58,6 +58,12 @@ test("đọc dòng của kho: tách tác giả, giữ số thứ tự để mở
   assert.deepEqual(parseStore({ data: "x" }), [])
 })
 
+test("kho không có tóm tắt nên không đoán bài là «thực nghiệm»; chỉ nhận loại khi tiêu đề nói rõ", () => {
+  const [plain, review] = parseStore({ data: [row(1, "Nâng cao vị thế của Việt Nam trong chuỗi cung ứng"), row(2, "Tổng quan về chuyển đổi số trong giáo dục")] })
+  assert.deepEqual([plain.type, plain.typeInferred], ["other", undefined])
+  assert.deepEqual([review.type, review.typeInferred], ["review", true])
+})
+
 test("địa chỉ gọi kho: có câu tìm thì xếp theo liên quan, không có thì bài mới nhất trước", () => {
   const u = new URL(buildStoreUrl(BASE, "thuế & kiểm toán", { pageSize: 50, yearFrom: 2020, yearTo: 2024 }))
   assert.deepEqual(

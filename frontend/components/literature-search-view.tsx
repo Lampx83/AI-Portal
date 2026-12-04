@@ -729,10 +729,12 @@ function PaperBadges({ paper: p, sourceName }: Pick<PaperItemProps, "paper" | "s
   const { t } = useLanguage()
   return (
     <>
-      <Badge variant="secondary" title={p.typeInferred ? t("lit.typeGuess") : undefined}>
-        {t(`lit.type.${p.type}`)}
-        {p.typeInferred ? "*" : ""}
-      </Badge>
+      {p.type !== "other" && (
+        <Badge variant="secondary" title={p.typeInferred ? t("lit.typeGuess") : undefined}>
+          {t(`lit.type.${p.type}`)}
+          {p.typeInferred ? "*" : ""}
+        </Badge>
+      )}
       {p.isOpenAccess && (
         <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
           <Unlock className="mr-1 h-3 w-3" aria-hidden />

@@ -29,6 +29,7 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
   const [refused, setRefused] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
   const [version, setVersion] = useState(0) // tăng sau khi lưu khoá để tải lại danh sách nguồn
+  const [pending, setPending] = useState<number | null>(null) // bài chờ mở trong kho
 
   useEffect(() => {
     if (!enabled || status !== "authenticated") return
@@ -55,12 +56,21 @@ export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, chil
   const store = tabs?.find((s) => s.id === "store" && !s.blocked)
   const context = { projectId: params?.get("projectId") ?? projectId }
 
+  // Kho đã tải sẵn phía sau nên chỉ cần nhắn nó mở bài, nhưng phải đợi khung hiện ra:
+  // lúc còn ẩn khung rộng 0 điểm ảnh, cửa sổ chi tiết sẽ tự co về cỡ nhỏ nhất.
+  useEffect(() => {
+    if (!showStore || pending === null) return
+    const timer = setTimeout(() => {
+      const frame = appBox.current?.querySelector("iframe")
+      frame?.contentWindow?.postMessage({ type: "paperfinder:open", paper: pending }, window.location.origin)
+      setPending(null)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [showStore, pending])
+
   const openStore = (storeId?: string) => {
+    if (storeId) setPending(Number(storeId))
     router.push(paperToolHref("store"), { scroll: false })
-    const frame = appBox.current?.querySelector("iframe")
-    if (!storeId || !frame) return
-    // Kho đã tải sẵn phía sau nên chỉ cần nhắn nó mở bài.
-    frame.contentWindow?.postMessage({ type: "paperfinder:open", paper: Number(storeId) }, window.location.origin)
   }
 
   return (
