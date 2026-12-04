@@ -334,12 +334,17 @@ export function ProjectLifecyclePanel({ value, onChange, readOnly = false, onOpe
                 value={stage.note}
                 disabled={readOnly}
                 maxLength={MAX_NOTE}
-                rows={2}
+                rows={5}
                 placeholder={t("lifecycle.notePlaceholder")}
                 aria-label={t("lifecycle.noteAria").replace("{name}", stageName)}
                 onChange={(e) => updateStage(selected, (s) => ({ ...s, note: e.target.value }))}
-                className="min-h-[56px] resize-none text-sm"
+                className="min-h-[110px] resize-y text-sm leading-relaxed"
               />
+              {!readOnly && (
+                <span className={cn("justify-self-end text-xs tabular-nums text-muted-foreground", stage.note.length >= MAX_NOTE && "font-medium text-red-600")}>
+                  {stage.note.length}/{MAX_NOTE}
+                </span>
+              )}
             </div>
             {/* Công cụ gợi ý */}
             {toolsForStage.length > 0 && (

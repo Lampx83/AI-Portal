@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mergeLifecycle, defaultLifecycle, normalizeLifecycle, type ProjectLifecycle } from "../src/lib/project-lifecycle"
+import { mergeLifecycle, defaultLifecycle, normalizeLifecycle, parseLifecycleInput, type ProjectLifecycle } from "../src/lib/project-lifecycle"
 
 const copy = (l: ProjectLifecycle): ProjectLifecycle => JSON.parse(JSON.stringify(l))
 const item = (id: string, text: string, done = false) => ({ id, text, done, assignee: null, due: null, doneBy: null, doneAt: null })
@@ -49,4 +49,15 @@ test("mergeLifecycle: không đổi gì so với bản gốc thì giữ nguyên 
   assert.equal(out.stages[0].status, "done")
   assert.equal(out.stages[0].note, "xong")
   assert.equal(normalizeLifecycle(mergeLifecycle(null, copy(base), null)).stages.length, 6)
+})
+
+test("ghi chú và việc cần làm dài: đầy tối đa ở mọi giai đoạn vẫn lưu nguyên, không bị cắt", () => {
+  const full = defaultLifecycle()
+  full.stages.forEach((st, i) => {
+    st.note = "ạ".repeat(5000)
+    st.checklist = Array.from({ length: 20 }, (_, j) => ({ id: `item${i}x${j}`, text: "ể".repeat(500), done: false, assignee: null, due: null, doneBy: null, doneAt: null }))
+  })
+  const saved = parseLifecycleInput(full)
+  assert.equal(saved.stages[5].note.length, 5000)
+  assert.equal(saved.stages[5].checklist[19].text.length, 500)
 })
