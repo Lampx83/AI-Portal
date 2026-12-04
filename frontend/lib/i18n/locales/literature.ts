@@ -82,6 +82,10 @@ export const litVi: Record<string, string> = {
   "lit.admin.cache": "Bộ nhớ đệm: {total} mục ({expired} hết hạn). Dữ liệu chỉ là cache, an toàn khi xoá.",
   "lit.admin.libraryNote": "Thư viện KTQD: chưa có API, chỉ là khung kết nối. Nhập LIBRARY_SEARCH_URL khi có tích hợp.",
   "lit.admin.loadFailed": "Không tải được trạng thái nguồn.",
+  "lit.externalTitle": "Tìm tiếp ở:",
+  "lit.externalHelp": "Các trang này không cho tích hợp qua API nên hệ thống chỉ mở sẵn với cùng từ khoá. ResearchRabbit không nhận từ khoá qua liên kết: mở trang rồi dán từ khoá hoặc tên bài vào ô tìm kiếm.",
+  "lit.scholarTitle": "Tìm trên Google Scholar",
+  "lit.scholarTitleHelp": "Tìm đúng tên bài trên Google Scholar: thường thấy thêm bản toàn văn miễn phí hoặc bản thư viện có quyền truy cập.",
 }
 
 export const litEn: Record<string, string> = {
@@ -164,4 +168,8 @@ export const litEn: Record<string, string> = {
   "lit.admin.cache": "Cache: {total} entries ({expired} expired). Cache only, safe to clear.",
   "lit.admin.libraryNote": "University library: no API yet, connector skeleton only. Set LIBRARY_SEARCH_URL once an integration exists.",
   "lit.admin.loadFailed": "Could not load source status.",
+  "lit.externalTitle": "Continue on:",
+  "lit.externalHelp": "These sites cannot be integrated through an API, so they open with the same keywords. ResearchRabbit does not accept keywords in a link: open it, then paste your keywords or the paper title.",
+  "lit.scholarTitle": "Find on Google Scholar",
+  "lit.scholarTitleHelp": "Search Google Scholar for this exact title: often shows a free full-text version or a copy your library can access.",
 }

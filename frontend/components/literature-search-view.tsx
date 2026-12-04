@@ -32,6 +32,20 @@ import {
 import { trackEvent } from "@/lib/events"
 
 const PAGE_SIZE = 20
+
+/**
+ * Trang tra cứu không có API (hoặc API hạn chế): không gọi từ máy chủ, chỉ dẫn liên kết để người dùng tự mở.
+ * `build` nhận truy vấn đã nhập; trả null nếu trang không nhận truy vấn qua URL (mở trang chủ).
+ */
+const EXTERNAL_SEARCH: { id: string; label: string; build: (q: string) => string }[] = [
+  { id: "scholar", label: "Google Scholar", build: (q) => `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}` },
+  { id: "s2", label: "Semantic Scholar", build: (q) => `https://www.semanticscholar.org/search?q=${encodeURIComponent(q)}` },
+  { id: "connectedpapers", label: "Connected Papers", build: (q) => `https://www.connectedpapers.com/search?q=${encodeURIComponent(q)}` },
+  { id: "researchrabbit", label: "ResearchRabbit", build: () => "https://app.researchrabbit.ai/" },
+]
+
+/** Tìm đúng tên bài trên Google Scholar: hay ra bản toàn văn miễn phí hoặc bản thư viện có quyền truy cập. */
+const scholarTitleUrl = (title: string) => `https://scholar.google.com/scholar?q=${encodeURIComponent(`"${title}"`)}`
 const AUTO = "__auto"
 const NONE = "__none"
 
@@ -161,7 +175,7 @@ export function LiteratureSearchView() {
     if (next) trackEvent({ type: "paper_view", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, arm: result?.arm } })
   }
 
-  const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa") =>
+  const onOpenLink = (p: LitPaper, rank: number, kind: "landing" | "oa" | "scholar") =>
     trackEvent({ type: "paper_open", objectType: "paper", objectId: p.key, payload: { query: lastQuery, rank, kind, arm: result?.arm } })
 
   const onFeedback = (p: LitPaper, rank: number, value: 1 | -1) => {
@@ -332,6 +346,7 @@ export function LiteratureSearchView() {
           </div>
           {result.translatedQuery && <p className="text-sm text-muted-foreground">{fill(t("lit.translated"), { q: result.translatedQuery })}</p>}
           <p className="text-sm font-medium">{fill(t("lit.results"), { n: result.total })}</p>
+          {lastQuery.trim() && <ExternalSearchLinks query={lastQuery.trim()} />}
 
           {result.items.length === 0 && !loading && <p className="text-sm text-muted-foreground">{t("lit.noResults")}</p>}
 
@@ -407,7 +422,7 @@ function PaperCard(props: {
   feedback?: 1 | -1
   expanded: boolean
   onToggleAbstract: () => void
-  onOpenLink: (kind: "landing" | "oa") => void
+  onOpenLink: (kind: "landing" | "oa" | "scholar") => void
   onFeedback: (v: 1 | -1) => void
   onToggleSave: () => void
 }) {
@@ -465,6 +480,17 @@ function PaperCard(props: {
                 {t("lit.openFile")}
               </a>
             )}
+            <a
+              href={scholarTitleUrl(p.title)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
+              title={t("lit.scholarTitleHelp")}
+              onClick={() => props.onOpenLink("scholar")}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {t("lit.scholarTitle")}
+            </a>
           </div>
 
           {p.reasons.length > 0 && (
@@ -495,5 +521,22 @@ function PaperCard(props: {
         </CardContent>
       </Card>
     </li>
+  )
+}
+
+/** Dẫn sang các trang tra cứu không tích hợp được qua API (Google Scholar, ResearchRabbit…) với cùng từ khoá. */
+function ExternalSearchLinks({ query }: { query: string }) {
+  const { t } = useLanguage()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+      <span className="text-muted-foreground">{t("lit.externalTitle")}</span>
+      {EXTERNAL_SEARCH.map((x) => (
+        <a key={x.id} href={x.build(query)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          {x.label}
+        </a>
+      ))}
+      <InfoTip text={t("lit.externalHelp")} />
+    </div>
   )
 }
