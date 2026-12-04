@@ -15,7 +15,7 @@ function LiteratureGate() {
   const { t } = useLanguage()
   const params = useSearchParams()
   const { tools, loading: toolsLoading } = useTools()
-  // Có công cụ tra cứu bài báo thì phần tìm nguồn ngoài nằm trong các tab của công cụ đó.
+  // Có công cụ tra cứu bài báo thì tìm ở ô tìm chung của công cụ đó.
   const hasPaperTool = tools.some((x) => (x.alias ?? "").trim().toLowerCase() === PAPER_TOOL_ALIAS)
 
   useEffect(() => {
@@ -35,7 +35,7 @@ function LiteratureGate() {
   }
   return (
     <ScrollPage>
-      <div className="container max-w-5xl py-6">
+      <div className="container max-w-6xl py-6">
         <LiteratureSearchView />
       </div>
     </ScrollPage>

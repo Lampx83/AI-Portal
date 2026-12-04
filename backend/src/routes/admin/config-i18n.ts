@@ -93,6 +93,8 @@ export const CONFIG_KEYS = {
     CORE_API_KEY: "admin.config.desc.CORE_API_KEY",
     LITERATURE_CONTACT_EMAIL: "admin.config.desc.LITERATURE_CONTACT_EMAIL",
     LIBRARY_SEARCH_URL: "admin.config.desc.LIBRARY_SEARCH_URL",
+    LITERATURE_STORE_LABEL: "admin.config.desc.LITERATURE_STORE_LABEL",
+    LITERATURE_STORE_URL: "admin.config.desc.LITERATURE_STORE_URL",
     LIBRARY_SEARCH_LABEL: "admin.config.desc.LIBRARY_SEARCH_LABEL",
     LIBRARY_SEARCH_KEY: "admin.config.desc.LIBRARY_SEARCH_KEY",
     RESEARCH_EXPORT_SALT: "admin.config.desc.RESEARCH_EXPORT_SALT",

@@ -1,36 +1,31 @@
-// Tab trong công cụ tra cứu bài báo: «kho bài báo» (app nhúng), «tất cả nguồn» ngoài, và mỗi nguồn một tab có dấu ✓ bật/tắt.
+// Công cụ tra cứu bài báo: một ô tìm chung cho kho của hệ thống và các nguồn ngoài, thêm màn quản lý kho (app nhúng).
 // Thuần TypeScript (chỉ import kiểu) để thử được bằng node: backend/tests/paper-tabs.test.ts.
 import type { LitSourceId } from "./api/literature"
 
 export const PAPER_TOOL_ALIAS = "paperfinder"
-const SOURCE_IDS: readonly LitSourceId[] = ["openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
+const SOURCE_IDS: readonly LitSourceId[] = ["store", "openalex", "crossref", "europepmc", "arxiv", "semanticscholar", "core", "library"]
 
-/** «store» = kho bài báo của hệ thống (khác nguồn ngoài tên «library» là thư viện). */
-export type PaperTab = "store" | "all" | LitSourceId
+/** «search» = ô tìm chung (mặc định); «store» = màn xem và quản lý kho bài báo. */
+export type PaperView = "search" | "store"
 
 const isSource = (v: string): v is LitSourceId => (SOURCE_IDS as readonly string[]).includes(v)
 
-/** Giá trị `?tab=`. Kho bài báo là mặc định. */
-export function parsePaperTab(value: string | null | undefined): PaperTab {
-  if (value === "all") return "all"
-  return value && isSource(value) ? value : "store"
-}
+/** Giá trị `?tab=`. Liên kết cũ (?tab=all, ?tab=<nguồn>) mở ô tìm chung. */
+export const parsePaperView = (value: string | null | undefined): PaperView => (value === "store" ? "store" : "search")
 
-/** Hàng nguồn ngoài (tab từng nguồn, dấu ✓, khoá API) chỉ hiện khi đang ở phần nguồn ngoài cho đỡ rối ở kho bài báo. */
-export const showSourceControls = (tab: PaperTab): boolean => tab !== "store"
-
-export function paperToolHref(tab: PaperTab, opts: { projectId?: string; q?: string } = {}): string {
+export function paperToolHref(view: PaperView, opts: { projectId?: string; q?: string } = {}): string {
   const base = `/tools/${PAPER_TOOL_ALIAS}`
-  if (tab === "store") return base
-  const p = new URLSearchParams({ tab })
+  if (view === "store") return `${base}?tab=store`
+  const p = new URLSearchParams()
   if (opts.projectId) p.set("projectId", opts.projectId)
   if (opts.q) p.set("q", opts.q)
-  return `${base}?${p.toString()}`
+  const query = p.toString()
+  return query ? `${base}?${query}` : base
 }
 
-/** Liên kết /literature (menu, bài đã lưu, dấu trang cũ) mở tab «tất cả nguồn» trong công cụ. */
+/** Liên kết /literature (menu, bài đã lưu, dấu trang cũ) mở ô tìm chung trong công cụ. */
 export function literatureRedirect(search: { get: (k: string) => string | null }): string {
-  return paperToolHref("all", { q: search.get("q") ?? undefined, projectId: search.get("projectId") ?? undefined })
+  return paperToolHref("search", { q: search.get("q") ?? undefined, projectId: search.get("projectId") ?? undefined })
 }
 
 export interface SourceInfo {
@@ -49,11 +44,12 @@ export interface SourceTab {
 
 export function sourceTabs(sources: SourceInfo[]): SourceTab[] {
   return sources
-    .filter((s) => isSource(s.id))
+    // Hệ thống không có kho bài báo thì không nhắc tới nguồn này.
+    .filter((s) => isSource(s.id) && (s.id !== "store" || s.configured))
     .map((s) => ({ id: s.id as LitSourceId, label: s.label, blocked: s.configured ? null : s.requiresKey ? "needs_key" : "off" }))
 }
 
-/** Nguồn được tìm trong «tất cả nguồn»: mọi nguồn dùng được trừ những nguồn người dùng đã tắt. */
+/** Nguồn được tìm: mọi nguồn dùng được trừ những nguồn người dùng đã tắt. */
 export function activeSources(tabs: SourceTab[], off: string[]): LitSourceId[] {
   const usable = tabs.filter((t) => !t.blocked).map((t) => t.id)
   const on = usable.filter((id) => !off.includes(id))

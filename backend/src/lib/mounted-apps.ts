@@ -18,6 +18,7 @@ import { getToolConfigJsonByAlias, getToolRowByAlias } from "./tools"
 import { enforceSandboxForApp, getRequestSandbox, renderSandboxBootstrap, SANDBOX_HEADER_NAME, type SandboxIdentity } from "./sandbox"
 
 import { getDataDir } from "./paths"
+import { notePaperStoreApp } from "./literature/local-store"
 
 const APPS_DIR = path.join(getDataDir(), "apps")
 
@@ -355,6 +356,7 @@ export async function mountBundledApp(_app: express.Application, alias: string):
     const router = await loadAppRouter(alias)
     if (!router) return false
     mountCache.add(alias)
+    notePaperStoreApp(alias, true, getBootstrapEnv("PORT", "3001"))
     console.log("[mounted-apps] Mounted", alias, "at /api/apps/" + alias)
     return true
   } catch (e: any) {
@@ -479,6 +481,7 @@ export function unmountBundledApp(alias: string): void {
   deletedBundledApps.add(alias)
   routerCache.delete(alias)
   mountCache.delete(alias)
+  notePaperStoreApp(alias, false, "")
   console.log("[mounted-apps] Unmounted", alias)
 }
 
