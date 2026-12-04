@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { BookOpen, Globe } from "lucide-react"
+import { BookOpen, Globe, KeyRound } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { InfoTip } from "@/components/ui/info-tip"
 import { LiteratureSearchView } from "@/components/literature-search-view"
+import { PaperKeysPanel } from "@/components/paper-keys-panel"
 import { ScrollPage } from "@/components/scroll-page"
 import { useLanguage } from "@/contexts/language-context"
 import { getSources } from "@/lib/api/literature"
@@ -34,7 +35,7 @@ const tabClass = (selected: boolean) =>
  * Công cụ tra cứu bài báo: tab «kho bài báo» (app nhúng, là `children`), tab «tất cả nguồn» và mỗi nguồn ngoài một tab.
  * Cả hai phần được giữ nguyên khi chuyển tab nên không mất kết quả đang xem. `enabled = false` (công cụ khác) thì chỉ hiện app.
  */
-export function PaperSearchWorkspace({ enabled, projectId, children }: { enabled: boolean; projectId?: string; children: React.ReactNode }) {
+export function PaperSearchWorkspace({ enabled, projectId, isAdmin = false, children }: { enabled: boolean; projectId?: string; isAdmin?: boolean; children: React.ReactNode }) {
   const { t } = useLanguage()
   const router = useRouter()
   const params = useSearchParams()
@@ -45,6 +46,8 @@ export function PaperSearchWorkspace({ enabled, projectId, children }: { enabled
   const [tabs, setTabs] = useState<SourceTab[] | null>(null)
   const [off, setOff] = useState<string[]>([])
   const [opened, setOpened] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
+  const [version, setVersion] = useState(0) // tăng sau khi lưu khoá để tải lại danh sách nguồn
 
   useEffect(() => setOff(readOff()), [])
   useEffect(() => {
@@ -59,7 +62,7 @@ export function PaperSearchWorkspace({ enabled, projectId, children }: { enabled
     return () => {
       alive = false
     }
-  }, [enabled, status])
+  }, [enabled, status, version])
 
   const active = useMemo(() => activeSources(tabs ?? [], off), [tabs, off])
   // Không lấy được danh sách nguồn thì để trang tìm tự hiện ô chọn nguồn như cũ.
@@ -98,14 +101,30 @@ export function PaperSearchWorkspace({ enabled, projectId, children }: { enabled
               onCheckedChange={() => flip(s.id)}
               aria-label={t("lit.tab.include").replace("{name}", s.label)}
             />
-            <button type="button" role="tab" aria-selected={tab === s.id} disabled={!!s.blocked} className={tabClass(tab === s.id)} onClick={() => go(s.id)}>
-              {s.label}
-              {s.blocked === "needs_key" && <span className="text-xs">· {t("lit.tab.needsKey")}</span>}
-            </button>
+            {isAdmin && s.blocked === "needs_key" ? (
+              // Quản trị viên bấm vào nguồn đang chờ khoá thì mở ngay ô dán khoá.
+              <button type="button" className={tabClass(false)} aria-expanded={keysOpen} onClick={() => setKeysOpen(true)}>
+                {s.label}
+                <span className="text-xs text-primary underline">· {t("lit.tab.pasteKey")}</span>
+              </button>
+            ) : (
+              <button type="button" role="tab" aria-selected={tab === s.id} disabled={!!s.blocked} className={tabClass(tab === s.id)} onClick={() => go(s.id)}>
+                {s.label}
+                {s.blocked === "needs_key" && <span className="text-xs">· {t("lit.tab.needsKey")}</span>}
+              </button>
+            )}
           </span>
         ))}
         {!!tabs?.length && <InfoTip text={t("lit.tab.help")} />}
+        {isAdmin && (
+          <button type="button" className={`${tabClass(keysOpen)} ml-auto`} aria-expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)}>
+            <KeyRound className="h-4 w-4" aria-hidden />
+            {t("lit.tab.keys")}
+          </button>
+        )}
       </div>
+
+      {isAdmin && keysOpen && <PaperKeysPanel onChanged={() => setVersion((v) => v + 1)} />}
 
       <div className={external ? "hidden" : "relative flex min-h-0 flex-1 flex-col"}>{children}</div>
 

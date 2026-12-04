@@ -306,7 +306,7 @@ export default function ToolPage() {
             if (el && !iframeShownAtRef.current) iframeShownAtRef.current = Date.now()
           }}
         >
-          <PaperSearchWorkspace enabled={alias === PAPER_TOOL_ALIAS} projectId={activeProjectId}>
+          <PaperSearchWorkspace enabled={alias === PAPER_TOOL_ALIAS} projectId={activeProjectId} isAdmin={isPortalAdmin}>
             <iframe
               ref={iframeRef}
               src={embedSrc}
