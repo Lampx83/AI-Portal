@@ -3,7 +3,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral } from "../src/lib/central-project-block"
+import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral, stripInventedProjectLinks } from "../src/lib/central-project-block"
 
 const front = (file: string) => readFileSync(join(__dirname, "../../frontend", file), "utf8")
 /** Nhãn thật trên giao diện, đọc từ tệp ngôn ngữ để lời hướng dẫn không lệch khi đổi tên nút/tab. */
@@ -64,4 +64,14 @@ test("chỉ biết tên dự án: vẫn có hướng dẫn giao diện", () => {
   assert.match(block, /Tên dự án: Dự án B/)
   assert.match(block, /«Bối cảnh nghiên cứu»/)
   assert.doesNotMatch(block, /chưa được lưu/)
+})
+
+test("dự án không phải công cụ: bỏ liên kết bịa, giữ chữ và liên kết công cụ thật", () => {
+  assert.equal(
+    stripInventedProjectLinks("Mở [Dự án A](/tools/projects) hoặc [Dự án](/tools/project?rid=1), rồi [Viết](/tools/writium).", ["writium"]),
+    "Mở Dự án A hoặc Dự án, rồi [Viết](/tools/writium)."
+  )
+  assert.equal(stripInventedProjectLinks("[Dự án](/tools/projects)", ["projects"]), "[Dự án](/tools/projects)")
+  assert.match(formatProjectBlockForCentral(project), /«Dự án của tôi»/)
+  assert.ok(formatProjectBlockForCentral(project).includes(`«${label("lib/i18n/locales/vi.ts", "projects.myProjects")}»`))
 })

@@ -1,7 +1,7 @@
 // routes/orchestrator.ts
 import { buildCentralPersonalLines } from "../lib/central-personal"
 import { ensureResearchContextColumn } from "../lib/project-context"
-import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral } from "../lib/central-project-block"
+import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral, stripInventedProjectLinks } from "../lib/central-project-block"
 import { Router, Request, Response } from "express"
 import { sanitizeExternalAskBody } from "../lib/chat/access"
 import OpenAI from "openai"
@@ -419,6 +419,7 @@ function normalizeVi(s: string): string {
  */
 function fixCentralToolLinks(text: string, tools: { alias: string; name: string }[]): string {
   if (!text || !tools?.length) return text
+  text = stripInventedProjectLinks(text, tools.map((t) => t.alias))
   const aliasSet = new Set(tools.map((t) => t.alias.toLowerCase()))
   const nameToAlias = new Map<string, string>()
   for (const t of tools) {

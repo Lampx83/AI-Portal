@@ -13,8 +13,18 @@ const PROJECT_UI_GUIDE = `THAO TÁC TRÊN GIAO DIỆN DỰ ÁN (khi được h�
 - Các tab còn lại: «Thông tin dự án» (tên, mô tả, tag, biểu tượng), «Thành viên», «Tài liệu», «Hoạt động».
 - Mọi thay đổi trong «Chỉnh sửa dự án» được TỰ ĐỘNG LƯU; KHÔNG có nút «Lưu» hay «Cập nhật», xong thì bấm «Đóng».
 - Quyền: chủ dự án sửa được tất cả; quyền Biên tập sửa vòng đời, bối cảnh nghiên cứu và tải tệp; quyền Xem chỉ đọc.
+- Mở dự án ở mục «Dự án của tôi» trên thanh bên trái. Dự án không phải công cụ: KHÔNG tạo liên kết cho dự án hay hộp chỉnh sửa.
 - Giao diện tiếng Anh: «Edit project» → tab «Research context»; changes are saved automatically.
 - Không tự đặt thêm nút, menu hay bước; không ghi nguồn hay tên tài liệu hướng dẫn cho các thao tác này. Thao tác không nêu ở đây thì nói rõ là bạn không chắc.`
+
+/** Dự án không phải công cụ: bỏ liên kết /tools/project(s) mô hình tự bịa, giữ lại chữ. */
+export function stripInventedProjectLinks(text: string, toolAliases: string[]): string {
+  const real = new Set(toolAliases.map((a) => a.toLowerCase()))
+  return text.replace(
+    /\[([^\]]+)\]\(\s*\/(?:tools|agents|assistants)\/(projects?)(?:[/?#][^)]*)?\s*\)/gi,
+    (whole, label: string, alias: string) => (real.has(alias.toLowerCase()) ? whole : label)
+  )
+}
 
 export interface CentralProject {
   name: string
