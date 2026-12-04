@@ -423,7 +423,11 @@ export function LiteratureSearchView({
 
   const totalPages = result ? Math.min(MAX_RESULT_PAGES, Math.max(1, Math.ceil(result.total / result.pageSize))) : 1
   const statuses = only ? allStatus : (result?.sourceStatus ?? [])
-  const recItems = rec?.items ?? []
+  const recItems = (rec?.items ?? []).map((p) => {
+    if (!p.because) return p
+    const label = p.because.label.length > 70 ? `${p.because.label.slice(0, 70)}…` : p.because.label
+    return { ...p, reasons: [fill(t(`lit.because.${p.because.kind}`), { label }), ...p.reasons] }
+  })
   const showRec = recOpen ?? !storeTab
   const viewButton = (v: ResultView, Icon: typeof List, label: string) => (
     <button
@@ -504,7 +508,7 @@ export function LiteratureSearchView({
           </button>
           {showRec && (
             <>
-              {rec?.basedOn && rec.basedOn.length > 0 && <p className="text-xs text-muted-foreground">{fill(t("lit.recommendBasedOn"), { topics: rec.basedOn.join("; ") })}</p>}
+              <p className="text-xs text-muted-foreground">{t("lit.recommendSources")}</p>
               <ul className={tool ? "grid gap-3 xl:grid-cols-2" : "space-y-3"}>
                 {recItems.map((p, i) => (
                   <PaperCard
