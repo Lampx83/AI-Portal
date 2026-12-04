@@ -179,13 +179,41 @@ export function pickQueries(signals: Signal[], max = 4): Signal[] {
   return out
 }
 
+/** Số năm đứng một mình không nói gì về chủ đề. */
+const YEAR = /^(19|20)\d\d$/
+const VIETNAMESE = /[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/
+const TONE_PLACEMENT: Record<string, string> = { oà: "òa", oả: "ỏa", oã: "õa", oá: "óa", oạ: "ọa", oè: "òe", oẻ: "ỏe", oẽ: "õe", oé: "óe", oẹ: "ọe", uỳ: "ùy", uỷ: "ủy", uỹ: "ũy", uý: "úy", uỵ: "ụy" }
+
+const lower = (s: string) => s.normalize("NFC").toLowerCase()
+const isVietnamese = (s: string) => VIETNAMESE.test(lower(s))
+/** Âm tiết còn dấu; hai cách đặt dấu (hoá/hóa) đưa về một. */
+const syllables = (s: string) =>
+  lower(s)
+    .replace(/o[àảãáạèẻẽéẹ]|u[ỳỷỹýỵ]/g, (m) => TONE_PLACEMENT[m] ?? m)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+
+/** Tiếng Việt viết rời từng âm tiết, bỏ dấu thì trùng bừa (phát/Phật): bài phải có ít nhất hai âm tiết liền nhau của câu, đúng dấu. */
+function sharesVietnamesePhrase(paper: RankedPaper, query: string): boolean {
+  if (!isVietnamese(query)) return true
+  const words = syllables(query).filter((w) => !YEAR.test(w))
+  if (words.length < 2) return true
+  const text = `${paper.title} ${paper.abstract ?? ""}`
+  // Bài ghi không dấu thì đành so không dấu.
+  const form = isVietnamese(text) ? (w: string) => w : foldText
+  const hay = ` ${syllables(text).map(form).join(" ")} `
+  return words.slice(1).some((w, i) => hay.includes(` ${form(words[i])} ${form(w)} `))
+}
+
 /** Bài có thật sự nói về truy vấn không: đủ số từ của truy vấn xuất hiện trong tiêu đề + tóm tắt. */
 export function matchesTopic(paper: RankedPaper, query: string): boolean {
-  const wanted = [...new Set(stemmedTokens(query))]
+  const all = [...new Set(stemmedTokens(query))]
+  const topical = all.filter((t) => !YEAR.test(t))
+  const wanted = topical.length ? topical : all
   if (!wanted.length) return false
   const have = new Set(stemmedTokens(`${paper.title} ${paper.abstract ?? ""}`))
   const need = wanted.length === 1 ? 1 : Math.max(2, Math.ceil(wanted.length * 0.35))
-  return wanted.filter((t) => have.has(t)).length >= need
+  return wanted.filter((t) => have.has(t)).length >= need && sharesVietnamesePhrase(paper, query)
 }
 
 export interface Match {
@@ -204,7 +232,6 @@ export function explainMatch(paper: RankedPaper, query: string): Match | undefin
   const adjacent = (words: string[]) => joined.some((t) => t.includes(` ${stemmedTokens(words.join(" ")).join(" ")} `))
   const terms: string[] = []
   let phrase: string[] = []
-  let inTitle = false
   const flush = () => {
     if (phrase.length) terms.push(phrase.join(" "))
     phrase = []
@@ -214,11 +241,14 @@ export function explainMatch(paper: RankedPaper, query: string): Match | undefin
     if (stems.length && stems.every((t) => have.has(t))) {
       if (phrase.length && !adjacent([...phrase, word])) flush()
       phrase.push(word)
-      if (stems.some((t) => title.has(t))) inTitle = true
     } else flush()
   }
   flush()
-  const unique = [...new Set(terms)].slice(0, 3)
+  let found = [...new Set(terms)].filter((x) => !x.split(" ").every((w) => YEAR.test(w)))
+  // Với tiếng Việt, âm tiết lẻ không nói gì khi đã có cụm.
+  if (isVietnamese(query) && found.some((x) => x.includes(" "))) found = found.filter((x) => x.includes(" "))
+  const unique = found.slice(0, 3)
+  const inTitle = unique.some((x) => stemmedTokens(x).some((t) => title.has(t)))
   return unique.length ? { terms: unique, inTitle } : undefined
 }
 
