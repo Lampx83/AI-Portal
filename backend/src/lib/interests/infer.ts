@@ -6,8 +6,9 @@
  *
  * Cách làm (đơn giản, có chủ ý — đây là SUY LUẬN CÓ THỂ SAI, giao diện luôn cho người dùng xác nhận/bỏ):
  *  - Tách từ: chữ/số Unicode; từ dừng (Việt + Anh) và từ học thuật chung chung đóng vai trò dấu ngắt cụm.
- *  - Ứng viên chủ đề: cụm 2 từ liên tiếp (cả tiếng Việt lẫn Anh) + từ đơn tiếng Anh (chỉ chữ a-z, ≥ 5 ký tự).
- *    Tiếng Việt chỉ lấy cụm ≥ 2 âm tiết vì âm tiết đơn quá nhiễu.
+ *  - Ứng viên chủ đề: tiếng Anh lấy cụm 2 từ liên tiếp + từ đơn (chỉ chữ a-z, ≥ 5 ký tự).
+ *    Tiếng Việt viết rời từng âm tiết nên lấy mọi cụm 2..12 âm tiết liền nhau; cụm nào chỉ xuất hiện bên trong
+ *    một cụm dài hơn thì là mảnh của cụm đó và bị bỏ («dục đại» trong «giáo dục đại học»).
  *  - Khoá chuẩn hoá: bỏ dấu, chữ thường, bỏ s số nhiều tiếng Anh đơn giản → gộp biến thể; nhãn giữ dạng gốc (có dấu).
  *  - Chủ đề suy luận phải xuất hiện ở ≥ 2 tín hiệu khác nhau (hoặc đến từ từ khoá dự án/tự khai) mới được đề xuất,
  *    để một lần tìm lẻ không sinh ra cả chục «sở thích».
@@ -55,6 +56,9 @@ export const DEFAULT_LIMIT = 20
 const MIN_OCCURRENCES = 2
 const MIN_UNIGRAM_LEN = 5
 const MAX_LABEL = 80
+const MAX_VI_PHRASE = 12
+/** Âm tiết tiếng Việt viết không dấu: phụ âm đầu (nếu có) + 1–3 nguyên âm + phụ âm cuối (nếu có). */
+const PLAIN_VI_SYLLABLE = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ch|ng|nh|c|m|n|p|t)?$/
 
 const VI_STOP = [
   "và", "của", "là", "các", "những", "một", "trong", "cho", "với", "về", "được", "có", "không", "để", "khi", "theo",
@@ -104,6 +108,11 @@ function stemEn(w: string): string {
   return w
 }
 
+/** Đoạn chữ có dấu, hoặc toàn âm tiết kiểu Việt gõ không dấu. */
+function looksVietnamese(run: string[]): boolean {
+  return run.some((t) => /[^a-z0-9]/.test(t)) || run.every((t) => PLAIN_VI_SYLLABLE.test(t))
+}
+
 /** Khoá chuẩn hoá của một cụm: bỏ dấu, chữ thường, bỏ ký tự lạ, bỏ s số nhiều tiếng Anh, gộp khoảng trắng. */
 export function normalizeTopicKey(s: string): string {
   const words = stripDiacritics(String(s ?? "").toLowerCase())
@@ -121,17 +130,19 @@ export function tokenize(text: string): string[] {
     .toLowerCase()
     .normalize("NFC")
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((t) => t.length >= 2 && !/^\d+$/.test(t))
+    .filter((t) => (t.length >= 2 || /[^a-z0-9]|y/.test(t)) && !/^\d+$/.test(t))
 }
 
 export interface Phrase {
   key: string
   label: string
-  /** Số từ trong cụm (1 hoặc 2). */
+  /** Số từ (tiếng Việt: số âm tiết) trong cụm. */
   n: number
+  /** Cụm lấy từ đoạn tiếng Việt. */
+  vi: boolean
 }
 
-/** Rút các cụm ứng viên (từ đơn tiếng Anh + cụm 2 từ liên tiếp) từ một đoạn văn. Một cụm chỉ xuất hiện một lần/đoạn. */
+/** Rút các cụm ứng viên từ một đoạn văn (xem đầu file). Một cụm chỉ xuất hiện một lần/đoạn. */
 export function extractPhrases(text: string): Phrase[] {
   const tokens = tokenize(text)
   const runs: string[][] = []
@@ -145,17 +156,20 @@ export function extractPhrases(text: string): Phrase[] {
   if (cur.length) runs.push(cur)
 
   const seen = new Map<string, Phrase>()
-  const add = (key: string, label: string, n: number) => {
+  const add = (key: string, label: string, n: number, vi: boolean) => {
     if (!key || GENERIC_PHRASES.has(key) || seen.has(key)) return
-    seen.set(key, { key, label: label.slice(0, MAX_LABEL), n })
+    seen.set(key, { key, label: label.slice(0, MAX_LABEL), n, vi })
   }
   for (const run of runs) {
+    const vi = looksVietnamese(run)
+    const longest = vi ? MAX_VI_PHRASE : 2
     for (let i = 0; i < run.length; i++) {
       const w = run[i]
-      if (isAsciiWord(w) && w.length >= MIN_UNIGRAM_LEN) add(normalizeTopicKey(w), w, 1)
-      if (i + 1 < run.length) {
-        const label = `${w} ${run[i + 1]}`
-        add(normalizeTopicKey(label), label, 2)
+      // Trong đoạn tiếng Việt, âm tiết không dấu («doanh», «chuyen») chỉ là mảnh của một từ.
+      if (isAsciiWord(w) && w.length >= MIN_UNIGRAM_LEN && !(vi && PLAIN_VI_SYLLABLE.test(w))) add(normalizeTopicKey(w), w, 1, vi)
+      for (let n = 2; n <= longest && i + n <= run.length; n++) {
+        const label = run.slice(i, i + n).join(" ")
+        add(normalizeTopicKey(label), label, n, vi)
       }
     }
   }
@@ -183,9 +197,29 @@ interface Acc {
   score: number
   signals: number
   n: number
+  vi: boolean
+  /** Số đoạn văn (câu tìm, tiêu đề) có chứa cụm. */
+  texts: number
   buckets: Map<string, number>
   fromStrong: boolean
   declared: boolean
+}
+
+/**
+ * Khoá các cụm tiếng Việt chỉ xuất hiện bên trong một cụm dài hơn. Chỉ cần so với cụm dài hơn đúng một âm tiết:
+ * cụm ngắn hơn luôn có mặt ở ít nhất những đoạn của cụm dài, nên quan hệ này bắc cầu.
+ */
+function fragmentKeys(acc: Map<string, Acc>): Set<string> {
+  const out = new Set<string>()
+  for (const a of acc.values()) {
+    if (!a.vi || a.n < 3) continue
+    const words = a.key.split(" ")
+    for (const key of [words.slice(0, -1).join(" "), words.slice(1).join(" ")]) {
+      const part = acc.get(key)
+      if (part && part.texts === a.texts) out.add(key)
+    }
+  }
+  return out
 }
 
 function round2(n: number): number {
@@ -204,7 +238,7 @@ export function inferInterests(input: InferInput): InferredInterest[] {
   const get = (key: string, label: string, n: number): Acc => {
     let a = acc.get(key)
     if (!a) {
-      a = { key, label, labelCount: new Map(), score: 0, signals: 0, n, buckets: new Map(), fromStrong: false, declared: false }
+      a = { key, label, labelCount: new Map(), score: 0, signals: 0, n, vi: false, texts: 0, buckets: new Map(), fromStrong: false, declared: false }
       acc.set(key, a)
     }
     a.labelCount.set(label, (a.labelCount.get(label) ?? 0) + 1)
@@ -220,7 +254,12 @@ export function inferInterests(input: InferInput): InferredInterest[] {
     if (!text.trim()) return
     const age = Number.isFinite(ts) ? Math.max(0, (now - ts) / 86_400_000) : 0
     const w = weight * decay(age, half)
-    for (const p of extractPhrases(text)) bump(get(p.key, p.label, p.n), w, bucket)
+    for (const p of extractPhrases(text)) {
+      const a = get(p.key, p.label, p.n)
+      a.vi ||= p.vi
+      a.texts += 1
+      bump(a, w, bucket)
+    }
   }
 
   // 1) Sự kiện
@@ -291,17 +330,24 @@ export function inferInterests(input: InferInput): InferredInterest[] {
   }
 
   // Lọc + chọn
+  // Tính mảnh trước khi bỏ khoá bị chặn: đã bỏ cả cụm thì mảnh của nó cũng không được mọc lại.
+  const fragments = fragmentKeys(acc)
   const kept: Acc[] = []
   for (const a of acc.values()) {
     if (blocked.has(a.key)) continue
+    if (!a.declared && !a.fromStrong && fragments.has(a.key)) continue
     if (!a.declared && !a.fromStrong && a.signals < MIN_OCCURRENCES) continue
     kept.push(a)
   }
-  // Từ đơn bị cụm 2 từ chứa nó "nuốt" khi cụm xuất hiện gần bằng.
-  const bigrams = kept.filter((a) => a.n === 2)
+  // Từ đơn bị cụm chứa nó "nuốt" khi cụm xuất hiện gần bằng.
+  const inPhrase = new Map<string, number>() // từ → số tín hiệu lớn nhất của một cụm chứa nó
+  for (const b of kept) {
+    if (b.n < 2) continue
+    for (const w of b.key.split(" ")) inPhrase.set(w, Math.max(inPhrase.get(w) ?? 0, b.signals))
+  }
   const final = kept.filter((a) => {
     if (a.n !== 1 || a.declared || a.fromStrong) return true
-    return !bigrams.some((b) => b.key.split(" ").includes(a.key) && b.signals >= a.signals * 0.8)
+    return !((inPhrase.get(a.key) ?? 0) >= a.signals * 0.8)
   })
 
   const out: InferredInterest[] = final.map((a) => {

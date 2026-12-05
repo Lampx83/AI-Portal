@@ -58,9 +58,10 @@ test("phân rã theo thời gian: tín hiệu mới nặng hơn tín hiệu 90 n
 
 test("giữ nhãn gốc có dấu dù khoá bỏ dấu; gộp biến thể không dấu", () => {
   const out = inferInterests({ now: NOW, events: [search("kinh tế lượng", 1), search("kinh te luong", 2)] })
-  const it = out.find((i) => i.key === "kinh te")
+  const it = out.find((i) => i.key === "kinh te luong")
   assert.ok(it)
-  assert.equal(it!.label, "kinh tế") // dạng có dấu thắng khi cùng số lần? (xem chọn nhãn)
+  assert.equal(it!.label, "kinh tế lượng") // cùng số lần: giữ dạng gặp trước (có dấu)
+  assert.ok(!out.some((i) => i.key === "kinh te" || i.key === "te luong"), "không tách rời cụm")
 })
 
 test("khoá bị chặn (đã bỏ) không được đề xuất lại", () => {
@@ -109,4 +110,55 @@ test("đầu vào rác không làm hỏng", () => {
     events: [{ type: "search", payload: { query: 123 as any }, createdAt: "không phải ngày" }, { type: "search", payload: null, createdAt: NOW }],
   })
   assert.deepEqual(out, [])
+})
+
+const keysOf = (queries: string[], extra: Partial<Parameters<typeof inferInterests>[0]> = {}) =>
+  inferInterests({ now: NOW, events: queries.map((q, i) => search(q, i + 1)), ...extra }).map((i) => i.key).sort()
+
+test("tiếng Việt: không đề xuất mảnh cắt ngang từ ghép, giữ nguyên cụm đã gõ", () => {
+  const q = "chuyển đổi số trong giáo dục đại học"
+  const out = inferInterests({ now: NOW, events: [search(q, 1), search(q, 2)] })
+  assert.deepEqual(out.map((i) => i.label).sort(), ["chuyển đổi số", "giáo dục đại học"])
+})
+
+test("tiếng Việt: phần chung của nhiều câu tìm khác nhau thành chủ đề trọn cụm", () => {
+  assert.deepEqual(
+    keysOf(["chuyển đổi số trong giáo dục đại học", "tự chủ giáo dục đại học", "chuyển đổi số ngân hàng"]),
+    ["chuyen doi so", "giao duc dai hoc"]
+  )
+})
+
+test("tiếng Việt: cụm ngắn xuất hiện rộng hơn cụm dài thì giữ cả hai", () => {
+  assert.deepEqual(keysOf(["dự báo lạm phát", "dự báo lạm phát", "lạm phát và tỷ giá"]), ["du bao lam phat", "lam phat"])
+})
+
+test("tiếng Việt gõ không dấu cũng không bị cắt mảnh", () => {
+  assert.deepEqual(keysOf(["giáo dục đại học", "giao duc dai hoc"]), ["giao duc dai hoc"])
+  assert.deepEqual(keysOf(["giao duc dai hoc", "giao duc dai hoc"]), ["giao duc dai hoc"])
+})
+
+test("âm tiết Việt viết không dấu không thành chủ đề đơn lẻ; từ tiếng Anh thì vẫn được", () => {
+  // «doi» trùng từ dừng «đối» khi gõ không dấu, để lại «chuyen» đứng một mình.
+  assert.deepEqual(keysOf(["chuyen doi so", "chuyen doi so"]), [])
+  assert.deepEqual(keysOf(["chatbot", "chatbot"]), ["chatbot"])
+  assert.ok(keysOf(["ứng dụng chatbot", "chatbot cho sinh viên"]).includes("chatbot"))
+})
+
+test("tiếng Việt: bỏ cả cụm thì các mảnh của nó không mọc lại", () => {
+  assert.deepEqual(keysOf(["giáo dục đại học", "giáo dục đại học"], { blockedKeys: ["giao duc dai hoc"] }), [])
+})
+
+test("tiếng Việt: từ khoá người dùng tự đặt không bị cụm dài hơn nuốt", () => {
+  assert.deepEqual(keysOf(["chuyển đổi số", "chuyển đổi số"], { projectKeywords: ["chuyển đổi"] }), ["chuyen doi", "chuyen doi so"])
+})
+
+test("tiếng Anh giữ cách tách cũ (cụm 2 từ)", () => {
+  const keys = extractPhrases("learning analytics dashboard").map((p) => p.key)
+  assert.ok(keys.includes("learning analytics") && keys.includes("analytics dashboard"))
+  assert.ok(!keys.includes("learning analytics dashboard"))
+})
+
+test("tiếng Việt: âm tiết một chữ (y, ý) không bị rơi làm ghép nhầm hai bên", () => {
+  assert.deepEqual(tokenize("chăm sóc y tế"), ["chăm", "sóc", "y", "tế"])
+  assert.deepEqual(keysOf(["ý định mua", "ý định mua"]), ["y dinh mua"])
 })
