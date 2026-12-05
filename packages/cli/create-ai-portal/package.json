@@ -26,6 +26,6 @@
   },
   "homepage": "https://ai-portal-nine.vercel.app/",
   "dependencies": {
-    "tar": "^7.4.0"
+    "tar": "^8.0.2"
   }
 }
