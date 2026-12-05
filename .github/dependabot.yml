@@ -1,0 +1,34 @@
+version: 2
+# Dependabot (bật 05/12/2026): cập nhật npm hằng tuần, gom bản vá minor/patch vào một PR,
+# không tự mở PR nâng bản chính (major): nâng major làm chủ động theo kế hoạch riêng.
+# Bản vá bảo mật (security updates) bật trong Settings → Code security, gom nhóm bên dưới.
+updates:
+  - package-ecosystem: "npm"
+    directories:
+      - "/backend"
+      - "/desktop"
+      - "/frontend"
+      - "/packages/cli/create-ai-portal"
+      - "/website"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      npm-security:
+        applies-to: security-updates
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
