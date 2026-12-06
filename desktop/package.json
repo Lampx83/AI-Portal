@@ -21,10 +21,10 @@
     "dist:dir": "npm run build && electron-builder --dir --publish never"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
-    "electron": "44.6.0",
-    "electron-builder": "^26.15.3",
-    "playwright-core": "^1.64.1",
+    "@types/node": "^22.20.7",
+    "electron": "44.12.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2",
     "typescript": "^5.9.3"
   },
   "build": {
@@ -95,7 +95,7 @@
   },
   "dependencies": {
     "diff": "^8.0.4",
-    "fflate": "^0.8.2",
-    "unpdf": "^1.9.0"
+    "fflate": "^0.8.3",
+    "unpdf": "^1.9.1"
   }
 }
