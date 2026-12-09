@@ -405,6 +405,7 @@ export async function getAgentsForOrchestrator(): Promise<
   const toolConfigByAlias = new Map(toolConfigs.map((c) => [c.alias, c.configJson]))
   const fromTools = tools
     .filter((t): t is typeof t & { baseUrl: string } => t.baseUrl != null && t.baseUrl !== "")
+    .filter((t) => (toolConfigByAlias.get(t.alias) as { routing_disabled?: unknown } | undefined)?.routing_disabled !== true)
     .map((t) => {
       const cfg = toolConfigByAlias.get(t.alias) as { routing_hint?: string } | undefined
       const routingHint = typeof cfg?.routing_hint === "string" ? cfg.routing_hint : undefined
