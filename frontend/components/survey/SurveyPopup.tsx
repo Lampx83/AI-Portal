@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { X, Loader2, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -13,6 +13,16 @@ import {
 } from "@/lib/api/surveys"
 import { markCompleted, markDismissed } from "@/lib/survey-storage"
 import { useLanguage } from "@/contexts/language-context"
+import { visibleQuestionIds } from "@/lib/survey-visibility"
+
+/** Thang Likert: phương án có id đúng "1".."n" (n = 5 hoặc 7) → hiện thành một hàng ngang. */
+function isScaleQuestion(options: { id: string }[]): boolean {
+  if (options.length !== 5 && options.length !== 7) return false
+  return options.every((o, i) => o.id === String(i + 1))
+}
+
+/** Danh sách dài (vd tỉnh/thành) hiện bằng ô chọn thả xuống cho gọn. */
+const SELECT_THRESHOLD = 12
 
 interface Props {
   survey: ActiveSurvey
@@ -37,6 +47,10 @@ export function SurveyPopup({ survey, onClose }: Props) {
       return { ...a, [qid]: { ...a[qid], options: next } }
     })
 
+  // Rẽ nhánh: chỉ hiện (và chỉ kiểm tra, chỉ gửi) các câu thoả điều kiện show_if.
+  const visibleIds = useMemo(() => visibleQuestionIds(survey.questions, answers), [survey.questions, answers])
+  const visibleQuestions = survey.questions.filter((q) => visibleIds.has(q.id))
+
   const dc = survey.display_config || {}
   const position = dc.position ?? "center"
   const dismissible = dc.dismissible !== false
@@ -48,8 +62,8 @@ export function SurveyPopup({ survey, onClose }: Props) {
   }
 
   const handleSubmit = async () => {
-    // validate required
-    for (const q of survey.questions) {
+    // validate required (chỉ các câu đang hiện)
+    for (const q of visibleQuestions) {
       const ans = answers[q.id]
       if (q.type === "text") {
         if (q.is_required && !ans?.text?.trim()) {
@@ -85,7 +99,9 @@ export function SurveyPopup({ survey, onClose }: Props) {
     }
     setSubmitting(true)
     try {
-      await submitSurveyResponse(survey.id, answers)
+      const visibleAnswers: Record<string, SurveyAnswer> = {}
+      for (const q of visibleQuestions) if (answers[q.id]) visibleAnswers[q.id] = answers[q.id]
+      await submitSurveyResponse(survey.id, visibleAnswers)
       markCompleted(survey.id)
       setDone(true)
       logSurveyImpression(survey.id, "completed")
@@ -157,7 +173,7 @@ export function SurveyPopup({ survey, onClose }: Props) {
       </div>
 
       <div className="flex-1 overflow-auto p-4 space-y-4">
-        {survey.questions.map((q, qi) => {
+        {visibleQuestions.map((q, qi) => {
           const ans = answers[q.id]
           return (
             <div key={q.id} className="space-y-2">
@@ -210,6 +226,50 @@ export function SurveyPopup({ survey, onClose }: Props) {
                     )
                   })}
                 </div>
+              ) : isScaleQuestion(q.options) ? (
+                <div
+                  role="radiogroup"
+                  className="grid gap-1.5"
+                  style={{ gridTemplateColumns: `repeat(${q.options.length}, minmax(0, 1fr))` }}
+                >
+                  {q.options.map((opt) => {
+                    const checked = ans?.option === opt.id
+                    return (
+                      <label
+                        key={opt.id}
+                        className={`flex flex-col items-center gap-1 p-1.5 rounded-md border cursor-pointer text-center transition-colors ${
+                          checked ? "border-primary bg-primary/10" : "hover:bg-muted/50"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`q_${q.id}`}
+                          value={opt.id}
+                          checked={checked}
+                          onChange={() => setOption(q.id, opt.id)}
+                          className="accent-primary"
+                        />
+                        <span className="text-sm font-semibold">{opt.id}</span>
+                        <span className="text-[11px] leading-tight text-muted-foreground">{opt.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              ) : q.options.length > SELECT_THRESHOLD && !q.options.some((o) => o.allow_text) ? (
+                <select
+                  value={ans?.option ?? ""}
+                  onChange={(e) => setOption(q.id, e.target.value)}
+                  className="w-full rounded-md border bg-background p-2 text-sm"
+                >
+                  <option value="" disabled>
+                    —
+                  </option>
+                  {q.options.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               ) : (
                 <div className="space-y-1.5">
                   {q.options.map((opt) => {

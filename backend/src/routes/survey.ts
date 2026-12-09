@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt"
 import { query } from "../lib/db"
 import { getSetting } from "../lib/settings"
 import { parseCookies } from "../lib/parse-cookies"
+import { visibleQuestionIds } from "../lib/survey-visibility"
 
 const router = Router()
 
@@ -120,7 +121,7 @@ router.get("/active", async (req: Request, res: Response) => {
 
       // load câu hỏi
       const qRes = await query(
-        `SELECT id, order_index, type, title, description, is_required, options
+        `SELECT id, order_index, type, title, description, is_required, options, code, show_if
          FROM ai_portal.survey_questions WHERE survey_id = $1::uuid ORDER BY order_index ASC, id ASC`,
         [s.id]
       )
@@ -182,7 +183,7 @@ router.get("/by-slug/:slug", async (req: Request, res: Response) => {
     }
 
     const qRes = await query(
-      `SELECT id, order_index, type, title, description, is_required, options
+      `SELECT id, order_index, type, title, description, is_required, options, code, show_if
        FROM ai_portal.survey_questions WHERE survey_id = $1::uuid ORDER BY order_index ASC, id ASC`,
       [s.id]
     )
@@ -261,11 +262,23 @@ router.post("/:id/response", async (req: Request, res: Response) => {
     }
 
     const qRes = await query(
-      `SELECT id, type, is_required, options FROM ai_portal.survey_questions WHERE survey_id = $1::uuid`,
+      `SELECT id, type, is_required, options, code, show_if FROM ai_portal.survey_questions
+       WHERE survey_id = $1::uuid ORDER BY order_index ASC, id ASC`,
       [id]
     )
     const cleanedAnswers: Record<string, { option?: string; options?: string[]; text?: string }> = {}
-    for (const q of qRes.rows as any[]) {
+    // Rẽ nhánh: câu bị ẩn (show_if không thoả) không bắt buộc và không lưu.
+    // Tính dần theo thứ tự, dựa trên câu trả lời đã làm sạch của các câu đứng trước.
+    const qRows = qRes.rows as any[]
+    const hasBranching = qRows.some((q) => q.show_if)
+    for (const q of qRows) {
+      if (hasBranching) {
+        const visible = visibleQuestionIds(
+          qRows.slice(0, qRows.indexOf(q) + 1),
+          cleanedAnswers as Record<string, { option?: string; options?: string[] }>
+        )
+        if (!visible.has(q.id)) continue
+      }
       const ans = answers[q.id]
       const qType = q.type === "text" ? "text" : q.type === "multi_choice" ? "multi_choice" : "single_choice"
       if (qType === "text") {
