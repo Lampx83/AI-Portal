@@ -34,10 +34,14 @@ export function SurveyPopup({ survey, onClose }: Props) {
   const { t } = useLanguage()
   const [answers, setAnswers] = useState<Record<string, SurveyAnswer>>({})
   const [submitting, setSubmitting] = useState(false)
+  // Câu đang báo thiếu: viền đỏ + cuộn tới để người trả lời dễ tìm.
+  const [errorQid, setErrorQid] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
-  const setOption = (qid: string, optionId: string) =>
+  const setOption = (qid: string, optionId: string) => {
+    if (qid === errorQid) setErrorQid(null)
     setAnswers((a) => ({ ...a, [qid]: { option: optionId, text: a[qid]?.text } }))
+  }
   const setText = (qid: string, text: string) =>
     setAnswers((a) => ({ ...a, [qid]: { ...a[qid], text } }))
   const toggleMultiOption = (qid: string, optionId: string, checked: boolean) =>
@@ -63,11 +67,18 @@ export function SurveyPopup({ survey, onClose }: Props) {
 
   const handleSubmit = async () => {
     // validate required (chỉ các câu đang hiện)
-    for (const q of visibleQuestions) {
+    for (const [qi, q] of visibleQuestions.entries()) {
+      // Số thứ tự hiển thị (trùng số đầu câu trên popup) + tên câu, để dễ dò tìm.
+      const label = `${qi + 1}. ${q.title}`
+      const fail = (title: string) => {
+        toast({ title, variant: "destructive" })
+        setErrorQid(q.id)
+        document.getElementById(`survey-q-${q.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+      }
       const ans = answers[q.id]
       if (q.type === "text") {
         if (q.is_required && !ans?.text?.trim()) {
-          toast({ title: `${t("survey.pleaseAnswer")}: ${q.title}`, variant: "destructive" })
+          fail(`${t("survey.pleaseAnswer")}: ${label}`)
           return
         }
         continue
@@ -75,28 +86,29 @@ export function SurveyPopup({ survey, onClose }: Props) {
       if (q.type === "multi_choice") {
         const sel = ans?.options ?? []
         if (q.is_required && sel.length === 0) {
-          toast({ title: `${t("survey.pleaseSelectAtLeast")}: ${q.title}`, variant: "destructive" })
+          fail(`${t("survey.pleaseSelectAtLeast")}: ${label}`)
           return
         }
         const needsText = sel.some((oid) => q.options.find((o) => o.id === oid)?.allow_text)
         if (needsText && !ans?.text?.trim() && q.is_required) {
-          toast({ title: `${t("survey.pleaseFillOtherOption")}: ${q.title}`, variant: "destructive" })
+          fail(`${t("survey.pleaseFillOtherOption")}: ${label}`)
           return
         }
         continue
       }
       if (q.is_required && !ans?.option) {
-        toast({ title: `${t("survey.pleaseAnswer")}: ${q.title}`, variant: "destructive" })
+        fail(`${t("survey.pleaseAnswer")}: ${label}`)
         return
       }
       if (ans?.option) {
         const opt = q.options.find((o) => o.id === ans.option)
         if (opt?.allow_text && !ans?.text?.trim() && q.is_required) {
-          toast({ title: `${t("survey.pleaseFillContentForOption")} "${opt.label}" ${t("survey.forQuestion")}: ${q.title}`, variant: "destructive" })
+          fail(`${t("survey.pleaseFillContentForOption")} "${opt.label}" ${t("survey.forQuestion")}: ${label}`)
           return
         }
       }
     }
+    setErrorQid(null)
     setSubmitting(true)
     try {
       const visibleAnswers: Record<string, SurveyAnswer> = {}
@@ -176,7 +188,11 @@ export function SurveyPopup({ survey, onClose }: Props) {
         {visibleQuestions.map((q, qi) => {
           const ans = answers[q.id]
           return (
-            <div key={q.id} className="space-y-2">
+            <div
+              key={q.id}
+              id={`survey-q-${q.id}`}
+              className={`space-y-2 ${errorQid === q.id ? "rounded-md ring-2 ring-destructive ring-offset-2" : ""}`}
+            >
               <div className="text-base font-semibold text-primary border-l-4 border-primary pl-3 py-1 bg-primary/5 rounded-r">
                 {qi + 1}. {q.title}
                 {q.is_required && <span className="text-destructive ml-1">*</span>}
