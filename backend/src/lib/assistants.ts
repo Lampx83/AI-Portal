@@ -378,7 +378,11 @@ export async function getAgentsForOrchestrator(): Promise<
   }>
 > {
   const configs = await getAssistantConfigs()
-  const withoutCentral = configs.filter((c) => c.alias !== "central")
+  // config_json.routing_disabled = true: trợ lý vẫn hiện cho người dùng nhưng Central không tự chuyển câu hỏi tới
+  // (vd. hai trợ lý dùng chung một dịch vụ — chỉ để một cái nhận câu hỏi, tránh trả lời trùng).
+  const withoutCentral = configs.filter(
+    (c) => c.alias !== "central" && (c.configJson as { routing_disabled?: unknown } | undefined)?.routing_disabled !== true
+  )
   const configByAlias = new Map(withoutCentral.map((c) => [c.alias, c.configJson]))
   const assistants = await Promise.all(withoutCentral.map((c) => getAssistant(c)))
   const fromAssistants = assistants.map((a) => {
