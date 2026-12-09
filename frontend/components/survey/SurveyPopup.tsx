@@ -36,10 +36,15 @@ export function SurveyPopup({ survey, onClose }: Props) {
   const [submitting, setSubmitting] = useState(false)
   // Câu đang báo thiếu: viền đỏ + cuộn tới để người trả lời dễ tìm.
   const [errorQid, setErrorQid] = useState<string | null>(null)
+  // Nhắc lỗi hiện ngay trong popup (toast có thể bị lớp nền mờ của popup che).
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
   const setOption = (qid: string, optionId: string) => {
-    if (qid === errorQid) setErrorQid(null)
+    if (qid === errorQid) {
+      setErrorQid(null)
+      setErrorMsg(null)
+    }
     setAnswers((a) => ({ ...a, [qid]: { option: optionId, text: a[qid]?.text } }))
   }
   const setText = (qid: string, text: string) =>
@@ -73,6 +78,7 @@ export function SurveyPopup({ survey, onClose }: Props) {
       const fail = (title: string) => {
         toast({ title, variant: "destructive" })
         setErrorQid(q.id)
+        setErrorMsg(title)
         document.getElementById(`survey-q-${q.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
       }
       const ans = answers[q.id]
@@ -109,6 +115,7 @@ export function SurveyPopup({ survey, onClose }: Props) {
       }
     }
     setErrorQid(null)
+    setErrorMsg(null)
     setSubmitting(true)
     try {
       const visibleAnswers: Record<string, SurveyAnswer> = {}
@@ -326,7 +333,20 @@ export function SurveyPopup({ survey, onClose }: Props) {
         })}
       </div>
 
-      <div className="p-4 pt-2 border-t flex justify-end gap-2">
+      <div className="p-4 pt-2 border-t flex items-center justify-end gap-2">
+        {errorMsg && (
+          <button
+            type="button"
+            role="alert"
+            onClick={() =>
+              errorQid &&
+              document.getElementById(`survey-q-${errorQid}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+            }
+            className="mr-auto min-w-0 text-left text-sm font-medium text-destructive line-clamp-2"
+          >
+            {errorMsg}
+          </button>
+        )}
         {dismissible && (
           <Button variant="ghost" size="sm" onClick={handleDismiss} disabled={submitting}>
             {t("survey.later")}
