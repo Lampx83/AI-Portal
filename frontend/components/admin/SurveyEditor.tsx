@@ -110,6 +110,8 @@ function toInput(s: SurveyFull | null): SurveyInput {
       description: q.description ?? "",
       is_required: q.is_required,
       options: q.options.map((o) => ({ id: o.id, label: o.label, allow_text: !!o.allow_text })),
+      code: q.code ?? null,
+      show_if: q.show_if ?? null,
     })),
   }
 }
@@ -408,7 +410,15 @@ export function SurveyEditor({ open, onClose, initial, onSaved }: Props) {
               {form.questions.map((q, qi) => (
                 <div key={qi} className="rounded-lg border p-3 space-y-2 bg-muted/30">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Câu {qi + 1}</span>
+                    <span className="text-sm font-medium">
+                      Câu {qi + 1}
+                      {q.code && <span className="ml-2 font-mono text-xs text-muted-foreground">{q.code}</span>}
+                      {q.show_if && (
+                        <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-normal text-primary">
+                          Chỉ hiện khi {q.show_if.code} = {q.show_if.in.join(" / ")}
+                        </span>
+                      )}
+                    </span>
                     <div className="flex items-center gap-1">
                       <Button size="icon" variant="ghost" onClick={() => moveQuestion(qi, -1)} disabled={qi === 0}>
                         <ArrowUp className="h-4 w-4" />

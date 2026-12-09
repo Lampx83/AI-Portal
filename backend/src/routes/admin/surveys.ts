@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express"
+import { normalizeCode, normalizeShowIf } from "../../lib/survey-visibility"
 import { getToken } from "next-auth/jwt"
 import { query, withTransaction } from "../../lib/db"
 import { getSetting } from "../../lib/settings"
@@ -32,6 +33,10 @@ type QuestionInput = {
   description?: string | null
   is_required?: boolean
   options: Array<{ id: string; label: string; allow_text?: boolean }>
+  /** Mã câu hỏi (cho rẽ nhánh và xuất dữ liệu). undefined khi sửa = giữ nguyên giá trị cũ. */
+  code?: string | null
+  /** Điều kiện hiện: { code, in: [option ids] }. undefined khi sửa = giữ nguyên. */
+  show_if?: { code: string; in: string[] } | null
 }
 
 type SurveyInput = {
@@ -114,7 +119,7 @@ async function loadSurveyFull(id: string) {
   if (sRes.rows.length === 0) return null
   const survey = sRes.rows[0]
   const qRes = await query(
-    `SELECT id, order_index, type, title, description, is_required, options
+    `SELECT id, order_index, type, title, description, is_required, options, code, show_if
      FROM ai_portal.survey_questions WHERE survey_id = $1::uuid ORDER BY order_index ASC, id ASC`,
     [id]
   )
@@ -186,8 +191,8 @@ router.post("/", adminOnly, async (req: Request, res: Response) => {
         const qType = q.type === "text" ? "text" : q.type === "multi_choice" ? "multi_choice" : "single_choice"
         await client.query(
           `INSERT INTO ai_portal.survey_questions
-           (survey_id, order_index, type, title, description, is_required, options)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb)`,
+           (survey_id, order_index, type, title, description, is_required, options, code, show_if)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb)`,
           [
             newId,
             Number(q.order_index ?? i),
@@ -196,6 +201,8 @@ router.post("/", adminOnly, async (req: Request, res: Response) => {
             q.description?.toString().trim() || null,
             q.is_required !== false,
             JSON.stringify(qType === "text" ? [] : q.options),
+            normalizeCode(q.code),
+            JSON.stringify(normalizeShowIf(q.show_if)),
           ]
         )
       }
@@ -260,23 +267,30 @@ router.put("/:id", adminOnly, async (req: Request, res: Response) => {
         const optionsJson = JSON.stringify(qType === "text" ? [] : q.options)
         const orderIndex = Number(q.order_index ?? i)
         const incomingId = typeof q.id === "string" && UUID_RE.test(q.id) ? q.id : null
+        // code/show_if: không gửi (undefined) = giữ nguyên, để trình sửa cũ không xoá mất rẽ nhánh.
+        const hasCode = q.code !== undefined
+        const hasShowIf = q.show_if !== undefined
+        const code = normalizeCode(q.code)
+        const showIfJson = JSON.stringify(normalizeShowIf(q.show_if))
 
         if (incomingId && existingIds.has(incomingId)) {
           await client.query(
             `UPDATE ai_portal.survey_questions
              SET order_index = $1, type = $2, title = $3, description = $4,
-                 is_required = $5, options = $6::jsonb
+                 is_required = $5, options = $6::jsonb,
+                 code = CASE WHEN $9::boolean THEN $10 ELSE code END,
+                 show_if = CASE WHEN $11::boolean THEN $12::jsonb ELSE show_if END
              WHERE id = $7::uuid AND survey_id = $8::uuid`,
-            [orderIndex, qType, title, description, isRequired, optionsJson, incomingId, id]
+            [orderIndex, qType, title, description, isRequired, optionsJson, incomingId, id, hasCode, code, hasShowIf, showIfJson]
           )
           keepIds.add(incomingId)
         } else {
           const ins = await client.query(
             `INSERT INTO ai_portal.survey_questions
-             (survey_id, order_index, type, title, description, is_required, options)
-             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb)
+             (survey_id, order_index, type, title, description, is_required, options, code, show_if)
+             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb)
              RETURNING id`,
-            [id, orderIndex, qType, title, description, isRequired, optionsJson]
+            [id, orderIndex, qType, title, description, isRequired, optionsJson, code, showIfJson]
           )
           const newId = (ins.rows[0] as { id: string }).id
           keepIds.add(newId)
@@ -542,6 +556,8 @@ router.get("/:id/export", adminOnly, async (req: Request, res: Response) => {
         description: q.description,
         is_required: q.is_required,
         options: q.options,
+        code: q.code ?? null,
+        show_if: q.show_if ?? null,
       })),
     }
     res.setHeader("Content-Type", "application/json; charset=utf-8")
@@ -592,6 +608,8 @@ router.post("/import", adminOnly, async (req: Request, res: Response) => {
               allow_text: !!o.allow_text,
             }))
           : [],
+        code: normalizeCode(q.code),
+        show_if: normalizeShowIf(q.show_if),
       })),
     }
     const err = validateSurveyInput(input)
@@ -622,8 +640,8 @@ router.post("/import", adminOnly, async (req: Request, res: Response) => {
         const qType = q.type === "text" ? "text" : q.type === "multi_choice" ? "multi_choice" : "single_choice"
         await client.query(
           `INSERT INTO ai_portal.survey_questions
-           (survey_id, order_index, type, title, description, is_required, options)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb)`,
+           (survey_id, order_index, type, title, description, is_required, options, code, show_if)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb)`,
           [
             newId,
             Number(q.order_index ?? i),
@@ -632,6 +650,8 @@ router.post("/import", adminOnly, async (req: Request, res: Response) => {
             q.description,
             q.is_required,
             JSON.stringify(qType === "text" ? [] : q.options),
+            normalizeCode(q.code),
+            JSON.stringify(normalizeShowIf(q.show_if)),
           ]
         )
       }
@@ -694,7 +714,7 @@ router.get("/:id/responses", adminOnly, async (req: Request, res: Response) => {
         "user_email",
         "user_display_name",
         "guest_device_id",
-        ...questions.map((q) => `Q: ${q.title}`),
+        ...questions.map((q) => (q.code ? `${q.code}: ${q.title}` : `Q: ${q.title}`)),
       ]
       const escape = (v: any) => {
         const s = v == null ? "" : String(v)

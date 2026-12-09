@@ -8,6 +8,9 @@ export type SurveyOption = { id: string; label: string; allow_text?: boolean }
 
 export type SurveyAnswer = { option?: string; options?: string[]; text?: string }
 
+/** Điều kiện hiện câu hỏi: câu mang mã `code` được chọn một trong các phương án `in`. */
+export type SurveyShowIf = { code: string; in: string[] }
+
 export type SurveyQuestion = {
   id?: string
   order_index?: number
@@ -16,6 +19,8 @@ export type SurveyQuestion = {
   description?: string | null
   is_required: boolean
   options: SurveyOption[]
+  code?: string | null
+  show_if?: SurveyShowIf | null
 }
 
 export type SurveyDisplayConfig = {
@@ -68,6 +73,8 @@ export type SurveyFull = {
     description: string | null
     is_required: boolean
     options: SurveyOption[]
+    code?: string | null
+    show_if?: SurveyShowIf | null
   }>
 }
 
@@ -188,6 +195,8 @@ export type ActiveSurvey = {
     description: string | null
     is_required: boolean
     options: SurveyOption[]
+    code?: string | null
+    show_if?: SurveyShowIf | null
   }>
 }
 
