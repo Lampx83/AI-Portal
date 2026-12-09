@@ -24,6 +24,10 @@ export type Branding = {
   hideMenuSettings?: boolean
   hideMenuAdmin?: boolean
   hideMenuDevDocs?: boolean
+  /** Ẩn nút/liên kết «Tải ứng dụng cho máy tính» (app_settings.hide_desktop_download). */
+  hideDesktopDownload?: boolean
+  /** Ẩn nút «Hướng dẫn sử dụng»/Trợ giúp (app_settings.hide_user_guide). */
+  hideUserGuide?: boolean
   /** Câu gợi ý màn hình chào của Central — cấu hình theo instance; rỗng → frontend dùng mặc định. */
   centralSamplePrompts?: string[]
 }
@@ -54,6 +58,8 @@ export async function getBranding(): Promise<Branding> {
     hideMenuSettings?: boolean
     hideMenuAdmin?: boolean
     hideMenuDevDocs?: boolean
+    hideDesktopDownload?: boolean
+    hideUserGuide?: boolean
     centralSamplePrompts?: string[]
   }
   return {
@@ -75,6 +81,8 @@ export async function getBranding(): Promise<Branding> {
     hideMenuSettings: d.hideMenuSettings === true,
     hideMenuAdmin: d.hideMenuAdmin === true,
     hideMenuDevDocs: d.hideMenuDevDocs === true,
+    hideDesktopDownload: d.hideDesktopDownload === true,
+    hideUserGuide: d.hideUserGuide === true,
     centralSamplePrompts: Array.isArray(d.centralSamplePrompts)
       ? d.centralSamplePrompts.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
       : undefined,

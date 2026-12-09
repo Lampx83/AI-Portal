@@ -151,7 +151,7 @@ export function Header() {
                     </div>
 
                     <div className="flex shrink-0 items-center space-x-0.5 sm:space-x-2">
-                        {!inDesktopApp && (
+                        {!inDesktopApp && !branding.hideDesktopDownload && (
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -163,6 +163,7 @@ export function Header() {
                                 <Download className="h-5 w-5" />
                             </Button>
                         )}
+                        {!branding.hideUserGuide && (
                         <Button
                             variant="ghost"
                             size="icon"
@@ -173,6 +174,7 @@ export function Header() {
                         >
                             <HelpCircle className="h-5 w-5" />
                         </Button>
+                        )}
                         {session?.user && feedbackHub?.enabled && <FeedbackHubLauncher cfg={feedbackHub} />}
                         {session?.user && feedbackHub && !feedbackHub.enabled && (
                             <Button

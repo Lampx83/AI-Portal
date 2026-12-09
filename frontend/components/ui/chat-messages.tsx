@@ -37,6 +37,7 @@ function getBasePath(): string {
 }
 
 function createMarkdownLinkComponents(basePath: string): Components {
+  void basePath // next/link tự áp basePath
   return {
     a: ({ href, children, ...rest }) => {
       const childText =
@@ -47,13 +48,14 @@ function createMarkdownLinkComponents(basePath: string): Components {
             : ""
       // Link nội bộ tới công cụ. Model đôi khi bịa /agents/ hoặc /assistants/ —
       // coi như /tools/ (backend đã sửa alias trong bản cuối; đây là lưới cho lúc
-      // stream). basePath (/tuyen-sinh) phải thêm, nếu không sẽ 404.
+      // stream). next/link TỰ thêm basePath (/tuyen-sinh, /library) — không cộng thêm lần nữa,
+      // nếu không link thành /library/library/tools/… (404).
       const internalHref =
         href != null && /^\/(tools|agents|assistants)\//.test(href)
           ? href.replace(/^\/(agents|assistants)\//, "/tools/")
           : null
       const isInternalTool = internalHref != null
-      const resolvedHref = isInternalTool ? `${basePath}${internalHref}` : (href ?? "#")
+      const resolvedHref = isInternalTool ? internalHref : (href ?? "#")
       // Chỉ rút gọn khi CHÍNH chữ hiển thị dài (thường là URL trần). Link có nhãn
       // ngắn kiểu [Mở tài liệu](https://…rất dài…) giữ nguyên nhãn.
       const isLongText = childText.length > LINK_LONG_THRESHOLD
