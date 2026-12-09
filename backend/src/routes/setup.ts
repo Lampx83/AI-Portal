@@ -435,7 +435,7 @@ router.get("/tool-names", async (req: Request, res: Response) => {
 router.get("/branding", async (_req: Request, res: Response) => {
   try {
     const rows = await query<{ key: string; value: string }>(
-      `SELECT key, value FROM ai_portal.app_settings WHERE key IN ('system_name', 'logo_data_url', 'system_subtitle', 'theme_color', 'projects_enabled', 'hide_new_chat_on_admin', 'hide_tools_on_admin', 'hide_assistants_on_admin', 'hide_chat_history_on_admin', 'hide_apps_all_on_admin', 'hide_assistants_all_on_admin', 'hide_welcome_start_button', 'hide_login_button_on_header', 'hide_menu_profile', 'hide_menu_publications', 'hide_menu_notifications', 'hide_menu_settings', 'hide_menu_admin', 'hide_menu_dev_docs', 'central_sample_prompts')`
+      `SELECT key, value FROM ai_portal.app_settings WHERE key IN ('system_name', 'logo_data_url', 'system_subtitle', 'theme_color', 'projects_enabled', 'hide_new_chat_on_admin', 'hide_tools_on_admin', 'hide_assistants_on_admin', 'hide_chat_history_on_admin', 'hide_apps_all_on_admin', 'hide_assistants_all_on_admin', 'hide_welcome_start_button', 'hide_login_button_on_header', 'hide_menu_profile', 'hide_menu_publications', 'hide_menu_notifications', 'hide_menu_settings', 'hide_menu_admin', 'hide_menu_dev_docs', 'central_sample_prompts', 'hide_desktop_download', 'hide_user_guide')`
     )
     const map = Object.fromEntries(rows.rows.map((r) => [r.key, r.value]))
     const systemName = (map.system_name ?? "").trim()
@@ -457,6 +457,9 @@ router.get("/branding", async (_req: Request, res: Response) => {
     const hideMenuSettings = map.hide_menu_settings === "true"
     const hideMenuAdmin = map.hide_menu_admin === "true"
     const hideMenuDevDocs = map.hide_menu_dev_docs === "true"
+    // Instance không dùng ứng dụng máy tính / tài liệu hướng dẫn chung (vd. Thư viện) có thể ẩn hai liên kết này.
+    const hideDesktopDownload = map.hide_desktop_download === "true"
+    const hideUserGuide = map.hide_user_guide === "true"
     // Câu gợi ý cho màn hình chào của Central — cấu hình theo instance (JSON array chuỗi trong
     // app_settings.central_sample_prompts). Không đặt/không hợp lệ → undefined, frontend dùng mặc định.
     let centralSamplePrompts: string[] | undefined
@@ -490,6 +493,8 @@ router.get("/branding", async (_req: Request, res: Response) => {
         hideMenuSettings,
         hideMenuAdmin,
         hideMenuDevDocs,
+        hideDesktopDownload,
+        hideUserGuide,
         centralSamplePrompts,
       })
     }

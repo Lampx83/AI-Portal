@@ -290,17 +290,19 @@ export default function WelcomePage() {
                 {t("welcome.tryAsGuest")}
               </Button>
             )}
+            {!branding.hideUserGuide && (
             <Button size="lg" variant="outline" className="w-full max-w-xs sm:max-w-none sm:min-w-[200px]" asChild>
               <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/huong-dan.html`} target="_blank" rel="noopener noreferrer">
                 <BookOpen className="h-4 w-4" />
                 {t("welcome.guideButton")}
               </a>
             </Button>
+            )}
           </div>
           {authUiReady && !session?.user && guestEnabled && (
             <p className="text-xs text-muted-foreground max-w-md">{t("welcome.tryAsGuestHint")}</p>
           )}
-          {authUiReady && !inDesktopApp && (
+          {authUiReady && !inDesktopApp && !branding.hideDesktopDownload && (
             <Link href="/tai-ung-dung" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
               <Download className="h-4 w-4" />
               {t("desktopDownload.navLabel")}
