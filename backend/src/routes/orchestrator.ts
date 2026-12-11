@@ -1626,8 +1626,14 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
           "CHỈ dùng (các) mục trả lời ĐÚNG câu hỏi của thí sinh; BỎ QUA phần còn lại. Trả lời " +
           "NGẮN GỌN, đi thẳng vào câu hỏi; KHÔNG thêm chiến lược đăng ký, mốc thời gian, hay " +
           "thông tin ngoài điều được hỏi. Nếu không có mục nào trả lời đúng, nói thẳng là chưa có thông tin."
-        await injectForced(infoEntry, infoKey, { q: promptText, limit: 4 }, note)
-        console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}"`)
+        // Nhận mùa từ câu hỏi để kết quả mùa kia không chiếm chỗ; lấy 8 mục để ngành có nhiều mã
+        // (vd Kiểm toán: 73403, EP12, EP21, CLC3) không bị rơi mã. Không rõ / nhắc cả hai năm → không lọc.
+        const mentions2027 = /\b2027\b|năm nay|năm tới|sắp tới|mùa tới/i.test(promptText)
+        const mentions2026 = /\b2026\b|năm ngoái|năm trước|năm rồi/i.test(promptText)
+        const infoArgs: Record<string, unknown> = { q: promptText, limit: 8 }
+        if (mentions2027 !== mentions2026) infoArgs.season = mentions2027 ? "2027" : "2026"
+        await injectForced(infoEntry, infoKey, infoArgs, note)
+        console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}" season=${infoArgs.season ?? "-"}`)
       }
     }
   } catch (e: any) {
