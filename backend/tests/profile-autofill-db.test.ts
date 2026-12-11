@@ -49,6 +49,16 @@ test("DB: tự điền, người dùng sửa/xoá được giữ, AI chỉ đư�
   p = (await getResearchProfile(id))!
   assert.equal(p.declared.interest_topics, "học máy")
 
+  // xoá chữ do CHÍNH MÌNH gõ thì gợi ý hiện lại; xoá tiếp gợi ý thì mới thôi hẳn
+  await saveDeclaredPatch(id, { interest_topics: "gõ thử" })
+  await saveDeclaredPatch(id, { interest_topics: null })
+  p = (await getResearchProfile(id))!
+  assert.equal(p.declared.interest_topics, "học máy")
+  assert.ok(p.autoFields!.includes("interest_topics"))
+  await saveDeclaredPatch(id, { interest_topics: null })
+  p = (await getResearchProfile(id))!
+  assert.equal(p.declared.interest_topics, undefined)
+
   await query(`DELETE FROM ai_portal.users WHERE id = $1::uuid`, [id])
 })
 
