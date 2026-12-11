@@ -92,3 +92,22 @@ test("truy vấn tiếng Việt được so với bản dịch tiếng Anh", () 
   const out = mergeRecommendations([{ signal: s, translated: "digital transformation higher education", items: [paper("1", "Digital transformation in higher education"), paper("2", "Soil chemistry")] }], {})
   assert.deepEqual(out.map((p) => p.key), ["1"])
 })
+
+test("chủ đề tiếng Việt từ ba âm tiết: trùng một từ ghép lẻ («công nghệ») chưa phải đúng chủ đề", () => {
+  const signal = { kind: "interest" as const, ref: "cong nghe thong tin", text: "Công nghệ thông tin", label: "Công nghệ thông tin", weight: 0.35 }
+  const p = (key: string, title: string) => ({ key, title, authors: [], score: 1, reasons: [] }) as unknown as RankedPaper
+  const out = mergeRecommendations(
+    [
+      {
+        signal,
+        items: [
+          p("a", "Kế toán doanh thu, chi phí tại Công ty Cổ phần Đầu tư Công nghệ ANCOM"),
+          p("b", "Công tác truyền thông nội bộ và thông tin về công nghệ tại doanh nghiệp"),
+          p("c", "Ứng dụng công nghệ thông tin trong quản lý đào tạo đại học"),
+        ],
+      },
+    ],
+    {}
+  )
+  assert.deepEqual(out.map((x) => x.key), ["c"])
+})

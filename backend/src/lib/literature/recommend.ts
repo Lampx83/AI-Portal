@@ -193,7 +193,10 @@ const syllables = (s: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
 
-/** Tiếng Việt viết rời từng âm tiết, bỏ dấu thì trùng bừa (phát/Phật): bài phải có ít nhất hai âm tiết liền nhau của câu, đúng dấu. */
+/**
+ * Tiếng Việt viết rời từng âm tiết, bỏ dấu thì trùng bừa (phát/Phật): bài phải có một đoạn liền nhau của câu, đúng dấu.
+ * Câu từ ba âm tiết thì đoạn đó phải dài ba: chỉ trùng một từ ghép («công nghệ» trong «Công nghệ thông tin») chưa phải cùng chủ đề.
+ */
 function sharesVietnamesePhrase(paper: RankedPaper, query: string): boolean {
   if (!isVietnamese(query)) return true
   const words = syllables(query).filter((w) => !YEAR.test(w))
@@ -202,7 +205,8 @@ function sharesVietnamesePhrase(paper: RankedPaper, query: string): boolean {
   // Bài ghi không dấu thì đành so không dấu.
   const form = isVietnamese(text) ? (w: string) => w : foldText
   const hay = ` ${syllables(text).map(form).join(" ")} `
-  return words.slice(1).some((w, i) => hay.includes(` ${form(words[i])} ${form(w)} `))
+  const run = Math.min(3, words.length)
+  return words.slice(run - 1).some((_, i) => hay.includes(` ${words.slice(i, i + run).map(form).join(" ")} `))
 }
 
 /** Bài có thật sự nói về truy vấn không: đủ số từ của truy vấn xuất hiện trong tiêu đề + tóm tắt. */

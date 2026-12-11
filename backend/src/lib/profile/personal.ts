@@ -4,7 +4,7 @@
  */
 import type { InterestItem, PersonalContext } from "../personalization/types"
 import { CATALOG_FIELDS, getCatalogField } from "./catalog"
-import { cleanText, foldText } from "./text"
+import { cleanText, foldText, cleanMajorName } from "./text"
 import type { DeclaredProfile, ImportedProfile, ProfileRole, ResearchProfile } from "./types"
 
 export type PersonalFields = Pick<PersonalContext, "role" | "unit" | "level" | "languages" | "experience" | "interests">
@@ -80,7 +80,7 @@ const MAJOR_WEIGHT = 0.4
 
 /** Ngành đang học là tín hiệu yếu về chủ đề quan tâm (thấp hơn mọi thứ người dùng tự khai). */
 function withMajorInterest(items: InterestItem[], imp: ImportedProfile | null | undefined): InterestItem[] {
-  const label = imp?.student?.major ? cleanText(imp.student.major).slice(0, 80) : ""
+  const label = imp?.student?.major ? cleanMajorName(imp.student.major).slice(0, 80) : ""
   const key = interestKey(label)
   if (!key || items.some((i) => i.key === key)) return items
   return [...items, { key, label, weight: MAJOR_WEIGHT, source: "inferred" }]
@@ -94,7 +94,7 @@ export function importedPromptLines(imp: ImportedProfile | null | undefined): st
   if (!imp) return []
   const c = (v: string | undefined) => (v ? cleanText(v).replace(/[«»]/g, "") : "")
   const lines: string[] = []
-  const major = c(imp.student?.major || imp.student?.program)
+  const major = cleanMajorName(c(imp.student?.major || imp.student?.program))
   if (major) {
     const cohort = c(imp.student?.cohort)
     const second = c(imp.student?.secondProgram)
