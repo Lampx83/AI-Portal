@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const readline = require('readline');
-const tar = require('tar');
 
 const TEMPLATE_URL = 'https://github.com/Lampx83/AI-Portal/archive/refs/heads/main.tar.gz';
 const TEMPLATE_ROOT_FOLDER = 'AI-Portal-main';
@@ -70,7 +69,9 @@ async function main() {
     console.log('done.');
 
     process.stdout.write('  Extracting... ');
-    await tar.x({ file: tarball, cwd: tmpDir });
+    // Dùng lệnh tar có sẵn (macOS, Linux, Windows 10 trở lên); đường dẫn tương đối để "C:" không bị hiểu là máy từ xa.
+    const unpack = spawnSync('tar', ['-xzf', path.basename(tarball)], { cwd: tmpDir, stdio: 'inherit' });
+    if (unpack.status !== 0) throw new Error('Could not extract the template. Make sure the "tar" command is available.');
     const extracted = path.join(tmpDir, TEMPLATE_ROOT_FOLDER);
     if (!fs.existsSync(extracted)) {
       throw new Error(`Expected folder "${TEMPLATE_ROOT_FOLDER}" not found after extract.`);
