@@ -21,7 +21,9 @@ test("hồ sơ HRM chỉ gồm đơn vị, học hàm/học vị, công bố, c�
     works: { baiBao: [{ TenBaiBao: "Bài", NgayCongBo: "01/01/2026", ThanhVien: "Nguyễn Văn A (00001), Trần B (00002)" }] },
   })
   const imp = byEmail.get("a@example.test")!
-  assert.deepEqual(Object.keys(imp).sort(), ["academicDegree", "academicRank", "publications", "role", "source", "teaching", "unit", "works", "worksTotal"])
+  assert.deepEqual(Object.keys(imp).sort(), ["academicDegree", "academicRank", "publications", "record", "role", "source", "teaching", "unit", "works", "worksTotal"])
+  // bằng chứng nghiên cứu chỉ là các con số đếm
+  assert.ok(Object.values(imp.record!).every((v) => typeof v === "number"))
   assert.deepEqual(Object.keys(imp.works![0]).sort(), ["kind", "title", "year"])
   assert.equal(userFillFromImported(imp).position, "Giảng viên")
   assert.doesNotMatch(JSON.stringify(imp), /00001|00002|Trần B|Trưởng khoa|Hạng II|Đang làm việc|1980|000000000000/)

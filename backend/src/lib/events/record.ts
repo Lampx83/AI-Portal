@@ -6,6 +6,7 @@
  *   hoặc user_id không tồn tại (khách).
  * - Payload được làm sạch (giới hạn độ sâu, độ dài chuỗi, tổng kích thước) trước khi lưu.
  */
+import { createRefreshScheduler } from "../interests/refresh-soon"
 import { query } from "../db"
 import { GUEST_USER_ID, SYSTEM_USER_ID } from "../chat/constants"
 
@@ -110,6 +111,11 @@ export function isSharedUserId(id: string): boolean {
   return v === GUEST_USER_ID || v === SYSTEM_USER_ID
 }
 
+// import động: interests/store phụ thuộc ngược về phần sự kiện
+const refreshInterestsSoon = createRefreshScheduler(async (userId) => (await import("../interests/store")).refreshInterests(userId), {
+  minGapMs: 15 * 60_000,
+})
+
 /** Ghi một sự kiện. Trả true nếu đã ghi; false nếu bị bỏ qua (khách, đã tắt theo dõi, lỗi). */
 export async function recordEvent(input: RecordEventInput): Promise<boolean> {
   try {
@@ -131,7 +137,9 @@ export async function recordEvent(input: RecordEventInput): Promise<boolean> {
         normText(input.source, 60) ?? "web",
       ]
     )
-    return (r.rowCount ?? 0) > 0
+    const written = (r.rowCount ?? 0) > 0
+    if (written) refreshInterestsSoon(input.userId, input.type)
+    return written
   } catch (e) {
     console.warn("[events] recordEvent lỗi:", (e as Error)?.message || e)
     return false

@@ -31,13 +31,16 @@ export function levelSwitches(settings: unknown): LevelSwitches {
   }
 }
 
-type ProfileInput = Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition">
+type ProfileInput = Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition" | "autoFields">
 
 export function applyLevelsToProfile(profile: ProfileInput, s: LevelSwitches): ProfileInput {
+  // Mục hệ thống tự điền được suy từ dữ liệu của tổ chức (mức 1): tắt mức 1 thì bỏ luôn.
+  const auto = new Set(profile.autoFields ?? [])
+  const declared = !s.profile ? {} : s.identity ? profile.declared : Object.fromEntries(Object.entries(profile.declared ?? {}).filter(([k]) => !auto.has(k)))
   return {
     ...profile,
-    ...(s.identity ? {} : { role: "unknown" as const, imported: null, userUnit: undefined, userPosition: undefined }),
-    ...(s.profile ? {} : { declared: {} }),
+    ...(s.identity ? {} : { role: "unknown" as const, imported: null, userUnit: undefined, userPosition: undefined, autoFields: [] }),
+    declared,
   }
 }
 
@@ -80,7 +83,7 @@ export function describeIdentity(profile: Pick<ResearchProfile, "role" | "import
   return out
 }
 
-export function describeDeclared(declared: DeclaredProfile): LevelItem[] {
+export function describeDeclared(declared: DeclaredProfile, autoFields: readonly string[] = []): LevelItem[] {
   const out: LevelItem[] = []
   for (const f of CATALOG_FIELDS) {
     const v = declared?.[f.id]
@@ -89,7 +92,10 @@ export function describeDeclared(declared: DeclaredProfile): LevelItem[] {
     const values = Array.isArray(v) ? v : [String(v)]
     const vi = values.map((x) => label(x, "labelVi")).join(", ")
     const en = values.map((x) => label(x, "labelEn")).join(", ")
-    out.push(item(f.id, f.labelVi, f.labelEn, vi, en !== vi ? en : undefined))
+    const auto = autoFields.includes(f.id)
+    const shownVi = auto ? `${vi} (hệ thống điền)` : vi
+    const shownEn = auto ? `${en} (filled by the system)` : en
+    out.push(item(f.id, f.labelVi, f.labelEn, shownVi, shownEn !== shownVi ? shownEn : undefined))
   }
   return out
 }

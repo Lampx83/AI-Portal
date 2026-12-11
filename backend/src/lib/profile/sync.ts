@@ -32,6 +32,7 @@ import {
   type HrmDirectory,
   type HrmDirectoryStats,
 } from "./hrm"
+import { refreshTopicSuggestionsInBackground } from "./autofill-ai"
 import { StudentApiError, getStudentApiState, getStudentSource, getStudentSourceConfig, studentFieldsToImported, studentIdFromEmail, type StudentApiState } from "./students"
 import type { ImportedProfile } from "./types"
 
@@ -44,8 +45,10 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000
 /** Giờ (giờ Việt Nam) bắt đầu cho phép chạy đồng bộ định kỳ trong ngày. */
 export const SYNC_FROM_HOUR_VN = 2
 const WRITE_CHUNK = 500
-/** Công trình khoa học nạp từ 1/1 của (năm hiện tại − 5). */
+/** Tên công trình chỉ giữ từ (năm hiện tại − 5). */
 const WORKS_YEARS = 5
+/** Số đếm bằng chứng nghiên cứu (đề tài, bài báo) tính từ mốc này. */
+const RECORD_FROM = "1990-01-01"
 const STUDENT_REFRESH_DAYS = 7
 const STUDENT_BATCH_LIMIT = 3000
 const STUDENT_CONCURRENCY = 4
@@ -73,8 +76,8 @@ export async function loadHrmDirectory(
   } catch {
     nckh = undefined
   }
-  const works = await fetchWorks(cfg, { from: `${now.getUTCFullYear() - WORKS_YEARS}-01-01`, to: period.to }, deps)
-  const dir = buildHrmDirectory({ vienChuc, trinhDo, donVi, nckh, period: nckh ? period : undefined, works })
+  const works = await fetchWorks(cfg, { from: RECORD_FROM, to: period.to }, deps)
+  const dir = buildHrmDirectory({ vienChuc, trinhDo, donVi, nckh, period: nckh ? period : undefined, works, worksSince: now.getUTCFullYear() - WORKS_YEARS })
   return { dir, nckhFetched: !!nckh }
 }
 
@@ -217,6 +220,7 @@ export async function syncUserProfile(userIdOrEmail: string, opts: { force?: boo
     if (!imp) return "no_match"
     const found = imp
     await withTransaction((client) => writeImported(client, [{ userId: row.id, imported: found }]))
+    if (found.role === "lecturer") refreshTopicSuggestionsInBackground([row.id])
     return "synced"
   } catch (e) {
     console.warn("[profile-sync] syncUserProfile lỗi:", (e as { code?: string })?.code || (e as Error)?.name || "unknown")
@@ -359,6 +363,7 @@ async function runSyncAll(trigger: string): Promise<SyncSummary> {
       if (!written) return done({ status: "locked" })
       matched = entries.length
       result = written
+      refreshTopicSuggestionsInBackground()
     }
     const students = await syncStudents()
     const stats: SyncStats = {

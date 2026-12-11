@@ -63,6 +63,12 @@ export interface ImportedProfile {
   student?: Record<string, string>
 }
 
+/** Lý do một mục được hệ thống tự điền. */
+export interface AutoBasis {
+  vi: string
+  en: string
+}
+
 export interface Completeness {
   percent: number
   filled: number
@@ -78,6 +84,9 @@ export interface MyResearchProfile {
   importedSource: string | null
   importedAt: string | null
   declared: DeclaredProfile
+  /** Các mục trong declared do hệ thống tự điền (người dùng sửa được). */
+  autoFields?: string[]
+  autoBasis?: Record<string, AutoBasis>
   declaredUpdatedAt: string | null
   completeness: Completeness
   userUnit: string | null

@@ -111,8 +111,22 @@ export function importedPromptLines(imp: ImportedProfile | null | undefined): st
   return lines
 }
 
+/** Chủ đề do hệ thống gợi ý nhẹ hơn chủ đề người dùng tự khai. */
+const AUTO_WEIGHT_FACTOR = 0.65
+
+function profileInterests(declared: DeclaredProfile, autoFields: readonly string[]): InterestItem[] {
+  const auto = new Set(autoFields)
+  const pick = (wantAuto: boolean) => Object.fromEntries(Object.entries(declared).filter(([k]) => auto.has(k) === wantAuto))
+  const own = declaredInterests(pick(false))
+  const seen = new Set(own.map((i) => i.key))
+  const suggested = declaredInterests(pick(true))
+    .filter((i) => !seen.has(i.key))
+    .map((i) => ({ ...i, weight: Math.round(i.weight * AUTO_WEIGHT_FACTOR * 100) / 100, source: "inferred" as const }))
+  return [...own, ...suggested]
+}
+
 export function profileToPersonalFields(
-  profile: Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition">
+  profile: Pick<ResearchProfile, "role" | "imported" | "declared" | "userUnit" | "userPosition" | "autoFields">
 ): PersonalFields {
   const d = profile.declared ?? {}
   const imp = profile.imported
@@ -149,7 +163,7 @@ export function profileToPersonalFields(
     level,
     languages,
     experience,
-    interests: withMajorInterest(declaredInterests(d), imp),
+    interests: withMajorInterest(profileInterests(d, profile.autoFields ?? []), imp),
   }
 }
 

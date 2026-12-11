@@ -25,6 +25,26 @@ export interface ImportedWork {
   year?: number
 }
 
+/** Bằng chứng nghiên cứu dạng số đếm (từ toàn bộ dữ liệu nhân sự), dùng để tự điền hồ sơ. */
+export interface ResearchRecord {
+  /** Số đề tài đã tham gia (kể cả chủ trì). */
+  projects: number
+  projectsLed: number
+  /** Số bài trên tạp chí thuộc Scopus/WoS. */
+  indexed: number
+  /** Số bài (tạp chí, hội thảo) quốc tế. */
+  international: number
+  domestic: number
+  /** Năm của công trình đầu tiên được ghi nhận. */
+  firstYear?: number
+}
+
+/** Lý do một mục được hệ thống tự điền. */
+export interface AutoBasis {
+  vi: string
+  en: string
+}
+
 /**
  * Dữ liệu nhập chuẩn hoá (cột user_research_profiles.imported). Mọi trường đều tuỳ chọn.
  * Nguyên tắc tối thiểu: chỉ thêm trường mà việc cá nhân hoá thật sự dùng. KHÔNG lưu mã số, chức vụ, ngạch/hạng,
@@ -47,6 +67,7 @@ export interface ImportedProfile {
   works?: ImportedWork[]
   /** Tổng số công trình tìm được trong khoảng thời gian đã nạp. */
   worksTotal?: number
+  record?: ResearchRecord
   /** Người học: major, program, cohort, secondProgram. */
   student?: Record<string, string>
 }
@@ -72,8 +93,12 @@ export interface ResearchProfile {
   imported: ImportedProfile | null
   importedSource: string | null
   importedAt: string | null
+  /** Hồ sơ đang dùng: người dùng khai, cộng các mục hệ thống tự điền mà người dùng chưa sửa hay xoá. */
   declared: DeclaredProfile
   declaredUpdatedAt: string | null
+  /** Id các mục trong declared do hệ thống tự điền. */
+  autoFields?: string[]
+  autoBasis?: Record<string, AutoBasis>
   completeness: Completeness
   /** Từ bảng users: tên đơn vị (departments), chức danh người dùng đã tự đặt — dùng làm dự phòng khi chưa có dữ liệu nhập. */
   userUnit?: string
