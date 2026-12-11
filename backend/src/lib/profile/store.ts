@@ -108,13 +108,17 @@ export async function saveDeclaredPatch(userId: string, input: unknown): Promise
   const patch = validateDeclared(input)
   if (patch.errors.length) return { ok: false, errors: patch.errors, unknown: patch.unknown }
   // một câu lệnh nguyên tử: bỏ các trường bị xoá rồi gộp giá trị mới (không đọc-rồi-ghi → không mất cập nhật khi gửi song song).
-  // Mục bị xoá được ghi vào dismissed để hệ thống không tự điền lại; khai lại thì bỏ khỏi dismissed.
+  // Xoá một giá trị HỆ THỐNG điền thì ghi vào dismissed để không điền lại. Xoá giá trị do mình gõ thì không ghi
+  // (gợi ý của hệ thống hiện lại). Khai lại một mục thì bỏ nó khỏi dismissed.
   await query(
     `INSERT INTO ai_portal.user_research_profiles AS p (user_id, declared, dismissed, declared_updated_at, updated_at)
      VALUES ($1::uuid, $2::jsonb, $3::text[], now(), now())
      ON CONFLICT (user_id) DO UPDATE
        SET declared = (COALESCE(p.declared, '{}'::jsonb) - $3::text[]) || $2::jsonb,
-           dismissed = ARRAY(SELECT DISTINCT x FROM unnest(p.dismissed || $3::text[]) AS x WHERE NOT (x = ANY($4::text[]))),
+           dismissed = ARRAY(
+             SELECT DISTINCT x
+               FROM unnest(p.dismissed || ARRAY(SELECT c FROM unnest($3::text[]) AS c WHERE NOT (COALESCE(p.declared, '{}'::jsonb) ? c))) AS x
+              WHERE NOT (x = ANY($4::text[]))),
            declared_updated_at = now(), updated_at = now()`,
     [userId, JSON.stringify(patch.value), patch.cleared, Object.keys(patch.value)]
   )
