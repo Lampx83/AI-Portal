@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/contexts/language-context"
+import { ProfileSyncKeys } from "@/components/admin/ProfileSyncKeys"
 import {
   getProfileSyncStatus,
   runProfileSync,
@@ -143,6 +144,8 @@ export function ProfileSyncTab() {
           )}
         </CardContent>
       </Card>
+
+      <ProfileSyncKeys onSaved={() => void load()} />
 
       <Card>
         <CardHeader>
