@@ -91,7 +91,7 @@ router.get("/levels", async (req, res) => {
       ),
     ])
 
-    const profileItems: LevelItem[] = describeDeclared(profile?.declared ?? {})
+    const profileItems: LevelItem[] = describeDeclared(profile?.declared ?? {}, profile?.autoFields)
     const nInterests = Number(interests.rows[0]?.n ?? 0)
     if (nInterests) profileItems.push({ key: "confirmedInterests", labelVi: "Chủ đề tự thêm hoặc đã xác nhận", labelEn: "Topics you added or confirmed", value: String(nInterests) })
 

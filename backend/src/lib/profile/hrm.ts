@@ -21,7 +21,7 @@
  * Quyền riêng tư: không log email/họ tên/khoá; thông báo lỗi không chứa URL.
  */
 import { getSetting } from "../settings"
-import type { ImportedProfile, ImportedWork } from "./types"
+import type { ImportedProfile, ImportedWork, ResearchRecord } from "./types"
 import { foldText } from "./text"
 
 // ───────────────────────── cấu hình + client ─────────────────────────
@@ -264,6 +264,67 @@ export function isLecturerTitle(title: string | undefined): boolean {
 
 export const MAX_WORKS = 12
 
+/** Tên bỏ dấu theo mã viên chức. */
+function staffNames(vienChuc: HrmRow[]): Map<string, string> {
+  const names = new Map<string, string>()
+  for (const r of vienChuc) {
+    const c = normCode(r.MaQuanLy)
+    if (c) names.set(c, foldText(r.HoTen))
+  }
+  return names
+}
+
+/**
+ * Các viên chức có mặt trong chuỗi thành viên "Họ tên (mã) - vai trò, …". Chỉ nhận khi KHỚP CẢ mã và họ tên
+ * (tên trong danh sách thành viên có thể kèm học vị phía trước).
+ */
+function staffInMembers(v: unknown, names: Map<string, string>): { code: string; role: string }[] {
+  if (typeof v !== "string") return []
+  const out: { code: string; role: string }[] = []
+  for (const m of v.matchAll(/(?:^|,)\s*([^,()]+?)\s*\(([^()]{1,20})\)(?:\s*-\s*([^,()]+))?/g)) {
+    const code = normCode(m[2].trim())
+    const full = names.get(code)
+    const n = foldText(m[1].trim())
+    if (full && (n === full || n.endsWith(` ${full}`))) out.push({ code, role: foldText(m[3]) })
+  }
+  return out
+}
+
+/** Bài thuộc danh mục Scopus/WoS. Lưu ý loại «Tạp chí quốc tế ngoài ISI…» KHÔNG tính. */
+const INDEXED_RE = /^\s*danh muc\s+(scopus|ssci|scie)|trong danh muc\s+(isi|scopus)/
+
+/** Số đếm bằng chứng nghiên cứu theo mã viên chức, tính trên toàn bộ dữ liệu đã nạp. */
+export function buildRecordByCode(input: WorksInput, vienChuc: HrmRow[]): Map<string, ResearchRecord> {
+  const names = staffNames(vienChuc)
+  const out = new Map<string, ResearchRecord>()
+  const seen = new Set<string>()
+  for (const src of WORK_SOURCES) {
+    for (const row of input[src.key] ?? []) {
+      const title = str(row[src.title], 200)
+      if (!title) continue
+      const year = workDate(row[src.date]).year
+      for (const mem of staffInMembers(row.ThanhVien, names)) {
+        const key = `${mem.code}|${src.kind}|${foldText(title)}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const r = out.get(mem.code) ?? { projects: 0, projectsLed: 0, indexed: 0, international: 0, domestic: 0 }
+        if (src.kind === "project") {
+          r.projects++
+          if (mem.role.startsWith("chu tri")) r.projectsLed++
+        } else if (src.kind === "article" || src.kind === "conference") {
+          const scope = foldText(row.PhamVi)
+          if (scope === "quoc te") r.international++
+          else if (scope === "trong nuoc") r.domestic++
+          if (src.kind === "article" && INDEXED_RE.test(foldText(row.Loai))) r.indexed++
+        }
+        if (year && (!r.firstYear || year < r.firstYear)) r.firstYear = year
+        out.set(mem.code, r)
+      }
+    }
+  }
+  return out
+}
+
 /** Chuỗi "Họ tên (mã) - vai trò, …" → các thành viên có mã. */
 export function parseMembers(v: unknown): { name: string; code: string }[] {
   if (typeof v !== "string") return []
@@ -287,26 +348,19 @@ function workDate(v: unknown): { year?: number; order: number } {
 }
 
 /**
- * Công trình theo mã viên chức. Chỉ gắn khi KHỚP CẢ mã và họ tên (tên trong danh sách thành viên có thể kèm học vị phía trước).
+ * Công trình theo mã viên chức (xem staffInMembers về cách ghép). `since`: bỏ công trình trước năm này.
  */
-export function buildWorksByCode(input: WorksInput, vienChuc: HrmRow[]): Map<string, { items: ImportedWork[]; total: number }> {
-  const names = new Map<string, string>()
-  for (const r of vienChuc) {
-    const c = normCode(r.MaQuanLy)
-    if (c) names.set(c, foldText(r.HoTen))
-  }
+export function buildWorksByCode(input: WorksInput, vienChuc: HrmRow[], since?: number): Map<string, { items: ImportedWork[]; total: number }> {
+  const names = staffNames(vienChuc)
   const acc = new Map<string, Map<string, ImportedWork & { order: number }>>()
   for (const src of WORK_SOURCES) {
     for (const row of input[src.key] ?? []) {
       const title = str(row[src.title], 200)
       if (!title) continue
       const d = workDate(row[src.date])
+      if (since && d.year && d.year < since) continue
       const venue = src.venue ? str(row[src.venue], 150) : undefined
-      for (const mem of parseMembers(row.ThanhVien)) {
-        const code = normCode(mem.code)
-        const full = names.get(code)
-        const n = foldText(mem.name)
-        if (!full || !(n === full || n.endsWith(` ${full}`))) continue
+      for (const { code } of staffInMembers(row.ThanhVien, names)) {
         const mine = acc.get(code) ?? new Map<string, ImportedWork & { order: number }>()
         const key = `${src.kind}:${foldText(title)}`
         if (!mine.has(key)) mine.set(key, { kind: src.kind, title, ...(venue ? { venue } : {}), ...(d.year ? { year: d.year } : {}), order: d.order })
@@ -324,6 +378,8 @@ export function buildWorksByCode(input: WorksInput, vienChuc: HrmRow[]): Map<str
 
 export interface HrmInput {
   works?: WorksInput
+  /** Danh sách tên công trình chỉ lấy từ năm này (số đếm bằng chứng vẫn tính trên toàn bộ). */
+  worksSince?: number
   vienChuc: HrmRow[]
   trinhDo?: HrmRow[]
   donVi?: HrmRow[]
@@ -412,7 +468,8 @@ export function buildHrmDirectory(input: HrmInput): HrmDirectory {
     else byEmailRows.set(e, [r])
   }
 
-  const worksByCode = input.works ? buildWorksByCode(input.works, input.vienChuc) : null
+  const worksByCode = input.works ? buildWorksByCode(input.works, input.vienChuc, input.worksSince) : null
+  const recordByCode = input.works ? buildRecordByCode(input.works, input.vienChuc) : null
 
   const out = new Map<string, ImportedProfile>()
   for (const [email, rows] of byEmailRows) {
@@ -460,6 +517,8 @@ export function buildHrmDirectory(input: HrmInput): HrmDirectory {
       imp.worksTotal = w.total
       stats.withWorks++
     }
+    const record = code ? recordByCode?.get(code) : undefined
+    if (record) imp.record = record
     out.set(email, imp)
   }
   return { byEmail: out, stats }

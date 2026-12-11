@@ -45,6 +45,8 @@ export const rprofileVi: Record<string, string> = {
 
   "rprofile.form.title": "Thông tin bạn tự khai",
   "rprofile.form.clear": "Bỏ chọn",
+  "rprofile.auto.badge": "Hệ thống điền",
+  "rprofile.auto.notice": "Hệ thống đã điền sẵn {n} mục từ dữ liệu nhân sự và tên công trình của bạn. Bạn kiểm tra lại, sửa hoặc xoá chỗ chưa đúng rồi bấm lưu; hệ thống không ghi đè điều bạn đã sửa.",
   "rprofile.form.required": "Quan trọng",
   "rprofile.form.numberHint": "Nhập một số",
   "rprofile.form.charsLeft": "{n} ký tự còn lại",
@@ -167,6 +169,8 @@ export const rprofileEn: Record<string, string> = {
 
   "rprofile.form.title": "What you tell us",
   "rprofile.form.clear": "Clear",
+  "rprofile.auto.badge": "Filled by the system",
+  "rprofile.auto.notice": "The system filled {n} items from HR records and the titles of your publications. Check them, change or clear anything that is wrong, then save; your edits are never overwritten.",
   "rprofile.form.required": "Key",
   "rprofile.form.numberHint": "Enter a number",
   "rprofile.form.charsLeft": "{n} characters left",

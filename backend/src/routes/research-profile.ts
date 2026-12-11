@@ -50,6 +50,8 @@ function toClient(p: ResearchProfile) {
     importedSource: p.importedSource,
     importedAt: p.importedAt,
     declared: p.declared,
+    autoFields: p.autoFields ?? [],
+    autoBasis: p.autoBasis ?? {},
     declaredUpdatedAt: p.declaredUpdatedAt,
     completeness: p.completeness,
     userUnit: p.userUnit ?? null,

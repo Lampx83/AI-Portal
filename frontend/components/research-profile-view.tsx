@@ -338,6 +338,12 @@ export function ResearchProfileView({ embedded = false, saveRef, onReady }: Rese
 
       <ImportedCard profile={profile} />
 
+      {(profile.autoFields?.length ?? 0) > 0 && (
+        <div className="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100" role="status">
+          {fill(t("rprofile.auto.notice"), { n: profile.autoFields!.length })}
+        </div>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("rprofile.form.title")}</CardTitle>
@@ -349,18 +355,25 @@ export function ResearchProfileView({ embedded = false, saveRef, onReady }: Rese
             return (
               <section key={s.id} className="space-y-5">
                 <h2 className="border-b pb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{pick(s.labelVi, s.labelEn)}</h2>
-                {list.map((f) => (
-                  <div key={f.id} className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Label htmlFor={`rp-${f.id}`} className="text-sm font-medium">
-                        {pick(f.labelVi, f.labelEn)}
-                      </Label>
-                      {f.required && <Badge variant="outline">{t("rprofile.form.required")}</Badge>}
+                {list.map((f) => {
+                  // Đã sửa (chưa lưu) thì không còn là giá trị hệ thống điền.
+                  const auto = !!profile.autoFields?.includes(f.id) && !dirtyIds.includes(f.id)
+                  const basis = profile.autoBasis?.[f.id]
+                  return (
+                    <div key={f.id} className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Label htmlFor={`rp-${f.id}`} className="text-sm font-medium">
+                          {pick(f.labelVi, f.labelEn)}
+                        </Label>
+                        {f.required && <Badge variant="outline">{t("rprofile.form.required")}</Badge>}
+                        {auto && <Badge variant="secondary">{t("rprofile.auto.badge")}</Badge>}
+                      </div>
+                      {auto && basis && <p className="text-xs text-sky-800 dark:text-sky-300">{pick(basis.vi, basis.en)}</p>}
+                      {(f.helpVi || f.helpEn) && <p className="text-xs text-muted-foreground">{pick(f.helpVi ?? "", f.helpEn ?? "")}</p>}
+                      <FieldInput field={f} value={draft[f.id]} onChange={(v) => setField(f.id, v)} pick={pick} />
                     </div>
-                    {(f.helpVi || f.helpEn) && <p className="text-xs text-muted-foreground">{pick(f.helpVi ?? "", f.helpEn ?? "")}</p>}
-                    <FieldInput field={f} value={draft[f.id]} onChange={(v) => setField(f.id, v)} pick={pick} />
-                  </div>
-                ))}
+                  )
+                })}
               </section>
             )
           })}

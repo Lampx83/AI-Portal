@@ -3,6 +3,7 @@
  * Mỗi hàm chỉ thao tác theo userId được truyền vào — kiểm tra quyền (chỉ chính chủ/admin) là việc của route.
  */
 import { query } from "../db"
+import { AI_BASIS, AI_FIELD_IDS, autofillFromImported, mergeAutofill } from "./autofill"
 import { completeness, sanitizeStoredDeclared, validateDeclared, type DeclaredError } from "./catalog"
 import { inferRole } from "./personal"
 import type { ImportedProfile, ProfileRole, ResearchProfile } from "./types"
@@ -15,6 +16,10 @@ interface ProfileRow {
   imported_at: Date | string | null
   declared: unknown
   declared_updated_at: Date | string | null
+  /** Gợi ý của AI: { hash, values }. */
+  autofill?: unknown
+  /** Mục tự điền mà người dùng đã xoá. */
+  dismissed?: unknown
   position: string | null
   dept_name: string | null
 }
@@ -29,8 +34,18 @@ function asImported(raw: unknown): ImportedProfile | null {
 /** Dựng ResearchProfile từ một dòng truy vấn (hàm thuần, để test). */
 export function buildResearchProfile(userId: string, row: ProfileRow | undefined): ResearchProfile {
   const imported = asImported(row?.imported)
-  const declared = sanitizeStoredDeclared(row?.declared)
   const role: ProfileRole = inferRole(imported?.role, row?.position ?? undefined)
+  const auto = autofillFromImported(imported)
+  if (imported?.role === "lecturer") {
+    const ai = sanitizeStoredDeclared((row?.autofill as { values?: unknown } | null | undefined)?.values)
+    for (const id of AI_FIELD_IDS) {
+      if (ai[id] === undefined) continue
+      auto.values[id] = ai[id]
+      auto.basis[id] = AI_BASIS
+    }
+  }
+  const dismissed = Array.isArray(row?.dismissed) ? (row.dismissed as unknown[]).filter((x): x is string => typeof x === "string") : []
+  const { declared, autoFields } = mergeAutofill(sanitizeStoredDeclared(row?.declared), auto.values, dismissed)
   return {
     userId,
     role,
@@ -39,6 +54,8 @@ export function buildResearchProfile(userId: string, row: ProfileRow | undefined
     importedAt: iso(row?.imported_at),
     declared,
     declaredUpdatedAt: iso(row?.declared_updated_at),
+    autoFields,
+    autoBasis: Object.fromEntries(autoFields.map((k) => [k, auto.basis[k]])),
     completeness: completeness({ declared, role }),
     userUnit: row?.dept_name?.trim() || undefined,
     userPosition: row?.position?.trim() || undefined,
@@ -53,7 +70,7 @@ export async function getResearchProfile(userId: string): Promise<ResearchProfil
   if (!UUID_RE.test(userId)) return null
   try {
     const r = await query<ProfileRow>(
-      `SELECT p.imported, p.imported_source, p.imported_at, p.declared, p.declared_updated_at,
+      `SELECT p.imported, p.imported_source, p.imported_at, p.declared, p.declared_updated_at, p.autofill, p.dismissed,
               u.position, d.name AS dept_name
          FROM ai_portal.users u
          LEFT JOIN ai_portal.user_research_profiles p ON p.user_id = u.id
@@ -90,14 +107,16 @@ export type SaveDeclaredResult =
 export async function saveDeclaredPatch(userId: string, input: unknown): Promise<SaveDeclaredResult> {
   const patch = validateDeclared(input)
   if (patch.errors.length) return { ok: false, errors: patch.errors, unknown: patch.unknown }
-  // một câu lệnh nguyên tử: bỏ các trường bị xoá rồi gộp giá trị mới (không đọc-rồi-ghi → không mất cập nhật khi gửi song song)
+  // một câu lệnh nguyên tử: bỏ các trường bị xoá rồi gộp giá trị mới (không đọc-rồi-ghi → không mất cập nhật khi gửi song song).
+  // Mục bị xoá được ghi vào dismissed để hệ thống không tự điền lại; khai lại thì bỏ khỏi dismissed.
   await query(
-    `INSERT INTO ai_portal.user_research_profiles (user_id, declared, declared_updated_at, updated_at)
-     VALUES ($1::uuid, $2::jsonb, now(), now())
+    `INSERT INTO ai_portal.user_research_profiles AS p (user_id, declared, dismissed, declared_updated_at, updated_at)
+     VALUES ($1::uuid, $2::jsonb, $3::text[], now(), now())
      ON CONFLICT (user_id) DO UPDATE
-       SET declared = (COALESCE(ai_portal.user_research_profiles.declared, '{}'::jsonb) - $3::text[]) || $2::jsonb,
+       SET declared = (COALESCE(p.declared, '{}'::jsonb) - $3::text[]) || $2::jsonb,
+           dismissed = ARRAY(SELECT DISTINCT x FROM unnest(p.dismissed || $3::text[]) AS x WHERE NOT (x = ANY($4::text[]))),
            declared_updated_at = now(), updated_at = now()`,
-    [userId, JSON.stringify(patch.value), patch.cleared]
+    [userId, JSON.stringify(patch.value), patch.cleared, Object.keys(patch.value)]
   )
   const profile = await getResearchProfile(userId)
   return { ok: true, profile: profile as ResearchProfile, unknown: patch.unknown }
