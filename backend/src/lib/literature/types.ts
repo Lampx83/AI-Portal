@@ -94,6 +94,12 @@ export interface SearchFilters {
 export interface RankedPaper extends LitPaper {
   score: number
   reasons: string[]
+  /** Chỉ ở phần gợi ý khi bật so gần nghĩa (semantic.ts). */
+  similarity?: number
+  /** Không trùng chữ với chủ đề nhưng rất gần nghĩa. */
+  nearMeaning?: boolean
+  /** Thứ tự trong nguồn khi bật so gần nghĩa: số lớn đứng trước. */
+  meaningOrder?: number
 }
 
 export interface SearchRequest {

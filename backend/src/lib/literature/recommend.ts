@@ -301,8 +301,9 @@ export function mergeRecommendations(
       signal,
       translated,
       items: items
-        .filter((p) => (matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))) && anchored(p, signal.text))
-        .sort((a, b) => b.score - a.score),
+        .filter((p) => p.nearMeaning || ((matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))) && anchored(p, signal.text)))
+        // Có thứ tự theo nghĩa (semantic.ts) thì xếp theo đó, không thì theo điểm của máy tìm.
+        .sort((a, b) => (b.meaningOrder ?? 0) - (a.meaningOrder ?? 0) || b.score - a.score),
     }))
   const out: Recommended[] = []
   while (out.length < limit && queues.some((q) => q.items.length)) {
