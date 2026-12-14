@@ -24,6 +24,10 @@ export interface Signal {
   weight: number
   /** Nguồn gốc: mã dự án, còn lại là câu chữ đã chuẩn hoá. Dùng để mở đúng chỗ sửa và để tắt. */
   ref: string
+  /** Người dùng ghim: luôn được dùng và được ưu tiên. */
+  pinned?: boolean
+  /** Chỉ ở dự án có câu hỏi nghiên cứu: mô tả dự án để loại bài lạc bối cảnh (project-filter.ts). */
+  context?: string
 }
 
 export interface ProjectSignal {
@@ -47,6 +51,8 @@ export interface RecommendInput {
   works: { title: string; year?: number }[]
   /** Mã nguồn («loại:ref») người dùng không muốn dùng để gợi ý. */
   muted?: string[]
+  /** Mã nguồn người dùng đã ghim. */
+  pinned?: string[]
 }
 
 export interface Because {
@@ -64,6 +70,9 @@ export const ACTIVE_WINDOW_DAYS = 180
 const WORK_WINDOW_YEARS = 5
 const MAX_QUERY_WORDS = 14
 const MAX_PER_KIND = 2
+export const MAX_PINNED = 2
+/** Cộng vào trọng số của nguồn ghim, đủ để đứng trên mọi nguồn không ghim. */
+const PIN_BOOST = 1
 
 const PLACEHOLDERS = new Set(["test", "testing", "thu", "demo", "abc", "abcd", "asdf", "qwerty", "new project", "untitled", "untitled document", "du an moi", "bai viet moi", "bai chua dat ten", "chua dat ten", "khong ten"])
 /** Tên của bài mẫu/khung soạn thảo, không phải chủ đề của người dùng. */
@@ -103,13 +112,17 @@ export function buildSignals(input: RecommendInput): Signal[] {
   const now = input.now ?? new Date()
   const byText = new Map<string, Signal>()
   const muted = new Set(input.muted ?? [])
-  const add = (kind: SignalKind, text: string, label: string, weight: number, ref?: string) => {
+  const pinned = new Set(input.pinned ?? [])
+  const add = (kind: SignalKind, text: string, label: string, weight: number, ref?: string, context?: string) => {
     const q = condense(text)
     if (!isMeaningfulTopic(q)) return
     const key = foldText(q)
     if (muted.has(`${kind}:${ref ?? key}`)) return
     const old = byText.get(key)
-    if (!old || weight > old.weight) byText.set(key, { kind, ref: ref ?? key, text: q, label: label.slice(0, 120), weight })
+    const isPinned = pinned.has(`${kind}:${ref ?? key}`)
+    const total = weight + (isPinned ? PIN_BOOST : 0)
+    if (!old || total > old.weight)
+      byText.set(key, { kind, ref: ref ?? key, text: q, label: label.slice(0, 120), weight: total, ...(isPinned ? { pinned: true } : {}), ...(context ? { context } : {}) })
   }
 
   for (const p of input.projects) {
@@ -118,7 +131,8 @@ export function buildSignals(input: RecommendInput): Signal[] {
     const keywords = p.keywords.filter(isMeaningfulTopic).slice(0, 3)
     const text = keywords.length ? keywords.join(" ") : p.question && isMeaningfulTopic(p.question) ? p.question : p.name
     const publishing = p.stage === "write" || p.stage === "publish"
-    add("project", text, p.name || text, current ? 1.3 : publishing ? 0.85 : 0.65, p.id)
+    const context = p.question && isMeaningfulTopic(p.question) ? [p.name, p.keywords.join(", "), p.question].filter(Boolean).join(". ") : undefined
+    add("project", text, p.name || text, current ? 1.3 : publishing ? 0.85 : 0.65, p.id, context)
   }
 
   for (const w of input.writings) {
@@ -172,8 +186,8 @@ export function pickQueries(signals: Signal[], max = 4): Signal[] {
   const out: Signal[] = []
   for (const s of signals) {
     if (out.length >= max) break
-    if (out.filter((x) => x.kind === s.kind).length >= MAX_PER_KIND) continue
-    if (out.some((x) => overlap(x.text, s.text) >= 0.75)) continue
+    if (!s.pinned && out.filter((x) => x.kind === s.kind).length >= MAX_PER_KIND) continue
+    if (!s.pinned && out.some((x) => overlap(x.text, s.text) >= 0.75)) continue
     out.push(s)
   }
   // Dự án đang làm luôn có một chỗ: nó nhẹ hơn tìm kiếm và sở thích nên nếu chỉ xét trọng số thì không bao giờ được dùng.
@@ -292,7 +306,8 @@ export function mergeRecommendations(
     }))
   const out: Recommended[] = []
   while (out.length < limit && queues.some((q) => q.items.length)) {
-    for (const q of queues) {
+    // Chủ đề ghim được hai bài mỗi lượt.
+    for (const q of queues.flatMap((x) => (x.signal.pinned ? [x, x] : [x]))) {
       if (out.length >= limit) break
       let next = q.items.shift()
       while (next && (keys.has(next.key) || titles.has(foldText(next.title)))) next = q.items.shift()
@@ -333,27 +348,51 @@ export function updateMuted(list: MutedSignal[], entry: MutedSignal, muted: bool
   return muted ? [...rest, { id: entry.id, label: entry.label.slice(0, 120) }].slice(-MAX_MUTED) : rest
 }
 
+/** Nguồn đã ghim, lưu ở settings_json.personalization.pinnedSignals. */
+export function pinnedSignals(settings: unknown): MutedSignal[] {
+  const list = (settings as { personalization?: { pinnedSignals?: unknown } } | null)?.personalization?.pinnedSignals
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((x): x is MutedSignal => !!x && isSignalId((x as MutedSignal).id) && typeof (x as MutedSignal).label === "string")
+    .map((x) => ({ id: x.id, label: x.label }))
+    .slice(0, MAX_PINNED)
+}
+
+/** null = đã đủ số nguồn ghim. */
+export function updatePinned(list: MutedSignal[], entry: MutedSignal, pinned: boolean): MutedSignal[] | null {
+  const rest = list.filter((x) => x.id !== entry.id)
+  if (!pinned) return rest
+  return rest.length >= MAX_PINNED ? null : [...rest, { id: entry.id, label: entry.label.slice(0, 120) }]
+}
+
 export interface SignalRow {
   id: string
   kind: SignalKind
   ref: string
   label: string
   muted: boolean
+  pinned: boolean
   /** Đang nằm trong số câu được dùng để gợi ý. */
   used: boolean
 }
 
 /** Bảng «Nguồn gợi ý»: mọi nguồn đang có, kèm nguồn đã tắt để bật lại. */
-export function listSignals(input: RecommendInput, muted: MutedSignal[]): SignalRow[] {
-  const active = buildSignals({ ...input, muted: muted.map((m) => m.id) })
+export function listSignals(input: RecommendInput, muted: MutedSignal[], pinned: MutedSignal[] = []): SignalRow[] {
+  const active = buildSignals({ ...input, muted: muted.map((m) => m.id), pinned: pinned.map((p) => p.id) })
   const used = new Set(pickQueries(active).map((s) => `${s.kind}:${s.ref}`))
   const rows: SignalRow[] = active.map((s) => {
     const id = `${s.kind}:${s.ref}`
-    return { id, kind: s.kind, ref: s.ref, label: s.label, muted: false, used: used.has(id) }
+    return { id, kind: s.kind, ref: s.ref, label: s.label, muted: false, pinned: !!s.pinned, used: used.has(id) }
   })
   for (const m of muted) {
     const at = m.id.indexOf(":")
-    rows.push({ id: m.id, kind: m.id.slice(0, at) as SignalKind, ref: m.id.slice(at + 1), label: m.label, muted: true, used: false })
+    rows.push({ id: m.id, kind: m.id.slice(0, at) as SignalKind, ref: m.id.slice(at + 1), label: m.label, muted: true, pinned: false, used: false })
+  }
+  // Mục đã ghim mà không còn tín hiệu (lượt tìm quá cũ, mức dữ liệu đã tắt) vẫn hiện để bỏ ghim được.
+  for (const p of pinned) {
+    if (rows.some((r) => r.id === p.id)) continue
+    const at = p.id.indexOf(":")
+    rows.push({ id: p.id, kind: p.id.slice(0, at) as SignalKind, ref: p.id.slice(at + 1), label: p.label, muted: false, pinned: true, used: false })
   }
   return rows
 }

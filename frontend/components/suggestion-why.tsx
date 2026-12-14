@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { useToast } from "@/hooks/use-toast"
-import { forgetSearchSignal, getSignals, setSignalMuted, type PaperMatch, type RecBecause, type SignalEntry, type SignalKind } from "@/lib/api/literature"
+import { forgetSearchSignal, getSignals, setSignalMuted, setSignalPinned, type PaperMatch, type RecBecause, type SignalEntry, type SignalKind } from "@/lib/api/literature"
 import { getProjects } from "@/lib/api/projects"
 import { reasonSource } from "@/lib/reason-source"
 
@@ -111,8 +111,9 @@ export function useSignalActions(onChanged: (id: string, hidden: boolean) => voi
       await call()
       toast({ title: t(done) })
       onChanged(id, hidden)
-    } catch {
-      toast({ title: t("lit.src.failed"), variant: "destructive" })
+    } catch (e) {
+      // 409: đã đủ số mục ghim.
+      toast({ title: t((e as { status?: number }).status === 409 ? "lit.src.pinLimit" : "lit.src.failed"), variant: "destructive" })
     } finally {
       setBusy(null)
     }
@@ -120,6 +121,7 @@ export function useSignalActions(onChanged: (id: string, hidden: boolean) => voi
   return {
     busy,
     setMuted: (id: string, label: string, muted: boolean) => act(id, muted, () => setSignalMuted({ id, label, muted }), muted ? "lit.src.mutedToast" : "lit.src.unmutedToast"),
+    setPinned: (id: string, label: string, pinned: boolean) => act(id, false, () => setSignalPinned({ id, label, pinned }), pinned ? "lit.src.pinnedToast" : "lit.src.unpinnedToast"),
     forget: (id: string, sourceRef: string) => act(id, true, () => forgetSearchSignal(sourceRef), "lit.src.forgetToast"),
   }
 }
@@ -189,10 +191,17 @@ export function SuggestionSources({ projectId, refreshKey, actions, onSearch }: 
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
             <span className={s.muted ? "min-w-0 text-muted-foreground line-through" : "min-w-0"}>
               {put(t(`lit.because.${s.kind}`), "label", short(s.label))}
-              {(s.muted || s.used) && <span className="ml-2 inline-block rounded-full border px-1.5 text-[11px] text-muted-foreground">{t(s.muted ? "lit.src.muted" : "lit.src.used")}</span>}
+              {(s.muted || s.pinned || s.used) && (
+                <span className="ml-2 inline-block rounded-full border px-1.5 text-[11px] text-muted-foreground">{t(s.muted ? "lit.src.muted" : s.pinned ? "lit.src.pinned" : "lit.src.used")}</span>
+              )}
             </span>
             <span className="flex flex-wrap gap-x-3 text-xs">
               {!s.muted && <SourceLink kind={s.kind} sourceRef={s.ref} label={s.label} onSearch={onSearch} />}
+              {!s.muted && (
+                <button type="button" className={actionClass} disabled={actions.busy === s.id} onClick={() => void actions.setPinned(s.id, s.label, !s.pinned)}>
+                  {t(s.pinned ? "lit.src.unpin" : "lit.src.pin")}
+                </button>
+              )}
               <button type="button" className={actionClass} disabled={actions.busy === s.id} onClick={() => void actions.setMuted(s.id, s.label, !s.muted)}>
                 {t(s.muted ? "lit.src.unmute" : "lit.src.mute")}
               </button>

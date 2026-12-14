@@ -37,14 +37,14 @@ export function cleanTranslation(raw: string, original: string): string | null {
 export type CompleteFn = (system: string, user: string) => Promise<string | null>
 
 /** Gọi LLM đang cấu hình (cùng cơ chế /api/ai/complete). null nếu chưa cấu hình. */
-export const defaultComplete: CompleteFn = async (system, user) => {
+export const completeWith = (opts: { maxTokens: number; timeoutMs: number }): CompleteFn => async (system, user) => {
   const cred = await getCentralLlmCredentials()
   if (!cred) return null
   const client = new OpenAI({
     apiKey: cred.apiKey,
     ...(cred.baseUrl ? { baseURL: cred.baseUrl } : {}),
     ...(cred.extraHeaders && Object.keys(cred.extraHeaders).length ? { defaultHeaders: cred.extraHeaders } : {}),
-    timeout: 8000,
+    timeout: opts.timeoutMs,
     maxRetries: 0,
   })
   const completion = await client.chat.completions.create({
@@ -53,12 +53,14 @@ export const defaultComplete: CompleteFn = async (system, user) => {
       { role: "system", content: system },
       { role: "user", content: user },
     ],
-    max_tokens: 80,
+    max_tokens: opts.maxTokens,
     temperature: 0,
     ...llmExtraBody(cred),
   } as any)
   return completion.choices?.[0]?.message?.content ?? null
 }
+
+export const defaultComplete: CompleteFn = completeWith({ maxTokens: 80, timeoutMs: 8000 })
 
 export async function translateQuery(q: string, deps: { complete?: CompleteFn; cache?: LitCache } = {}): Promise<string | null> {
   const query = (q || "").trim()
