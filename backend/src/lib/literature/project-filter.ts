@@ -43,7 +43,7 @@ export async function screenProjectResults<T extends { signal: Signal; translate
   return Promise.all(
     results.map(async (r) => {
       if (!r.signal.context) return r
-      const candidates = r.items.filter((p) => matchesTopic(p, r.signal.text) || (!!r.translated && matchesTopic(p, r.translated))).slice(0, MAX_PAPERS)
+      const candidates = r.items.filter((p) => p.nearMeaning || matchesTopic(p, r.signal.text) || (!!r.translated && matchesTopic(p, r.translated))).slice(0, MAX_PAPERS)
       if (!candidates.length) return r
       const drop = await offTopicKeys(r.signal.context, candidates, deps.complete ?? defaultScreen)
       // Bài ngoài danh sách đã đánh giá thì không đưa vào, để không lọt bài chưa được xem.

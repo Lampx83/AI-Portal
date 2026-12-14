@@ -29,6 +29,7 @@ import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
 import { applyLevelsToRecommendInput } from "../lib/personalization/levels"
 import { screenProjectResults } from "../lib/literature/project-filter"
+import { rankByMeaning } from "../lib/literature/semantic"
 import { buildSignals, isSignalId, listSignals, MAX_PINNED, mergeRecommendations, mutedSignals, pickQueries, pinnedSignals, updateMuted, updatePinned, type Because, type Recommended, matchingSearchIds } from "../lib/literature/recommend"
 import { loadRecommendInput } from "../lib/literature/recommend-signals"
 import { ALL_SOURCES } from "../lib/literature/sources"
@@ -213,7 +214,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 6, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}:${s.pinned ? 1 : 0}:${s.context ?? ""}`) })
+    const cacheKey = makeCacheKey("recommend", { v: 7, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}:${s.pinned ? 1 : 0}:${s.context ?? ""}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)
@@ -247,7 +248,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
         ))
       )
     }
-    const items = mergeRecommendations(await screenProjectResults(results), exclude, 10, signals.map((s) => s.text))
+    const items = mergeRecommendations(await screenProjectResults(await rankByMeaning(results)), exclude, 10, signals.map((s) => s.text))
     const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, ref: s.ref, label: s.label })) }
     if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
     void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })
