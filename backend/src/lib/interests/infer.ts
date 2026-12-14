@@ -10,7 +10,7 @@
  *    Tiếng Việt viết rời từng âm tiết nên lấy mọi cụm 2..12 âm tiết liền nhau; cụm nào chỉ xuất hiện bên trong
  *    một cụm dài hơn thì là mảnh của cụm đó và bị bỏ («dục đại» trong «giáo dục đại học»).
  *  - Khoá chuẩn hoá: bỏ dấu, chữ thường, bỏ s số nhiều tiếng Anh đơn giản → gộp biến thể; nhãn giữ dạng gốc (có dấu).
- *  - Chủ đề suy luận phải xuất hiện ở ≥ 2 tín hiệu khác nhau (hoặc đến từ từ khoá dự án/tự khai) mới được đề xuất,
+ *  - Chủ đề suy luận phải đến từ ≥ 2 nguồn khác nhau: hai lượt tìm, hoặc hai bài (xem, mở, đọc, lưu cùng một bài chỉ là một) (hoặc đến từ từ khoá dự án/tự khai) mới được đề xuất,
  *    để một lần tìm lẻ không sinh ra cả chục «sở thích».
  *  - Trọng số 0..1 = điểm/(điểm+3) (bão hoà); tự khai ≥ 0,9.
  */
@@ -70,13 +70,14 @@ const VI_STOP = [
 const EN_STOP = [
   "a", "an", "the", "of", "and", "or", "in", "on", "for", "to", "with", "by", "from", "at", "as", "is", "are", "was",
   "were", "be", "been", "it", "its", "this", "that", "these", "those", "into", "over", "under", "between", "among",
-  "via", "using", "use", "based", "towards", "toward", "about", "how", "what", "why", "when", "which", "who", "can",
+  "via", "through", "across", "within", "without", "using", "use", "based", "towards", "toward", "about", "how", "what", "why", "when", "which", "who", "can",
   "do", "does", "not", "no", "new", "my", "our", "your", "their", "i", "we", "you", "they", "than", "then", "also",
   "paper", "papers", "study", "studies", "research", "review",
   "literature", "article", "articles", "find", "search", "show", "some", "any", "all", "more", "most", "such",
 ]
 /** Cụm chung chung không nên làm chủ đề. */
-const GENERIC_PHRASES = new Set(["nghien cuu", "bai bao", "tai lieu", "phan tich", "ung dung", "mo hinh", "phuong phap", "ket qua"])
+const GENERIC_PHRASES = new Set(["nghien cuu", "bai bao", "tai lieu", "phan tich", "ung dung", "mo hinh", "phuong phap", "ket qua",
+  "viet nam", "anh huong", "ho tro", "nhan to", "yeu to", "tac dong", "giai phap", "thuc trang", "danh gia", "de xuat"])
 
 function stripDiacritics(s: string): string {
   return s
@@ -195,6 +196,10 @@ interface Acc {
   label: string
   labelCount: Map<string, number>
   score: number
+  /** Nguồn khác nhau đã nhắc cụm này: mỗi lượt tìm là một, mỗi bài (dù xem, mở, lưu nhiều lần) là một. */
+  sources: Set<string>
+  /** Các bài đã xem, mở, tải có cụm này. */
+  viewed: Set<string>
   signals: number
   n: number
   vi: boolean
@@ -238,7 +243,7 @@ export function inferInterests(input: InferInput): InferredInterest[] {
   const get = (key: string, label: string, n: number): Acc => {
     let a = acc.get(key)
     if (!a) {
-      a = { key, label, labelCount: new Map(), score: 0, signals: 0, n, vi: false, texts: 0, buckets: new Map(), fromStrong: false, declared: false }
+      a = { key, label, labelCount: new Map(), score: 0, sources: new Set(), viewed: new Set(), signals: 0, n, vi: false, texts: 0, buckets: new Map(), fromStrong: false, declared: false }
       acc.set(key, a)
     }
     a.labelCount.set(label, (a.labelCount.get(label) ?? 0) + 1)
@@ -250,14 +255,18 @@ export function inferInterests(input: InferInput): InferredInterest[] {
     a.buckets.set(bucket, (a.buckets.get(bucket) ?? 0) + 1)
   }
 
+  let searchSeq = 0
   const feedText = (text: string, weight: number, ts: number, bucket: string) => {
     if (!text.trim()) return
     const age = Number.isFinite(ts) ? Math.max(0, (now - ts) / 86_400_000) : 0
     const w = weight * decay(age, half)
+    const source = bucket.startsWith("search:") ? `search#${searchSeq++}` : `doc:${normalizeTopicKey(text)}`
     for (const p of extractPhrases(text)) {
       const a = get(p.key, p.label, p.n)
       a.vi ||= p.vi
       a.texts += 1
+      a.sources.add(source)
+      if (bucket === "view" || bucket === "open" || bucket === "download") a.viewed.add(source)
       bump(a, w, bucket)
     }
   }
@@ -336,7 +345,7 @@ export function inferInterests(input: InferInput): InferredInterest[] {
   for (const a of acc.values()) {
     if (blocked.has(a.key)) continue
     if (!a.declared && !a.fromStrong && fragments.has(a.key)) continue
-    if (!a.declared && !a.fromStrong && a.signals < MIN_OCCURRENCES) continue
+    if (!a.declared && !a.fromStrong && a.sources.size < MIN_OCCURRENCES) continue
     kept.push(a)
   }
   // Từ đơn bị cụm chứa nó "nuốt" khi cụm xuất hiện gần bằng.
@@ -373,8 +382,7 @@ function buildEvidence(a: Acc): string[] {
   const b = a.buckets
   if (b.get("save")) ev.push(`đã lưu ${b.get("save")} bài có chủ đề này`)
   if (b.get("tag")) ev.push(`nằm trong thẻ của ${b.get("tag")} bài đã lưu`)
-  const views = (b.get("view") ?? 0) + (b.get("open") ?? 0) + (b.get("download") ?? 0)
-  if (views) ev.push(`đã xem/mở ${views} bài liên quan`)
+  if (a.viewed.size) ev.push(`đã xem/mở ${a.viewed.size} bài liên quan`)
   if (b.get("like")) ev.push(`đã thích ${b.get("like")} kết quả liên quan`)
   if (b.get("keyword")) ev.push("có trong từ khoá dự án của bạn")
   if (b.get("declared")) ev.push("bạn tự khai")

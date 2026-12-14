@@ -207,11 +207,12 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (arm === "control") return res.json({ items: [], arm, reason: "control" })
 
     const { input, exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
-    const queries = pickQueries(buildSignals({ ...applyLevelsToRecommendInput(input, ctxRes.levels), muted: ctxRes.muted.map((m) => m.id) }))
+    const signals = buildSignals({ ...applyLevelsToRecommendInput(input, ctxRes.levels), muted: ctxRes.muted.map((m) => m.id) })
+    const queries = pickQueries(signals)
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 4, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
+    const cacheKey = makeCacheKey("recommend", { v: 5, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)
@@ -245,7 +246,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
         ))
       )
     }
-    const items = mergeRecommendations(results, exclude)
+    const items = mergeRecommendations(results, exclude, 10, signals.map((s) => s.text))
     const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, ref: s.ref, label: s.label })) }
     if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
     void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })

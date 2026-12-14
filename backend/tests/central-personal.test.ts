@@ -109,3 +109,16 @@ test("sở thích được suy lại ngay sau khi hoạt động, không dồn d
   schedule("u1", "search")
   assert.equal(queued.length, 1)
 })
+
+// Phản hồi người dùng thử 14/12: chat ngoài trang dự án thì trợ lý chỉ biết tên, không gợi ý đề tài theo dự án được.
+test("dự án gửi cho trợ lý kèm từ khoá và câu hỏi nghiên cứu, và chỉ khi bật mức dự án", () => {
+  const activity = summarizeActivity({
+    searches: [], saved: [], tools: [],
+    projects: [{ name: "P", research_context: { keywords: ["adaptive tutoring"], researchQuestion: "Cá nhân hoá có giúp sinh viên học tốt hơn?" }, tags: ["AIEd"] }],
+  })
+  const on = composeCentralLines(null, [], ALL_LEVELS_ON, activity).join("\n")
+  assert.match(on, /adaptive tutoring, AIEd/)
+  assert.match(on, /Cá nhân hoá có giúp sinh viên học tốt hơn/)
+  const off = composeCentralLines(null, [], { ...ALL_LEVELS_ON, project: false }, activity).join("\n")
+  assert.doesNotMatch(off, /adaptive tutoring|sinh viên học tốt/)
+})
