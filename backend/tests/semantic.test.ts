@@ -4,6 +4,8 @@ import { rankByMeaning, serviceScorer } from "../src/lib/literature/semantic"
 import { screenProjectResults } from "../src/lib/literature/project-filter"
 import { mergeRecommendations, type Signal } from "../src/lib/literature/recommend"
 import type { RankedPaper } from "../src/lib/literature/types"
+import { loadRuntimeConfigFromDb } from "../src/lib/runtime-config"
+import { getSetting } from "../src/lib/settings"
 
 const paper = (key: string, title: string, score = 1) => ({ key, title, abstract: "", score }) as unknown as RankedPaper
 const signal = (over: Partial<Signal>): Signal => ({ kind: "search", ref: "s", text: "personalized learning", label: "học cá nhân hoá", weight: 0.6, ...over })
@@ -107,4 +109,14 @@ test("gọi dịch vụ: gửi mô tả và tiêu đề kèm đầu tóm tắt, 
   assert.equal(await failing("x", ["y"]), null)
   assert.equal(serviceScorer(""), null)
   assert.equal(serviceScorer("off"), null)
+})
+
+test("địa chỉ dịch vụ khai trong cấu hình thì backend nạp được", async () => {
+  process.env.AI_SERVICE_URL = "http://ai.local/ai"
+  try {
+    await loadRuntimeConfigFromDb()
+    assert.equal(getSetting("AI_SERVICE_URL"), "http://ai.local/ai")
+  } finally {
+    delete process.env.AI_SERVICE_URL
+  }
 })
