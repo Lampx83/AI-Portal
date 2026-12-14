@@ -162,3 +162,34 @@ test("tiếng Việt: âm tiết một chữ (y, ý) không bị rơi làm ghép
   assert.deepEqual(tokenize("chăm sóc y tế"), ["chăm", "sóc", "y", "tế"])
   assert.deepEqual(keysOf(["ý định mua", "ý định mua"]), ["y dinh mua"])
 })
+
+// Phản hồi người dùng thử 14/12: xem, mở, đọc cùng MỘT bài sinh ra cả loạt «sở thích» từ tiêu đề của nó.
+test("xem, mở, đọc, lưu cùng một bài chỉ là một nguồn: chưa đủ để suy ra sở thích", () => {
+  const title = "Business growth through data insights"
+  const at = new Date().toISOString()
+  const out = inferInterests({
+    events: [
+      { type: "paper_view", payload: { title }, createdAt: at },
+      { type: "paper_open", payload: { title }, createdAt: at },
+      { type: "read_time", payload: { title, seconds: 60 }, createdAt: at },
+    ],
+    savedPapers: [{ title, createdAt: at }],
+  })
+  assert.deepEqual(out, [])
+})
+
+test("hai bài khác nhau cùng nhắc một cụm thì vẫn suy ra được", () => {
+  const at = new Date().toISOString()
+  const out = inferInterests({
+    events: ["State fragility case studies", "Fragility, aid and institutions"].map((title) => ({ type: "paper_open", payload: { title }, createdAt: at })),
+  })
+  assert.ok(out.find((i) => i.key === "fragility")!.evidence.includes("đã xem/mở 2 bài liên quan"))
+})
+
+test("cụm quá chung («Việt Nam», «ảnh hưởng», «hỗ trợ», «nhân tố») và từ nối «through» không thành chủ đề", () => {
+  const at = new Date().toISOString()
+  const queries = ["ảnh hưởng ở Việt Nam", "nhân tố hỗ trợ", "business through data"]
+  const out = inferInterests({ events: [...queries, ...queries].map((query) => ({ type: "search", payload: { query }, createdAt: at })) })
+  const keys = out.map((i) => i.key)
+  for (const bad of ["viet nam", "anh huong", "nhan to", "ho tro", "business through", "through data", "through"]) assert.ok(!keys.includes(bad), bad)
+})

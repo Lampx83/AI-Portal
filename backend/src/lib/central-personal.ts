@@ -9,7 +9,8 @@
  */
 import { query } from "./db"
 import { applyLevelsToProfile, levelSwitches, type LevelSwitches } from "./personalization/levels"
-import type { InterestItem } from "./personalization/types"
+import type { InterestItem, ResearchContext } from "./personalization/types"
+import { projectKeywordsOf } from "./literature/context"
 import { getResearchProfile, profileToPersonalFields } from "./profile"
 import { getCatalogField } from "./profile/catalog"
 import { importedPromptLines } from "./profile/personal"
@@ -50,7 +51,7 @@ export interface ActivitySummary {
   searches: string[]
   saved: string[]
   tools: string[]
-  projects: { name: string; stage?: string; due?: string }[]
+  projects: { name: string; stage?: string; due?: string; keywords?: string[]; question?: string }[]
 }
 
 const NO_ACTIVITY: ActivitySummary = { searches: [], saved: [], tools: [], projects: [] }
@@ -62,7 +63,7 @@ export function summarizeActivity(raw: {
   searches: { query?: unknown }[]
   saved: { title?: unknown }[]
   tools: { name?: unknown }[]
-  projects: { name?: unknown; lifecycle?: unknown }[]
+  projects: { name?: unknown; lifecycle?: unknown; research_context?: unknown; tags?: unknown }[]
 }): ActivitySummary {
   const seen = new Set<string>()
   const searches: string[] = []
@@ -83,7 +84,10 @@ export function summarizeActivity(raw: {
     const started = lc?.stages.some((s) => s.status !== "todo")
     const stage = started ? LIFECYCLE_STAGES[lc!.currentStage]?.name : undefined
     const due = started ? (lc!.stages[lc!.currentStage]?.dueDate ?? undefined) : undefined
-    projects.push({ name, ...(stage ? { stage } : {}), ...(due ? { due } : {}) })
+    const rc = (p.research_context && typeof p.research_context === "object" ? p.research_context : null) as ResearchContext | null
+    const keywords = projectKeywordsOf(rc, Array.isArray(p.tags) ? p.tags : null).map((k) => safe(k, 60)).filter(Boolean).slice(0, 6)
+    const question = safe(rc?.researchQuestion, 200)
+    projects.push({ name, ...(stage ? { stage } : {}), ...(due ? { due } : {}), ...(keywords.length ? { keywords } : {}), ...(question ? { question } : {}) })
     if (projects.length >= MAX_ITEMS) break
   }
   return {
@@ -156,7 +160,11 @@ export function composeCentralLines(
   }
   if (levels.project && activity.projects.length) {
     const list = activity.projects.map((p) => {
-      const detail = [p.stage ? `giai đoạn ${p.stage}` : "", p.due ? `hạn ${p.due}` : ""].filter(Boolean).join(", ")
+      const detail = [
+        [p.stage ? `giai đoạn ${p.stage}` : "", p.due ? `hạn ${p.due}` : ""].filter(Boolean).join(", "),
+        p.keywords?.length ? `từ khoá: ${p.keywords.join(", ")}` : "",
+        p.question ? `câu hỏi nghiên cứu: «${p.question}»` : "",
+      ].filter(Boolean).join("; ")
       return `«${safe(p.name)}»${detail ? ` (${detail})` : ""}`
     })
     lines.push(`- Dự án đang làm: ${list.join("; ")}`)
@@ -190,7 +198,8 @@ async function loadActivity(userId: string, levels: LevelSwitches): Promise<Acti
                GROUP BY 1 ORDER BY count(*) DESC LIMIT 3`)
       : none,
     levels.project
-      ? rows(`SELECT name, lifecycle FROM ai_portal.projects
+      ? rows(`SELECT name, lifecycle, to_jsonb(p)->'research_context' AS research_context, to_jsonb(p)->'tags' AS tags
+                FROM ai_portal.projects p
                WHERE user_id = $1::uuid AND updated_at > now() - interval '120 days'
                ORDER BY (lifecycle IS NOT NULL) DESC, updated_at DESC LIMIT 3`)
       : none,

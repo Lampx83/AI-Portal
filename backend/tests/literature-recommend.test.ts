@@ -111,3 +111,60 @@ test("chủ đề tiếng Việt từ ba âm tiết: trùng một từ ghép l�
   )
   assert.deepEqual(out.map((x) => x.key), ["c"])
 })
+
+// Phản hồi người dùng thử 14/12: dự án (mức 4) không bao giờ tới được 4 câu truy vấn.
+test("luôn dành một chỗ cho dự án đang làm dù nó nhẹ hơn tìm kiếm và sở thích", () => {
+  const q = pickQueries(buildSignals({
+    ...empty,
+    searches: ["alpha beta", "gamma delta"].map((query) => ({ query, createdAt: daysAgo(1) })),
+    interests: ["omega sigma", "kappa theta"].map((label) => ({ key: label, label, weight: 1, source: "declared" as const })),
+    projects: [{ id: "p1", name: "Dự án của tôi", keywords: ["adaptive tutoring"], stage: "review", updatedAt: daysAgo(1) }],
+  }))
+  assert.equal(q.length, 4)
+  assert.deepEqual(q.filter((x) => x.kind === "project").map((x) => x.text), ["adaptive tutoring"])
+  assert.deepEqual(q.map((x) => x.kind), ["search", "search", "interest", "project"])
+})
+
+test("không có dự án thì vẫn chọn theo trọng số như cũ", () => {
+  const q = pickQueries(buildSignals({
+    ...empty,
+    searches: ["alpha beta", "gamma delta"].map((query) => ({ query, createdAt: daysAgo(1) })),
+    interests: ["omega sigma", "kappa theta"].map((label) => ({ key: label, label, weight: 1, source: "declared" as const })),
+  }))
+  assert.deepEqual(q.map((x) => x.kind), ["search", "search", "interest", "interest"])
+})
+
+// «data-driven» kéo về bài dự báo thời tiết.
+const generic = { kind: "search" as const, ref: "data driven", text: "data driven", label: "data driven", weight: 1.1 }
+const weather = () => paper("w", "End-to-end data-driven weather prediction", 9)
+const tutoring = () => paper("t", "Data-driven adaptive tutoring in personalized learning", 1)
+
+test("câu chỉ gồm từ phương pháp chung chung: bài phải dính thêm một chủ đề cụ thể của người dùng", () => {
+  const out = mergeRecommendations([{ signal: generic, items: [weather(), tutoring()] }], {}, 10, ["data driven", "AI", "personalized learning"])
+  assert.deepEqual(out.map((p) => p.key), ["t"])
+})
+
+test("chủ đề neo có thể là bản dịch của câu tiếng Việt", () => {
+  const vi = { kind: "search" as const, ref: "ca nhan hoa hoc tap", text: "cá nhân hóa học tập", label: "cá nhân hóa học tập", weight: 1 }
+  const out = mergeRecommendations(
+    [{ signal: generic, items: [weather(), tutoring()] }, { signal: vi, translated: "personalized learning", items: [] }],
+    {}, 10, ["data driven", "cá nhân hóa học tập"]
+  )
+  assert.deepEqual(out.map((p) => p.key), ["t"])
+})
+
+test("người chỉ có chủ đề chung chung, và câu cụ thể, thì không lọc thêm", () => {
+  assert.deepEqual(mergeRecommendations([{ signal: generic, items: [weather()] }], {}, 10, ["data driven", "AI"]).map((p) => p.key), ["w"])
+  const specific = { kind: "search" as const, ref: "weather prediction", text: "weather prediction", label: "weather prediction", weight: 1 }
+  assert.deepEqual(mergeRecommendations([{ signal: specific, items: [weather()] }], {}, 10, ["weather prediction", "personalized learning"]).map((p) => p.key), ["w"])
+})
+
+test("giữ chỗ cho dự án bằng cách thay câu nhẹ nhất, không đẩy mất câu nặng hơn chỉ vì trùng từ với dự án", () => {
+  const signals = buildSignals({
+    ...empty,
+    searches: [{ query: "data driven", createdAt: daysAgo(1) }, { query: "cá nhân hóa", createdAt: daysAgo(1) }],
+    interests: ["personalized learning", "AI"].map((label, i) => ({ key: label, label, weight: 1 - i / 10, source: "declared" as const })),
+    projects: [{ id: "p1", name: "Cá nhân hóa", keywords: ["AI RESEARCH", "Cá nhân hóa"], stage: "review", updatedAt: daysAgo(1) }],
+  })
+  assert.deepEqual(pickQueries(signals).map((x) => x.text), ["data driven", "cá nhân hóa", "personalized learning", "AI RESEARCH Cá nhân hóa"])
+})

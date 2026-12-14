@@ -105,7 +105,7 @@ test("gợi ý chỉ lấy tín hiệu của mức đang bật; bài đã lưu v
 })
 
 test("đọc tóm tắt đủ lâu là tín hiệu sở thích, lướt qua thì không", () => {
-  const read = (seconds: number) => [1, 2, 3].map(() => ({ type: "read_time", payload: { seconds, title: "microfinance outreach villages" }, createdAt: new Date() }))
+  const read = (seconds: number) => [1, 2, 3].map((n) => ({ type: "read_time", payload: { seconds, title: `microfinance outreach villages ${n}` }, createdAt: new Date() }))
   assert.ok(inferInterests({ events: read(60) }).some((i) => i.label.includes("microfinance")))
   assert.equal(inferInterests({ events: read(5) }).length, 0)
 })

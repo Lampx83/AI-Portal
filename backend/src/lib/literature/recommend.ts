@@ -176,7 +176,20 @@ export function pickQueries(signals: Signal[], max = 4): Signal[] {
     if (out.some((x) => overlap(x.text, s.text) >= 0.75)) continue
     out.push(s)
   }
+  // Dự án đang làm luôn có một chỗ: nó nhẹ hơn tìm kiếm và sở thích nên nếu chỉ xét trọng số thì không bao giờ được dùng.
+  const project = signals.find((s) => s.kind === "project")
+  if (project && !out.some((x) => x.kind === "project")) out.splice(max - 1, 1, project)
   return out
+}
+
+/** Từ chỉ phương pháp, công nghệ nói chung: câu chỉ gồm các từ này («data driven», «AI») khớp bài ở mọi ngành. */
+const GENERIC_WORDS = new Set(
+  stemmedTokens("data driven based ai artificial intelligence system model analysis technology approach method framework application digital smart intelligent information dữ liệu công nghệ trí tuệ nhân tạo thông tin")
+)
+
+export function isGenericTopic(text: string): boolean {
+  const words = stemmedTokens(text)
+  return words.length > 0 && words.every((w) => GENERIC_WORDS.has(w))
 }
 
 /** Số năm đứng một mình không nói gì về chủ đề. */
@@ -259,16 +272,23 @@ export function explainMatch(paper: RankedPaper, query: string): Match | undefin
 export function mergeRecommendations(
   results: { signal: Signal; translated?: string; items: RankedPaper[] }[],
   exclude: { keys?: string[]; titles?: string[] },
-  limit = 10
+  limit = 10,
+  /** Mọi chủ đề đang có của người dùng, kể cả chủ đề không được chọn làm truy vấn. */
+  topics: string[] = []
 ): Recommended[] {
   const keys = new Set(exclude.keys ?? [])
   const titles = new Set((exclude.titles ?? []).map(foldText))
+  // Câu chung chung thì bài phải dính thêm một chủ đề cụ thể của người dùng; không có chủ đề cụ thể nào thì giữ như cũ.
+  const context = [...topics, ...results.map((r) => r.translated ?? "")].filter((t) => t && !isGenericTopic(t))
+  const anchored = (p: RankedPaper, query: string) => !isGenericTopic(query) || !context.length || context.some((t) => matchesTopic(p, t))
   const queues = [...results]
     .sort((a, b) => b.signal.weight - a.signal.weight)
     .map(({ signal, translated, items }) => ({
       signal,
       translated,
-      items: items.filter((p) => matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))).sort((a, b) => b.score - a.score),
+      items: items
+        .filter((p) => (matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))) && anchored(p, signal.text))
+        .sort((a, b) => b.score - a.score),
     }))
   const out: Recommended[] = []
   while (out.length < limit && queues.some((q) => q.items.length)) {
