@@ -28,7 +28,8 @@ import { breakerSnapshot } from "../lib/literature/circuit"
 import { enabledSources } from "../lib/literature/disabled"
 import { createLimiter } from "../lib/literature/ratelimit"
 import { applyLevelsToRecommendInput } from "../lib/personalization/levels"
-import { buildSignals, isSignalId, listSignals, mergeRecommendations, mutedSignals, pickQueries, updateMuted, type Because, type Recommended, matchingSearchIds } from "../lib/literature/recommend"
+import { screenProjectResults } from "../lib/literature/project-filter"
+import { buildSignals, isSignalId, listSignals, MAX_PINNED, mergeRecommendations, mutedSignals, pickQueries, pinnedSignals, updateMuted, updatePinned, type Because, type Recommended, matchingSearchIds } from "../lib/literature/recommend"
 import { loadRecommendInput } from "../lib/literature/recommend-signals"
 import { ALL_SOURCES } from "../lib/literature/sources"
 import { browseStore } from "../lib/literature/sources/store"
@@ -207,12 +208,12 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (arm === "control") return res.json({ items: [], arm, reason: "control" })
 
     const { input, exclude } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
-    const signals = buildSignals({ ...applyLevelsToRecommendInput(input, ctxRes.levels), muted: ctxRes.muted.map((m) => m.id) })
+    const signals = buildSignals({ ...applyLevelsToRecommendInput(input, ctxRes.levels), muted: ctxRes.muted.map((m) => m.id), pinned: ctxRes.pinned.map((p) => p.id) })
     const queries = pickQueries(signals)
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 5, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}`) })
+    const cacheKey = makeCacheKey("recommend", { v: 6, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}:${s.pinned ? 1 : 0}:${s.context ?? ""}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)
@@ -246,7 +247,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
         ))
       )
     }
-    const items = mergeRecommendations(results, exclude, 10, signals.map((s) => s.text))
+    const items = mergeRecommendations(await screenProjectResults(results), exclude, 10, signals.map((s) => s.text))
     const payload = { items, basedOn: queries.map((s) => ({ kind: s.kind, ref: s.ref, label: s.label })) }
     if (items.length) await pgCache.set(cacheKey, "recommend", { kind: "recommend" }, payload, RECOMMEND_TTL_MS)
     void recordEvent({ userId: user.id, type: "suggestion_shown", arm, payload: { surface: "literature_recommend", count: items.length } })
@@ -266,7 +267,7 @@ router.get("/signals", async (req: Request, res: Response) => {
     if (projectId && !(await getProjectAccess(projectId, user.id, user.email))) return res.status(404).json({ error: "Không tìm thấy dự án" })
     const ctxRes = await getPersonalContextForSearch(user.id, {})
     const { input } = await loadRecommendInput(user.id, user.email, { projectId, interests: ctxRes.ctx.interests })
-    res.json({ signals: listSignals(applyLevelsToRecommendInput(input, ctxRes.levels), ctxRes.muted) })
+    res.json({ signals: listSignals(applyLevelsToRecommendInput(input, ctxRes.levels), ctxRes.muted, ctxRes.pinned) })
   } catch (e) {
     console.error("[literature] signals lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không lấy được nguồn gợi ý" })
@@ -277,19 +278,33 @@ router.put("/signals", async (req: Request, res: Response) => {
   try {
     const user = await requireUser(req, res)
     if (!user) return
-    const { id, label, muted } = (req.body ?? {}) as Record<string, unknown>
-    if (!isSignalId(id) || typeof muted !== "boolean") return res.status(400).json({ error: "Cần id nguồn hợp lệ và muted true/false" })
+    const { id, label, muted, pinned } = (req.body ?? {}) as Record<string, unknown>
+    if (!isSignalId(id) || (typeof muted !== "boolean" && typeof pinned !== "boolean")) return res.status(400).json({ error: "Cần id nguồn hợp lệ và muted hoặc pinned true/false" })
     const r = await dbQuery(`SELECT settings_json FROM ai_portal.users WHERE id = $1::uuid`, [user.id])
-    const next = updateMuted(mutedSignals((r.rows[0] as { settings_json?: unknown } | undefined)?.settings_json), { id, label: typeof label === "string" ? label : id }, muted)
+    const settings = (r.rows[0] as { settings_json?: unknown } | undefined)?.settings_json
+    const entry = { id, label: typeof label === "string" ? label : id }
+    let mutedList = mutedSignals(settings)
+    let pinnedList = pinnedSignals(settings)
+    if (typeof muted === "boolean") {
+      mutedList = updateMuted(mutedList, entry, muted)
+      // Tắt một nguồn thì bỏ ghim luôn.
+      if (muted) pinnedList = updatePinned(pinnedList, entry, false) ?? pinnedList
+    }
+    if (typeof pinned === "boolean") {
+      const next = updatePinned(pinnedList, entry, pinned)
+      if (!next) return res.status(409).json({ error: `Chỉ ghim được tối đa ${MAX_PINNED} mục. Bỏ ghim một mục trước.` })
+      pinnedList = next
+      if (pinned) mutedList = updateMuted(mutedList, entry, false)
+    }
     await dbQuery(
       `UPDATE ai_portal.users SET updated_at = now(), settings_json = jsonb_set(
          COALESCE(settings_json, '{}'::jsonb), '{personalization}',
          (CASE WHEN jsonb_typeof(settings_json->'personalization') = 'object' THEN settings_json->'personalization' ELSE '{}'::jsonb END)
-           || jsonb_build_object('mutedSignals', $2::jsonb), true)
+           || jsonb_build_object('mutedSignals', $2::jsonb, 'pinnedSignals', $3::jsonb), true)
        WHERE id = $1::uuid`,
-      [user.id, JSON.stringify(next)]
+      [user.id, JSON.stringify(mutedList), JSON.stringify(pinnedList)]
     )
-    res.json({ muted: next })
+    res.json({ muted: mutedList, pinned: pinnedList })
   } catch (e) {
     console.error("[literature] signals lỗi:", (e as Error)?.message || e)
     res.status(500).json({ error: "Không lưu được" })

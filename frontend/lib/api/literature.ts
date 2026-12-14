@@ -118,9 +118,10 @@ export type Recommendation = { items: (LitPaper & { because?: RecBecause; match?
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")
 
 /** Một nguồn đang tạo gợi ý, hoặc đã bị người dùng tắt. used = đang được dùng để tìm bài. */
-export type SignalEntry = { id: string; kind: SignalKind; ref: string; label: string; muted: boolean; used: boolean }
+export type SignalEntry = { id: string; kind: SignalKind; ref: string; label: string; muted: boolean; pinned: boolean; used: boolean }
 export const getSignals = (projectId?: string) => call<{ signals: SignalEntry[] }>(projectId ? `/signals?projectId=${encodeURIComponent(projectId)}` : "/signals")
 export const setSignalMuted = (body: { id: string; label: string; muted: boolean }) => call<{ muted: unknown }>("/signals", { method: "PUT", body: JSON.stringify(body) })
+export const setSignalPinned = (body: { id: string; label: string; pinned: boolean }) => call<{ pinned: unknown }>("/signals", { method: "PUT", body: JSON.stringify(body) })
 export const forgetSearchSignal = (ref: string) => call<{ removed: number }>(`/signals/search?ref=${encodeURIComponent(ref)}`, { method: "DELETE" })
 
 export type PublicSourceInfo = { id: LitSourceId; label: string; requiresKey: boolean; configured: boolean; available: boolean; note: string }

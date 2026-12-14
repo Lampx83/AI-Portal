@@ -32,10 +32,10 @@ test("tắt một nguồn thì nguồn đó thôi tạo gợi ý, nguồn khác 
 
 test("bảng nguồn gợi ý liệt kê cả nguồn đang tắt, đánh dấu nguồn đang được dùng", () => {
   const list = listSignals(input, [{ id: "project:p1", label: "Dự án A" }, { id: "saved:cu", label: "Bài cũ đã xoá" }])
-  assert.deepEqual(list.find((x) => x.id === "project:p1"), { id: "project:p1", kind: "project", ref: "p1", label: "Dự án A", muted: true, used: false })
+  assert.deepEqual(list.find((x) => x.id === "project:p1"), { id: "project:p1", kind: "project", ref: "p1", label: "Dự án A", muted: true, pinned: false, used: false })
   assert.equal(list.find((x) => x.kind === "writing")!.used, true)
   // Nguồn đã tắt mà dữ liệu gốc không còn vẫn hiện để bật lại được.
-  assert.deepEqual(list.find((x) => x.id === "saved:cu"), { id: "saved:cu", kind: "saved", ref: "cu", label: "Bài cũ đã xoá", muted: true, used: false })
+  assert.deepEqual(list.find((x) => x.id === "saved:cu"), { id: "saved:cu", kind: "saved", ref: "cu", label: "Bài cũ đã xoá", muted: true, pinned: false, used: false })
 })
 
 test("danh sách nguồn đã tắt đọc từ cài đặt, thêm bớt được, bỏ dữ liệu sai", () => {
