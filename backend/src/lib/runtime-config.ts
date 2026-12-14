@@ -31,6 +31,8 @@ const ALLOWED_KEYS = new Set([
   "LITERATURE_CONTACT_EMAIL", "LIBRARY_SEARCH_URL", "LIBRARY_SEARCH_KEY", "LIBRARY_SEARCH_LABEL",
   "LITERATURE_STORE_URL", "LITERATURE_STORE_LABEL", "LITERATURE_DISABLED_SOURCES", "STAGE_READING_RESOURCES",
   "RESEARCH_EXPORT_SALT",
+  // Dịch vụ AI riêng (so độ gần nghĩa cho phần gợi ý tài liệu); để trống hay "off" là tắt
+  "AI_SERVICE_URL",
 ])
 
 /** Env container (Docker/Deploy.sh) phải thắng DB khi admin/DB còn giá trị dev hoặc URL nội bộ — không thì SSO redirect_uri vẫn là localhost, upload vẫn trả http://minio:9000/... */
