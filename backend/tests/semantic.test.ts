@@ -16,17 +16,41 @@ const four = ["Personalized learning A", "Personalized learning B", "Personalize
 const lexical = four.map((t, i) => paper(`k${i}`, t, 10 - i))
 const table = { "Personalized learning A": 0.4, "Personalized learning B": 0.5, "Personalized learning C": 0.6, "Personalized learning D": 0.45 }
 
-test("trong một nguồn, bài gần nghĩa hơn đứng trước dù máy tìm chấm thấp hơn", async () => {
-  const out = await rankByMeaning([{ signal: signal({}), items: lexical }], { score: scoresBy(table) })
+test("so với câu hỏi nghiên cứu thì xếp thuần theo độ gần nghĩa, bỏ qua điểm máy tìm", async () => {
+  const out = await rankByMeaning([{ signal: signal({ context: "Hỗ trợ học cá nhân hoá" }), items: lexical }], { score: scoresBy(table) })
   const got = mergeRecommendations(out, {}, 10)
   assert.deepEqual(got.map((p) => p.key), ["k2", "k1", "k3", "k0"])
+})
+
+test("chỉ có cụm từ ngắn thì gộp thứ hạng nghĩa với thứ hạng máy tìm, bài tên chung chung không chiếm đầu", async () => {
+  const items = [
+    paper("review", "Effectiveness of personalized learning on achievement", 1.062),
+    paper("steam", "Personalized learning in STEAM", 1.049),
+    paper("generic", "Personalized Learning", 1.04),
+  ]
+  const scores = { "Personalized Learning": 0.75, "Effectiveness of personalized learning on achievement": 0.69, "Personalized learning in STEAM": 0.67 }
+  const out = await rankByMeaning([{ signal: signal({}), items }], { score: scoresBy(scores) })
+  assert.deepEqual(mergeRecommendations(out, {}, 10).map((p) => p.key), ["review", "generic", "steam"])
+})
+
+test("bài không được gợi ý không chiếm chỗ trong thứ hạng gộp", async () => {
+  const junk = Array.from({ length: 10 }, (_, i) => paper(`j${i}`, `Coffee export report ${i}`, 100 - i))
+  const items = [
+    paper("b", "Personalized learning B", 3),
+    paper("c", "Personalized learning C", 2),
+    paper("a", "Personalized learning A", 1),
+    ...junk,
+  ]
+  const scores = { "Personalized learning A": 0.7, "Personalized learning B": 0.6, "Personalized learning C": 0.5 }
+  const out = await rankByMeaning([{ signal: signal({}), items }], { score: scoresBy(scores) })
+  assert.deepEqual(mergeRecommendations(out, {}, 10).map((p) => p.key), ["b", "a", "c"])
 })
 
 test("bài dùng từ khác nhưng rất gần nghĩa vẫn được gợi ý, bài khác chữ lại xa nghĩa thì không", async () => {
   const items = [...lexical, paper("near", "Adaptive instruction for each student"), paper("far", "Coffee export of Vietnam")]
   const out = await rankByMeaning([{ signal: signal({}), items }], { score: scoresBy({ ...table, "Adaptive instruction for each student": 0.7, "Coffee export of Vietnam": 0.2 }) })
   const got = mergeRecommendations(out, {}, 10)
-  assert.equal(got[0].key, "near")
+  assert.ok(got.some((p) => p.key === "near"))
   assert.ok(!got.some((p) => p.key === "far"))
 })
 

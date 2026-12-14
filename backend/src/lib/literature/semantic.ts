@@ -1,6 +1,7 @@
 /**
- * Khớp theo nghĩa cho phần gợi ý: xếp bài của mỗi nguồn theo độ gần nghĩa với chủ đề (dự án: câu hỏi nghiên cứu) và
- * cho bài dùng từ khác nhưng rất gần nghĩa được vào. Điểm lấy từ dịch vụ riêng (POST {AI_SERVICE_URL}/similar), chỉ gửi
+ * Khớp theo nghĩa cho phần gợi ý: xếp lại bài của mỗi nguồn theo độ gần nghĩa và cho bài dùng từ khác nhưng rất gần
+ * nghĩa được vào. So với câu hỏi nghiên cứu thì xếp thuần theo nghĩa; chỉ có cụm từ ngắn thì gộp thêm thứ hạng của máy
+ * tìm, vì cụm ngắn dễ kéo bài tên chung chung lên đầu. Điểm lấy từ dịch vụ riêng (POST {AI_SERVICE_URL}/similar), chỉ gửi
  * mô tả chủ đề cùng tiêu đề, đoạn đầu tóm tắt của bài. Chưa cấu hình, lỗi hay quá lâu thì giữ nguyên danh sách.
  */
 import { getSetting } from "../settings"
@@ -14,6 +15,8 @@ const MAX_DOCS = 100
 const MIN_ANCHORS = 4
 /** Bài khác chữ phải gần nghĩa hơn ba phần tư số bài khớp chữ cùng nguồn. So tương đối nên đổi mô hình không phải chỉnh. */
 const NEAR_QUANTILE = 0.75
+/** Hằng số gộp thứ hạng (reciprocal rank fusion): càng lớn thì hạng đầu càng ít trội. */
+const RANK_K = 10
 /** Lần đầu dịch vụ phải mã hoá vài chục bài trên CPU; các lượt gọi còn xếp hàng chờ nhau. */
 const TIMEOUT_MS = 20_000
 
@@ -38,7 +41,7 @@ export function serviceScorer(url: string, deps: { fetch?: typeof fetch; timeout
 
 type Result = { signal: Signal; translated?: string; items: RankedPaper[] }
 
-async function rankOne<T extends Result>(r: T, profile: string, score: ScoreFn): Promise<T> {
+async function rankOne<T extends Result>(r: T, profile: string, byQuestion: boolean, score: ScoreFn): Promise<T> {
   const items = r.items.slice(0, MAX_DOCS)
   if (!items.length) return r
   const docs = items.map((p) => (p.abstract ? `${p.title}. ${p.abstract.replace(/\s+/g, " ").slice(0, MAX_ABSTRACT)}` : p.title))
@@ -53,9 +56,16 @@ async function rankOne<T extends Result>(r: T, profile: string, score: ScoreFn):
   const words = items.map((p) => matchesTopic(p, r.signal.text) || (!!r.translated && matchesTopic(p, r.translated)))
   const anchors = scores.filter((_, i) => words[i]).sort((a, b) => a - b)
   const bar = anchors.length >= MIN_ANCHORS ? anchors[Math.floor(NEAR_QUANTILE * (anchors.length - 1))] : Infinity
+  const near = scores.map((s, i) => !words[i] && s > bar)
+  // Thứ hạng chỉ tính trong số bài được phép gợi ý; bài lạc đề điểm máy tìm cao không được chiếm chỗ.
+  const eligible = items.map((_, i) => i).filter((i) => words[i] || near[i])
+  const rankBy = (value: (i: number) => number) => new Map([...eligible].sort((a, b) => value(b) - value(a)).map((i, n) => [i, n + 1]))
+  const bySense = rankBy((i) => scores![i])
+  const byEngine = rankBy((i) => items[i].score)
+  const order = (i: number) => (byQuestion ? scores![i] : 1 / (RANK_K + bySense.get(i)!) + 1 / (RANK_K + byEngine.get(i)!))
   const ranked = items
-    .map((p, i) => ({ ...p, similarity: scores![i], ...(!words[i] && scores![i] > bar ? { nearMeaning: true } : {}) }))
-    .sort((a, b) => b.similarity - a.similarity)
+    .map((p, i) => ({ ...p, similarity: scores![i], ...(near[i] ? { nearMeaning: true } : {}), ...(bySense.has(i) ? { meaningOrder: order(i) } : {}) }))
+    .sort((a, b) => (b.meaningOrder ?? -1) - (a.meaningOrder ?? -1))
   return { ...r, items: ranked }
 }
 
@@ -68,7 +78,8 @@ export async function rankByMeaning<T extends Result>(results: T[], deps: { scor
       const { text, context } = r.signal
       // Câu chung chung («data driven») không nói được người dùng cần gì: so với câu hỏi nghiên cứu nếu có.
       const topic = r.translated ? `${text}. ${r.translated}` : text
-      return rankOne(r, context ?? (isGenericTopic(text) ? (research ?? topic) : topic), score)
+      const question = context ?? (isGenericTopic(text) ? research : undefined)
+      return rankOne(r, question ?? topic, !!question, score)
     })
   )
 }

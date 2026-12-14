@@ -98,6 +98,8 @@ export interface RankedPaper extends LitPaper {
   similarity?: number
   /** Không trùng chữ với chủ đề nhưng rất gần nghĩa. */
   nearMeaning?: boolean
+  /** Thứ tự trong nguồn khi bật so gần nghĩa: số lớn đứng trước. */
+  meaningOrder?: number
 }
 
 export interface SearchRequest {
