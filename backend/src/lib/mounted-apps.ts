@@ -685,6 +685,27 @@ export function createEmbedStaticRouter(): express.Router {
     return html.includes("</body>") ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, script + "</body>") : html + script
   }
 
+  /**
+   * Trang embed mở riêng (không nằm trong khung Portal) mà chưa đăng nhập: không có chỗ nào để đăng nhập.
+   * Chèn một nút nhỏ «Đăng nhập» ở góc phải trên, dẫn tới trang đăng nhập của Portal rồi quay lại đúng trang này.
+   * Chỉ hiện khi trang là cửa sổ gốc (không nằm trong iframe), người dùng là khách, không phải môi trường thực hành,
+   * và không phải trang trả lời công khai (?respond=). Tắt bằng ?login=0.
+   */
+  function injectLoginBar(html: string, prefix: string, req: Request, portalUser: { id: string; email?: string } | null, sandbox: unknown): string {
+    if (sandbox || String(req.query.login ?? "") === "0" || typeof req.query.respond === "string") return html
+    if (portalUser && portalUser.email && portalUser.email !== "guest@local") return html
+    const locale = typeof req.query.locale === "string" ? req.query.locale.trim().toLowerCase() : ""
+    const label = locale.startsWith("en") ? "Sign in" : "Đăng nhập"
+    const loginPath = `${prefix || ""}/login`
+    const script = `<script>(function(){try{if(window.self!==window.top)return;` +
+      `var a=document.createElement('a');a.textContent=${JSON.stringify(label)};` +
+      `a.href=${JSON.stringify(loginPath)}+'?callbackUrl='+encodeURIComponent(location.pathname+location.search);` +
+      `a.setAttribute('data-portal-login','1');` +
+      `a.style.cssText='position:fixed;top:14px;right:64px;z-index:2147482000;padding:7px 16px;border-radius:8px;background:#1d4ed8;color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.25);';` +
+      `(document.body||document.documentElement).appendChild(a);}catch(e){}})();</script>`
+    return html.includes("</body>") ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, script + "</body>") : html + script
+  }
+
   /** Nếu tool thuộc user (user_id not null), chỉ user đó mới được truy cập embed.
    * Cache row theo TTL: trước đây MỖI file tĩnh (JS/CSS/ảnh) của app nhúng tốn 1 query Postgres. */
   async function checkEmbedAccess(alias: string, req: Request, res: Response): Promise<boolean> {
@@ -732,6 +753,7 @@ export function createEmbedStaticRouter(): express.Router {
     html = rewriteRootRelativeAssets(html, alias, prefix)
     html = rewriteEmbedPaths(html, alias, prefix)
     html = await injectFloatingWidget(html, alias, prefix, req)
+    html = injectLoginBar(html, prefix, req, portalUser, sandbox)
     // Referer của mọi yêu cầu phát đi từ trang thực hành phải giữ ?sandbox=1: đó là dấu hiệu dự phòng khi thiếu header.
     if (sandbox) res.setHeader("Referrer-Policy", "same-origin")
     res.setHeader("Cache-Control", sandbox ? "no-store" : "no-cache")
@@ -763,6 +785,7 @@ export function createEmbedStaticRouter(): express.Router {
     html = rewriteRootRelativeAssets(html, alias, prefix)
     html = rewriteEmbedPaths(html, alias, prefix)
     html = await injectFloatingWidget(html, alias, prefix, req)
+    html = injectLoginBar(html, prefix, req, portalUser, sandbox)
     // Referer của mọi yêu cầu phát đi từ trang thực hành phải giữ ?sandbox=1: đó là dấu hiệu dự phòng khi thiếu header.
     if (sandbox) res.setHeader("Referrer-Policy", "same-origin")
     res.setHeader("Cache-Control", sandbox ? "no-store" : "no-cache")
