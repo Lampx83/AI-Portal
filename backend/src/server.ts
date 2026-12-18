@@ -13,6 +13,7 @@ import { getSetting, getBootstrapEnv } from "./lib/settings"
 import { getCorsOrigin } from "./lib/settings"
 import { resetPool, closePool } from "./lib/db"
 import { createAiRateLimiters, createBodyParsers } from "./lib/ai-guard"
+import { rateLimitKey } from "./lib/rate-limit-key"
 import { sandboxGate } from "./lib/sandbox"
 import { relaxConnectAttempts } from "./lib/net-patience"
 
@@ -52,6 +53,7 @@ if (rateLimitMax > 0) {
     rateLimit({
       windowMs: rateLimitWindowMs,
       limit: rateLimitMax,
+      keyGenerator: (req) => rateLimitKey(req), // theo tài khoản nếu đã đăng nhập, ngược lại theo IP
       message: { error: "Too many requests, please try again later." },
       standardHeaders: true,
       legacyHeaders: false,

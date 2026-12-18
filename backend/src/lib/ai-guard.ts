@@ -11,6 +11,7 @@
  */
 import express, { Request, Response, NextFunction, RequestHandler } from "express"
 import rateLimit from "express-rate-limit"
+import { rateLimitKey } from "./rate-limit-key"
 
 export type AiKind = "embed" | "core"
 
@@ -123,6 +124,7 @@ function makeLimiter(kind: AiKind, limit: number): RequestHandler {
   return rateLimit({
     windowMs: 60_000,
     limit,
+    keyGenerator: (req) => rateLimitKey(req), // theo tài khoản nếu đã đăng nhập, ngược lại theo IP
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => classifyAiRequest(req.method, req.path)?.kind !== kind,
