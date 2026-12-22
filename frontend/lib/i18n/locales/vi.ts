@@ -696,7 +696,7 @@ export const vi: Record<string, string> = {
   "chat.status.analyzing": "Đang phân tích câu hỏi…",
   "chat.status.tool": "Đang tra cứu dữ liệu từ: {tools}…",
   "chat.status.composing": "Đang soạn câu trả lời…",
-  "tip.tools": "Các công cụ chuyên dụng cho từng bước nghiên cứu: tìm bài báo, thiết kế khảo sát, phân tích định lượng/định tính, viết và kiểm tra đạo văn…",
+  "tip.tools": "Các công cụ chuyên dụng được cài trên hệ thống. Bấm vào một công cụ để mở; có thể ghim công cụ hay dùng.",
   "tip.projects": "Dự án là không gian gom mọi công việc của một đề tài nghiên cứu. Các trợ lý sẽ dựa vào dự án này để trả lời sát hơn.",
   "tip.assistants": "Trợ lý AI trả lời theo từng lĩnh vực (chuyên gia, tạp chí, quỹ, quy trình…). Chọn một trợ lý để bắt đầu hỏi đáp.",
   "tip.history": "Các cuộc trò chuyện đã lưu của bạn. Gõ vào ô tìm kiếm để tìm theo nội dung.",
