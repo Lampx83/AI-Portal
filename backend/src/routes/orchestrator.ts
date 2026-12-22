@@ -16,7 +16,8 @@ import { getToolsManifestsForCentral, ToolManifestForCentral, ToolFunctionSpec }
 import { getBootstrapEnv } from "../lib/settings"
 import { ensureProjectLifecycleColumn } from "../lib/project-lifecycle"
 import { finalizeCentralAnswer, type ToolResultRef } from "../lib/central-sources"
-import { clipHistory } from "../lib/history-clip"
+import { ASK_BACK_RULE } from "../lib/ask-back-rule"
+import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
 
@@ -356,17 +357,11 @@ function clipHistoryByChars(turns: HistTurn[], maxChars = 10000): HistTurn[] {
   return clipHistory(turns, { maxChars })
 }
 
-const DIRECTIVE_RE = /(từ giờ|từ bây giờ|luôn luôn|hãy luôn|mọi câu trả lời|các câu trả lời|trả lời (ngắn|dài|chi tiết|bằng|theo|dưới dạng)|định dạng|gạch đầu dòng|dạng bảng|xưng hô|gọi tôi|vai trò|đóng vai|không (cần|được) (nhắc|giải thích)|ngắn gọn|tối đa \d+)/i
-
-/** Yêu cầu về cách trả lời mà người dùng nêu ở các lượt cũ đã bị cắt khỏi cửa sổ lịch sử: ghim lại để không phải nhắc lại. */
-function pinnedUserDirectives(all: HistTurn[], kept: HistTurn[]): string {
-  const keptSet = new Set(kept)
-  const pinned = all
-    .filter((t) => t.role === "user" && !keptSet.has(t) && DIRECTIVE_RE.test(t.content ?? ""))
-    .slice(-3)
-    .map((t) => `- ${(t.content ?? "").replace(/\s+/g, " ").trim().slice(0, 300)}`)
-  return pinned.length
-    ? `\n\nYÊU CẦU NGƯỜI DÙNG ĐÃ NÊU Ở CÁC LƯỢT TRƯỚC (vẫn còn hiệu lực với câu trả lời này, trừ khi họ đã đổi ý):\n${pinned.join("\n")}`
+/** Lời người dùng ở các lượt đã bị cắt khỏi cửa sổ lịch sử: giữ lại để không quên dữ kiện và yêu cầu trình bày. */
+function earlierUserTurnsBlock(all: HistTurn[], kept: HistTurn[]): string {
+  const turns = droppedUserTurns(all, kept)
+  return turns.length
+    ? `\n\nNGƯỜI DÙNG ĐÃ NÓI Ở CÁC LƯỢT TRƯỚC (vẫn thuộc cuộc trò chuyện này; dữ kiện và yêu cầu trình bày vẫn còn hiệu lực, trừ khi họ đã đổi ý):\n${turns.map((t) => `- ${t}`).join("\n")}`
     : ""
 }
 
@@ -374,6 +369,7 @@ const CENTRAL_STYLE_RULES = `
 
 QUY TẮC GHI NHỚ VÀ TRÌNH BÀY:
 - Yêu cầu về cách trả lời (định dạng, độ dài, vai trò, ngôn ngữ, cách xưng hô) mà người dùng nêu ở bất kỳ lượt nào trong cuộc trò chuyện vẫn còn hiệu lực cho các lượt sau cho đến khi họ đổi; không bắt họ nhắc lại.
+- ${ASK_BACK_RULE}
 - Trình bày bằng Markdown dễ đọc: chia ý bằng tiêu đề ngắn, **in đậm** từ khoá chính, dùng danh sách gạch đầu dòng hoặc đánh số cho các bước, dùng bảng khi so sánh, cách một dòng trống giữa các ý. Có thể dùng một biểu tượng phù hợp ở đầu mỗi mục chính, tiết chế; câu trả lời ngắn thì không cần.`
 
 type GuidePageConfig = { title?: string; subtitle?: string; cards?: { title: string; description: string }[] }
@@ -1331,7 +1327,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   const agentProfile = AGENT_PROFILES[asStr((body as any)?.agent_profile)]
   const baseSystemPrompt = agentProfile
     ? agentProfile.systemPrompt
-    : (customPrompt.trim() || DEFAULT_CENTRAL_SYSTEM_PROMPT) + CENTRAL_STYLE_RULES + pinnedUserDirectives(safeHistory, clippedHistory)
+    : (customPrompt.trim() || DEFAULT_CENTRAL_SYSTEM_PROMPT) + CENTRAL_STYLE_RULES + earlierUserTurnsBlock(safeHistory, clippedHistory)
   const contextBlock = await buildCentralContext()
   // Danh mục tool để sửa link nội bộ model bịa sai (xem fixCentralToolLinks).
   const centralToolsForLinks = (await getToolsManifestsForCentral().catch(() => []))
