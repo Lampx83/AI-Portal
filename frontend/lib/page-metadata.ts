@@ -21,7 +21,7 @@ const sentence = (s: string) => (/[.!?…]$/.test(s) ? s : `${s}.`)
 export function buildHomeMetadata(input: HomeMetadataInput): { title: string; description: string } {
   const name = clean(input.systemName)
   const subtitle = clean(input.systemSubtitle)
-  const combined = subtitle && subtitle !== name ? `${name} - ${subtitle}` : name
+  const combined = !subtitle ? name : subtitle.startsWith(name) ? subtitle : `${name} - ${subtitle}`
   const title = clean(input.envTitle) || (combined.length <= HOME_TITLE_MAX ? combined : name)
 
   const parts = [subtitle || name]

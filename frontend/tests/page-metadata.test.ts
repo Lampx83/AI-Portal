@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { buildHomeMetadata, resolveDocumentTitle } from "../lib/page-metadata"
+import { prerenderRevalidate } from "../lib/prerender-revalidate"
 
 const org = "Đại học Kinh tế Quốc dân"
 
@@ -54,4 +55,15 @@ test("máy chủ chưa lấy được tên hệ thống thì chỉ thay phần t
 
 test("chưa có tên hệ thống thì không đụng tới tiêu đề", () => {
   assert.equal(resolveDocumentTitle("AI Portal", "", "AI Portal"), null)
+})
+
+test("câu mô tả đã mở đầu bằng tên hệ thống thì không ghép lặp tên", () => {
+  const m = buildHomeMetadata({ systemName: "AI Portal", systemSubtitle: "AI Portal: nền tảng vận hành AI", orgName: "" })
+  assert.equal(m.title, "AI Portal: nền tảng vận hành AI")
+})
+
+test("trang dựng lúc build hết hạn ngay, trang dựng khi đang chạy giữ đúng thời gian đã đặt", () => {
+  assert.equal(prerenderRevalidate(300, "phase-production-build"), 1)
+  assert.equal(prerenderRevalidate(300, "phase-production-server"), 300)
+  assert.equal(prerenderRevalidate(300, undefined), 300)
 })
