@@ -5,6 +5,7 @@ import { getToken } from "next-auth/jwt"
 import { query } from "../lib/db"
 import { getSetting } from "../lib/settings"
 import { parseCookies } from "../lib/parse-cookies"
+import { resolvePublicAppBase } from "../lib/public-app-url"
 
 const router = Router()
 
@@ -45,8 +46,13 @@ function normalizeUrl(raw: unknown): string | null {
   }
 }
 
-function buildOrigin(req: Request): string {
-  return `${req.protocol}://${req.get("host")}`
+function publicBase(req: Request): string {
+  return resolvePublicAppBase(getSetting("NEXTAUTH_URL"), {
+    host: req.get("host"),
+    forwardedHost: req.get("x-forwarded-host"),
+    forwardedProto: req.get("x-forwarded-proto"),
+    protocol: req.protocol,
+  })
 }
 
 /** POST /api/short — body: { url, source? } -> { code, shortUrl, targetUrl } */
@@ -71,7 +77,7 @@ router.post("/", async (req: Request, res: Response) => {
            VALUES ($1, $2, $3, $4, $5)`,
           [code, targetUrl, source, userId, guestDeviceId]
         )
-        const shortUrl = `${buildOrigin(req)}/api/short/${code}`
+        const shortUrl = `${publicBase(req)}/api/short/${code}`
         return res.json({ code, shortUrl, targetUrl })
       } catch (e: any) {
         // unique_violation trên code -> thử mã khác
