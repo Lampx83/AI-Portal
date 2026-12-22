@@ -618,6 +618,18 @@ const BUILTIN_APP_FUNCTIONS: { alias: string; spec: ToolFunctionSpec; project: {
  * Chế độ agent chuyên biệt (body.agent_profile): giới hạn công cụ + system prompt riêng, dùng chung toàn bộ pipeline Central
  * (gọi hàm tất định, chống lộ prompt, stream…). "score_advisor" = trợ lý Quy đổi và tư vấn điểm.
  */
+/**
+ * Mức điểm ưu tiên theo Điều 7 Quy chế tuyển sinh đại học (Thông tư 06/2026/TT-BGDĐT). Đưa thẳng vào prompt vì hàm
+ * quy đổi không trả các mức này: thiếu chúng, mô hình từng bịa "KV1 cộng 1,5" và phủ nhận công thức giảm dần.
+ */
+const PRIORITY_RULES_BLOCK =
+  "QUY ĐỊNH ĐIỂM ƯU TIÊN (Điều 7 Quy chế tuyển sinh đại học, Thông tư 06/2026/TT-BGDĐT; được dùng các số này và tự tính theo công thức dưới đây, không cần hàm):\n" +
+  "- Khu vực: KV1 = 0,75; KV2-NT = 0,50; KV2 = 0,25; KV3 = 0. Chỉ áp dụng trong năm tốt nghiệp THPT (hoặc trung cấp, trung học nghề) và một năm kế tiếp. Khu vực xác định theo trường THPT học lâu nhất (bằng nhau thì theo trường học sau cùng).\n" +
+  "- Đối tượng: nhóm UT1 (đối tượng 01–03) = 2,00; nhóm UT2 (đối tượng 04–06) = 1,00. Thuộc nhiều diện thì chỉ hưởng mức cao nhất.\n" +
+  "- Các mức trên tính cho tổng điểm 3 môn thang 30; phương thức dùng thang khác thì quy đổi tương đương.\n" +
+  "- Tổng điểm đạt được từ 22,50 trở lên (thang 30): Điểm ưu tiên = [(30 − Tổng điểm đạt được) / 7,50] × Mức điểm ưu tiên, làm tròn đến hàng phần trăm. Ví dụ KV1, tổng 27,00: (30 − 27)/7,5 × 0,75 = 0,30. Dưới 22,50 thì cộng đủ mức.\n" +
+  "Khi thí sinh hỏi về «hệ số», «giảm trừ» hay «0,75» của điểm ưu tiên thì giải thích đúng công thức trên; không nói là không có quy định."
+
 const AGENT_PROFILES: Record<string, { toolAliases: string[]; systemPrompt: string }> = {
   score_advisor: {
     toolAliases: ["quy-doi", "du-doan", "neu-program-explorer"],
@@ -629,7 +641,8 @@ const AGENT_PROFILES: Record<string, { toolAliases: string[]; systemPrompt: stri
       "Thí sinh nêu điểm/chứng chỉ nào thì gọi hàm quy đổi với đúng giá trị đó; nêu ngành mục tiêu hoặc hỏi điểm chuẩn/khả năng đạt thì gọi hàm điểm chuẩn (du_bao_kha_nang_trung_tuyen). " +
       "Nếu thiếu dữ kiện bắt buộc (ví dụ chưa có điểm hoặc chưa rõ ngành) thì hỏi lại đúng phần còn thiếu, ngắn gọn. " +
       "Trả lời bằng tiếng Việt, trình bày bước quy đổi rõ ràng (bảng hoặc gạch đầu dòng), nêu thẳng điểm chuẩn 2026 là số CHÍNH THỨC đã công bố (không nói 'chưa công bố' hay 'dự báo'); với mùa tuyển sinh sau thì nói rõ đây chỉ là mốc tham khảo vì điểm chuẩn mỗi năm có thể thay đổi. " +
-      "Câu hỏi ngoài phạm vi (học phí, thủ tục, lịch tuyển sinh…) thì chỉ dẫn thí sinh sang trợ lý Thông tin tuyển sinh.",
+      "Câu hỏi ngoài phạm vi (học phí, thủ tục, lịch tuyển sinh…) thì chỉ dẫn thí sinh sang trợ lý Thông tin tuyển sinh.\n" +
+      PRIORITY_RULES_BLOCK,
   },
 }
 
