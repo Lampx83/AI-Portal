@@ -151,6 +151,8 @@ export default function WelcomePage() {
   const subtitle = configLoaded && config!.subtitle != null && config!.subtitle !== "" ? config!.subtitle : (brandingLoaded && branding.systemSubtitle ? branding.systemSubtitle : t("welcome.subtitle"))
   const showWelcomeStartButton = branding.hideWelcomeStartButton !== true
   const showLoginButton = branding.hideLoginButtonOnHeader !== true
+  /** Portal ẩn trò chuyện (chỉ có công cụ) thì không mời dùng thử Trợ lý chính. */
+  const chatAvailable = brandingLoaded && branding.hideNewChatOnAdmin !== true
   const hasConfiguredCards = configLoaded && (config!.cards?.length ?? 0) > 0
   const rawCards: { title: string; description: string; icon?: string; targetType?: "assistant" | "tool"; targetAlias?: string }[] = hasConfiguredCards
     ? (config!.cards ?? [])
@@ -234,7 +236,7 @@ export default function WelcomePage() {
         )}
 
         {/* Màn hình thấp: bỏ phần này để trang vừa một màn hình, không mất trên mất dưới */}
-        {authUiReady && samplePrompts.length > 0 && (session?.user || guestEnabled || showLoginButton) && (
+        {authUiReady && chatAvailable && samplePrompts.length > 0 && (session?.user || guestEnabled || showLoginButton) && (
           <section className="mb-8 text-left [@media(max-height:1012px)]:hidden" aria-labelledby="welcome-sample-title" data-testid="welcome-sample-prompts">
             <h2 id="welcome-sample-title" className="mb-3 flex items-center justify-center gap-2 text-sm font-semibold text-foreground">
               <MessageCircleQuestion className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -284,7 +286,7 @@ export default function WelcomePage() {
                 {t("welcome.useSidebarToStart")}
               </p>
             )}
-            {authUiReady && !session?.user && guestEnabled && (
+            {authUiReady && chatAvailable && !session?.user && guestEnabled && (
               <Button size="lg" variant="outline" className="w-full max-w-xs sm:max-w-none sm:min-w-[200px]" onClick={handleTryAsGuest}>
                 <UserRound className="h-4 w-4" />
                 {t("welcome.tryAsGuest")}
@@ -299,7 +301,7 @@ export default function WelcomePage() {
             </Button>
             )}
           </div>
-          {authUiReady && !session?.user && guestEnabled && (
+          {authUiReady && chatAvailable && !session?.user && guestEnabled && (
             <p className="text-xs text-muted-foreground max-w-md">{t("welcome.tryAsGuestHint")}</p>
           )}
           {authUiReady && !inDesktopApp && !branding.hideDesktopDownload && (
