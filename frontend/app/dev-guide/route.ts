@@ -5,6 +5,7 @@
 // Mirrors the getToken() pattern used in middleware.ts / backend mounted-apps.ts.
 import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
+import { getSessionCookies, sessionRequest } from "@/lib/portal-cookies"
 import { DEV_FRAGMENT, buildGateFragment } from "./content"
 
 export const runtime = "nodejs"
@@ -38,11 +39,9 @@ export async function GET(req: NextRequest) {
   let email: string | undefined
   try {
     // Only decode a token if a session cookie is present (matches middleware perf guard).
-    const hasSessionCookie = req.cookies
-      .getAll()
-      .some((c) => c.name.includes("next-auth.session-token") || c.name.includes("authjs.session-token"))
-    if (hasSessionCookie) {
-      const token = await getToken({ req, secret, secureCookie })
+    const sessionCookies = getSessionCookies(req.headers.get("cookie"))
+    if (sessionCookies.length > 0) {
+      const token = await getToken({ req: sessionRequest(req.headers, sessionCookies), secret, secureCookie })
       email = (token as { email?: string } | null)?.email ?? undefined
     }
   } catch {

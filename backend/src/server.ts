@@ -14,6 +14,7 @@ import { getCorsOrigin } from "./lib/settings"
 import { resetPool, closePool } from "./lib/db"
 import { createAiRateLimiters, createBodyParsers } from "./lib/ai-guard"
 import { rateLimitKey } from "./lib/rate-limit-key"
+import { portalCookieMiddleware } from "./lib/portal-cookies"
 import { sandboxGate } from "./lib/sandbox"
 import { relaxConnectAttempts } from "./lib/net-patience"
 
@@ -24,6 +25,8 @@ app.disable("x-powered-by")
 
 // When behind reverse proxy (nginx, etc.), use X-Forwarded-Proto/Host to build correct URL
 app.set("trust proxy", 1)
+// Đưa cookie đăng nhập của Portal này về tên chuẩn NextAuth — phải đứng trước mọi chỗ đọc cookie.
+app.use(portalCookieMiddleware())
 
 // Gzip/Brotli compression for responses (giảm băng thông khi nhiều user)
 // Không nén stream cài gói (NDJSON) — tránh buffer / chunked lỗi qua Next proxy (ERR_INCOMPLETE_CHUNKED_ENCODING).

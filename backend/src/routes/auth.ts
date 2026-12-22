@@ -12,6 +12,8 @@ import { query as dbQuery } from "../lib/db"
 import { isAlwaysAdmin } from "../lib/admin-utils"
 import { getSetting, getBootstrapEnv } from "../lib/settings"
 import { GUEST_USER_ID } from "../lib/chat/constants"
+import { parseCookies } from "../lib/parse-cookies"
+import { scopeAuthResponse } from "../lib/portal-cookies"
 
 // Giới hạn đăng nhập sai (bộ nhớ tiến trình): quá MAX lần trong cửa sổ → từ chối cho tới khi hết khoá.
 const LOGIN_FAIL_MAX = 8
@@ -38,17 +40,6 @@ function clearLoginFailures(email: string): void {
 }
 
 
-function parseCookies(cookieHeader: string | undefined): Record<string, string> {
-  if (!cookieHeader) return {}
-  return Object.fromEntries(
-    cookieHeader.split(";").map((s) => {
-      const i = s.indexOf("=")
-      const key = decodeURIComponent(s.slice(0, i).trim())
-      const value = decodeURIComponent(s.slice(i + 1).trim().replace(/^"|"$/g, ""))
-      return [key, value]
-    })
-  )
-}
 
 async function ensureUserUuidByEmail(email?: string | null): Promise<string | null> {
   if (!email) return null
@@ -427,6 +418,7 @@ async function handleNextAuth(req: ExpressRequest, res: ExpressResponse): Promis
   const wrappedRes = wrapResForJsonErrors(res)
 
   try {
+    await scopeAuthResponse(req, res, getSetting("NEXTAUTH_SECRET", "change-me-in-admin"))
     await getNextAuthHandler()(reqForAuth, wrappedRes)
   } catch (err: any) {
     console.error("[auth] NextAuth handler error:", err?.code ?? err?.name, err?.message ?? err)

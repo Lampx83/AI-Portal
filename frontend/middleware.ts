@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { getToken } from "next-auth/jwt"
+import { getSessionCookies, sessionRequest } from "@/lib/portal-cookies"
 
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "")
 const appOrigin = (process.env.APP_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/+$/, "")
@@ -57,11 +58,9 @@ export async function middleware(req: NextRequest) {
     // Middleware chạy trên MỌI request (gồm mọi /api/*). getToken() giải mã JWE rất tốn CPU + bộ nhớ.
     // Phần lớn lưu lượng tuyển sinh là thí sinh ẩn danh (không có cookie phiên) → getToken luôn trả null.
     // Vì vậy chỉ gọi getToken khi THỰC SỰ có cookie phiên; không có thì coi như chưa đăng nhập (null).
-    const hasSessionCookie = req.cookies
-        .getAll()
-        .some((c) => c.name.includes("next-auth.session-token") || c.name.includes("authjs.session-token"))
-    const token = hasSessionCookie
-        ? await getToken({ req, secret: JWT_SECRET, secureCookie })
+    const sessionCookies = getSessionCookies(req.headers.get("cookie"))
+    const token = sessionCookies.length > 0
+        ? await getToken({ req: sessionRequest(req.headers, sessionCookies), secret: JWT_SECRET, secureCookie })
         : null
     const { pathname } = req.nextUrl
     const routePath = basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) || "/" : pathname
