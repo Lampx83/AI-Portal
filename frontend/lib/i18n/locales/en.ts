@@ -696,7 +696,7 @@ export const en: Record<string, string> = {
   "chat.status.analyzing": "Analyzing your question…",
   "chat.status.tool": "Looking up data from: {tools}…",
   "chat.status.composing": "Composing the answer…",
-  "tip.tools": "Specialized tools for each research step: finding papers, designing surveys, quantitative/qualitative analysis, writing and plagiarism checking…",
+  "tip.tools": "Specialized tools installed on this system. Click a tool to open it; you can pin the ones you use often.",
   "tip.projects": "A project groups all the work of one research topic. Assistants use it to give more relevant answers.",
   "tip.assistants": "AI assistants answer by domain (experts, journals, funds, procedures…). Pick one to start asking.",
   "tip.history": "Your saved conversations. Type in the search box to search by content.",

@@ -476,7 +476,7 @@ export const zh: Record<string, string> = {
   "chat.status.analyzing": "正在分析您的问题…",
   "chat.status.tool": "正在从以下工具查询数据：{tools}…",
   "chat.status.composing": "正在撰写回答…",
-  "tip.tools": "针对研究各环节的专用工具：查找论文、设计问卷、定量/定性分析、写作与查重等。",
+  "tip.tools": "本系统安装的专用工具。点击工具即可打开；常用工具可以置顶。",
   "tip.projects": "项目汇集一个研究课题的所有工作，助手会据此给出更贴切的回答。",
   "tip.assistants": "AI 助手按领域回答（专家、期刊、基金、流程等）。选择一个助手开始提问。",
   "tip.history": "您已保存的对话。在搜索框中输入即可按内容搜索。",
