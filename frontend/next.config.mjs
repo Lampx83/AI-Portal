@@ -18,6 +18,7 @@ const nextConfig = {
   typescript: { ignoreBuildErrors: true },
   images: { unoptimized: true },
   output: 'standalone',
+  poweredByHeader: false,
   // Next 16: Turbopack is default; we have webpack config for dev — add empty turbopack so build succeeds
   turbopack: {},
   ...(hasBasePath && {
@@ -55,6 +56,17 @@ const nextConfig = {
       {
         source: '/_next/static/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        // Trang giao diện. /api và /embed do backend tự đặt tiêu đề nên bỏ qua để không lặp.
+        // Không đặt X-Frame-Options: Portal chủ đích cho nhúng (CSP frame-ancestors đặt ở cổng).
+        source: '/((?!api/|embed/|_next/).*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=()' },
+          { key: 'Strict-Transport-Security', value: 'max-age=15552000' },
+        ],
       },
     ]
   },
