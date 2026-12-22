@@ -76,3 +76,16 @@ export function droppedUserTurns(all: ClipTurn[], kept: ClipTurn[], maxChars = 2
   }
   return [first, ...out]
 }
+
+/**
+ * Cửa sổ lịch sử gửi cho trợ lý: các lượt gần nhất giữ nguyên, lượt cũ hơn chỉ giữ lời NGƯỜI DÙNG (rút gọn).
+ * Trước đây chỉ gửi 10 lượt gần nhất nên mọi trợ lý đều quên dữ kiện người dùng nêu ở đầu hội thoại dài.
+ */
+export function agentHistoryWindow<T extends ClipTurn>(turns: T[], recent = 10, maxOldChars = 400): T[] {
+  const cut = Math.max(0, turns.length - recent)
+  const old = turns
+    .slice(0, cut)
+    .filter((t) => t.role === "user" && (t.content ?? "").trim())
+    .map((t) => ({ ...t, content: shrinkText(t.content, maxOldChars) }))
+  return [...old, ...turns.slice(cut)]
+}
