@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { clipHistory, shrinkText, droppedUserTurns } from "../src/lib/history-clip"
+import { agentHistoryWindow, clipHistory, shrinkText, droppedUserTurns } from "../src/lib/history-clip"
 
 const T = (role: string, n: number, ch = "a") => ({ role, content: ch.repeat(n) })
 
@@ -51,4 +51,19 @@ test("lời người dùng giữ lại có giới hạn, ưu tiên lượt mới
   const out = droppedUserTurns(h, h.slice(-2), 2000)
   assert.ok(out.join("").length <= 2300)
   assert.ok(out[0].startsWith("lượt 0 ") && out[out.length - 1].startsWith("lượt 57 "))
+})
+
+test("cửa sổ gửi trợ lý: giữ nguyên 10 lượt gần nhất, lượt cũ chỉ giữ lời người dùng", () => {
+  const h = Array.from({ length: 24 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `lượt ${i}` }))
+  h[0].content = "Số nội bộ của tôi là 2718. " + "x".repeat(900)
+  const out = agentHistoryWindow(h)
+  assert.deepEqual(out.slice(-10), h.slice(-10))
+  assert.equal(out.length, 17)
+  assert.ok(out.slice(0, 7).every((t) => t.role === "user" && t.content.length <= 400))
+  assert.ok(out[0].content.includes("2718"))
+})
+
+test("cửa sổ gửi trợ lý: hội thoại ngắn không đổi", () => {
+  const h = [{ role: "user", content: "a" }, { role: "assistant", content: "b" }]
+  assert.deepEqual(agentHistoryWindow(h), h)
 })

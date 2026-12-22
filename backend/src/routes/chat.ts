@@ -34,6 +34,7 @@ import {
   type ReplyError,
 } from "../lib/chat/reply-meta"
 import { describeProjectStage } from "../lib/project-lifecycle"
+import { agentHistoryWindow } from "../lib/history-clip"
 import { getProjectAccess, projectPeopleIds } from "../lib/project-access"
 
 /** URL tải file đính kèm Ở CẤP DỰ ÁN (cần session cookie; nội dung được đọc trực tiếp qua S3 ở chat.ts). */
@@ -567,7 +568,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
 
     let history: HistTurn[] = []
     try {
-      history = await getRecentTurns(sessionId, 10)
+      history = agentHistoryWindow(await getRecentTurns(sessionId, 60))
     } catch (e) {
       console.warn("getRecentTurns failed:", e)
       history = []
