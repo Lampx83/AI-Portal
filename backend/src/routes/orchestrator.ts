@@ -683,6 +683,30 @@ function looksEnglish(text: string): boolean {
   return (hits?.length ?? 0) >= 2
 }
 
+/**
+ * Công cụ Quy đổi (quy_doi_diem) tính theo quy tắc mùa 2026: ghép HSA/SAT với IELTS thành một điểm. Phương án 2027
+ * đã đổi (HSA, SAT, điểm thi THPT là 3 phương thức riêng; IELTS chỉ quy đổi thay môn tiếng Anh ở phương thức THPT
+ * hoặc được cộng 0,25/0,5). Gắn lưu ý vào kết quả để mô hình không trình bày điểm 2026 như cách tính năm 2027.
+ */
+const QUY_DOI_SEASON_NOTE =
+  "Các điểm quy đổi trên tính theo quy tắc MÙA 2026. Năm 2027 (phương án đã thông qua 30/11/2026): HSA (từ 85), SAT (từ 1.300) và " +
+  "điểm thi tốt nghiệp THPT là 3 phương thức RIÊNG, không ghép HSA/SAT với IELTS thành một điểm; IELTS chỉ quy đổi thay môn tiếng Anh " +
+  "ở phương thức THPT (5.5=8,0; 6.0=8,5; 6.5=9,0; 7.0=9,5; từ 7.5=10) hoặc được cộng 0,25 (IELTS 5.5–6.5) / 0,5 (từ 7.0), không vừa quy đổi vừa cộng; " +
+  "cách quy đổi điểm HSA/SAT sang thang 30 năm 2027 công bố theo kế hoạch của Bộ GDĐT. Khi thí sinh hỏi cho năm 2027 hoặc không nói năm: " +
+  "nêu rõ con số là theo cách tính 2026 để tham khảo và nói ngắn các điểm khác của 2027 ở trên. Điểm quy đổi THPT thuần + ưu tiên vẫn đúng cho 2027."
+
+function withQuyDoiSeasonNote(text: string): string {
+  try {
+    const data = JSON.parse(text)
+    if (data && typeof data === "object" && !Array.isArray(data) && !("error" in data)) {
+      return JSON.stringify({ ...data, luuYMua2027: QUY_DOI_SEASON_NOTE })
+    }
+  } catch {
+    /* không phải JSON: giữ nguyên */
+  }
+  return text
+}
+
 const TOOL_TIMEOUT_MS = 15_000
 const TOOL_RESULT_MAX_CHARS = 8000
 
@@ -913,7 +937,7 @@ async function callAppFunction(entry: AppToolEntry, args: Record<string, unknown
         /* không phải JSON: rơi xuống nhánh mặc định */
       }
     }
-    return trimToolResult(text, entry.spec.resultTrim)
+    return trimToolResult(entry.spec.name === "quy_doi_diem" ? withQuyDoiSeasonNote(text) : text, entry.spec.resultTrim)
   } catch (e: any) {
     return JSON.stringify({ error: e?.name === "AbortError" ? "timeout" : e?.message || "call failed" })
   } finally {
