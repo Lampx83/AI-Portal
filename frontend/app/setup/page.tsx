@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Database, User, Loader2, CheckCircle2, AlertCircle, Palette, ImagePlus, ArrowLeft, ArrowRight, Bot, ExternalLink, Languages, Archive, Home, Settings } from "lucide-react"
 import Link from "next/link"
-import { t as i18nT, BUILTIN_LOCALES, getLocaleLabel, type Locale, type BuiltinLocale } from "@/lib/i18n"
+import { t as i18nT, loadLocale, BUILTIN_LOCALES, getLocaleLabel, type Locale, type BuiltinLocale } from "@/lib/i18n"
 import { API_CONFIG } from "@/lib/config"
 
 const API = {
@@ -150,6 +150,10 @@ export default function SetupPage() {
   const [loading, setLoading] = useState(true)
   const [step, setStep] = useState<"language" | "branding" | "database" | "admin" | "central" | null>(null)
   const [setupLocale, setSetupLocale] = useState<Locale>("en")
+  const [, setLocaleVersion] = useState(0)
+  useEffect(() => {
+    void loadLocale(setupLocale).then((loaded) => loaded && setLocaleVersion((v) => v + 1))
+  }, [setupLocale])
   const [languageSelectedByUser, setLanguageSelectedByUser] = useState(false)
   const [languageLoading, setLanguageLoading] = useState(false)
   const [languageError, setLanguageError] = useState<string | null>(null)

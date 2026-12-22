@@ -37,6 +37,11 @@ import { AssistantChatHistoryDialog } from "@/components/sidebar/assistant-chat-
 
 
 
+/** Đầu trang gửi sự kiện này khi bấm nút menu trên điện thoại. */
+export const OPEN_SIDEBAR_EVENT = "open-sidebar"
+const LG_BREAKPOINT = 1024
+const isSmallScreen = () => window.matchMedia(`(max-width: ${LG_BREAKPOINT}px)`).matches
+
 interface SidebarProps {
   setActiveView?: (assistantId: string) => void
   setActiveProject: Dispatch<SetStateAction<Project | null>>
@@ -77,9 +82,9 @@ export function Sidebar({
   const hideChatHistorySection = branding.hideChatHistoryOnAdmin === true
   const hideAppsAllOnAdmin = branding.hideAppsAllOnAdmin === true
   const hideAssistantsAllOnAdmin = branding.hideAssistantsAllOnAdmin === true
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  // Thanh bên chỉ dựng ở trình duyệt nên đọc bề rộng ngay lần đầu, tránh nháy bản mở rộng trên điện thoại.
+  const [isCollapsed, setIsCollapsed] = useState(() => typeof window !== "undefined" && isSmallScreen())
   const [assistantHistoryDialog, setAssistantHistoryDialog] = useState<{ alias: string; name: string } | null>(null)
-  const LG_BREAKPOINT = 1024
   const userToggledRef = useRef(false)
   const { t, toolNames } = useLanguage()
   const pt = usePadvText()
@@ -153,7 +158,10 @@ export function Sidebar({
   useEffect(() => {
     const prev = prevPathnameRef.current
     prevPathnameRef.current = pathname
-    if (prev !== null && prev !== pathname) reload()
+    if (prev !== null && prev !== pathname) {
+      reload()
+      closeOnSmallScreen()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
@@ -165,6 +173,28 @@ export function Sidebar({
 
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Màn hình nhỏ: menu nằm đè lên trang nên chọn xong thì đóng lại. */
+  function closeOnSmallScreen() {
+    if (isSmallScreen()) setIsCollapsed(true)
+  }
+
+  // Điện thoại: mở bằng nút menu ở đầu trang, đóng bằng phím Esc
+  useEffect(() => {
+    const open = () => {
+      userToggledRef.current = true
+      setIsCollapsed(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) closeOnSmallScreen()
+    }
+    window.addEventListener(OPEN_SIDEBAR_EVENT, open)
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener(OPEN_SIDEBAR_EVENT, open)
+      window.removeEventListener("keydown", onKey)
+    }
   }, [])
 
   // Listen for custom event to reload after send
@@ -229,22 +259,30 @@ export function Sidebar({
   const isActiveRoute = (route: string) => pathname === route || pathname.startsWith(route)
   // Tools: use path /tools/ for embedded editor (e.g. Write)
   const handleAppClick = (alias: string) => {
+    closeOnSmallScreen()
     setActiveProject(null)
     router.push(`/tools/${alias}`)
   }
   // Assistants: use /assistants/ with session id
   const handleAssistantClick = (alias: string) => {
+    closeOnSmallScreen()
     setActiveProject(null)
     const stored = getStoredSessionId(alias)
     const sid = stored ?? safeRandomUUID()
     if (!stored) setStoredSessionId(alias, sid)
     router.push(`/assistants/${alias}?sid=${sid}`)
   }
+  const handleNewChat = () => {
+    closeOnSmallScreen()
+    onNewChatClick()
+  }
   const handleGoHome = () => {
+    closeOnSmallScreen()
     setActiveProject(null)
     router.push("/welcome")
   }
   const handleProjectClick = (project: Project) => {
+    closeOnSmallScreen()
     setActiveProject(project)
     const stored = getStoredSessionId("central")
     const sid = stored ?? safeRandomUUID()
@@ -254,6 +292,7 @@ export function Sidebar({
   }
 
   const handleNewChatWithAssistant = (alias: string) => {
+    closeOnSmallScreen()
     setActiveProject(null)
     const sid = safeRandomUUID()
     setStoredSessionId(alias, sid)
@@ -265,12 +304,14 @@ export function Sidebar({
   }
 
   const handleSelectAssistantSession = (alias: string, sessionId: string) => {
+    closeOnSmallScreen()
     setActiveProject(null)
     router.replace(`/assistants/${alias}?sid=${sessionId}`, { scroll: false })
     setAssistantHistoryDialog(null)
   }
 
   const handlePickChatSession = (item: ChatHistoryItem) => {
+    closeOnSmallScreen()
     const rawAlias = item.assistant_alias ?? "central"
     const alias = rawAlias === "main" ? "central" : rawAlias
     // Cuộc trò chuyện của chính dự án đang mở: mở ngay trong dự án (cần để người cùng dự án xem được ở chế độ chỉ đọc).
@@ -301,7 +342,8 @@ export function Sidebar({
         />
       )}
       <aside
-        className={`${isCollapsed ? "w-14 sm:w-20 px-1 sm:px-2.5 lg:shadow-none" : "w-[300px] px-2.5 shadow-2xl lg:shadow-none"} absolute inset-y-0 left-0 z-40 lg:static lg:z-auto shrink-0 bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950 flex flex-col h-full border-r border-gray-200 dark:border-gray-800 transition-all duration-300 py-4 pb-0`}
+        id="app-sidebar"
+        className={`${isCollapsed ? "hidden sm:flex w-20 px-2.5 lg:shadow-none" : "flex w-[300px] max-w-[85vw] px-2.5 shadow-2xl lg:shadow-none"} absolute inset-y-0 left-0 z-40 lg:static lg:z-auto shrink-0 bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950 flex-col h-full border-r border-gray-200 dark:border-gray-800 transition-all duration-300 py-4 pb-0`}
       >
         {!isCollapsed ? (
           <>
@@ -309,7 +351,7 @@ export function Sidebar({
               {!hideNewChat ? (
                 <Button
                   className="justify-center bg-brand hover:bg-brand/90 text-white shadow-lg hover:shadow-xl transition-all duration-200"
-                  onClick={onNewChatClick}
+                  onClick={handleNewChat}
                 >
                   <PlusCircle className="h-4 w-4 mr-2" />
                   {t("chat.newChat")}
@@ -417,7 +459,7 @@ export function Sidebar({
                 variant="ghost"
                 size="icon"
                 className="h-10 w-10 sm:h-12 sm:w-12 bg-brand hover:bg-brand/90 text-white shadow-lg hover:shadow-xl transition-all duration-200 rounded-lg"
-                onClick={onNewChatClick}
+                onClick={handleNewChat}
                 title={t("chat.newChat")}
               >
                 <PlusCircle className="h-5 w-5" />

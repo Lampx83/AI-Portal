@@ -3,30 +3,14 @@
 import type React from "react"
 
 import { useState, useEffect, useCallback, Suspense, useRef } from "react"
-import Image from "next/image"
-import { User, BookCopy, Bell, Settings, HelpCircle, LogOut } from "lucide-react"
+import dynamic from "next/dynamic"
 import { getProjects } from "@/lib/api/projects"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Header } from "@/components/header"
-import { Button } from "@/components/ui/button"
-import { Sidebar } from "@/components/sidebar/sidebar"
-import { AddProjectDialog } from "@/components/add-project-dialog"
+import { OPEN_SIDEBAR_EVENT, Sidebar } from "@/components/sidebar/sidebar"
+import { MountOnOpen } from "@/components/mount-on-open"
 import { OnboardingTour } from "@/components/onboarding-tour"
-import { AssistantsDialog } from "@/components/assistants-dialog"
-import { ToolsDialog } from "@/components/tools-dialog"
-import { ProjectsDialog } from "@/components/projects-dialog"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { EventBridge } from "@/components/event-bridge"
 import { ResearchProfileReminder } from "@/components/research-profile-reminder"
-import { EditProjectDialog } from "@/components/edit-project-dialog"
-import { ProjectChatHistoryDialog } from "@/components/project-chat-history-dialog"
 import { ActiveProjectProvider } from "@/contexts/active-project-context"
 import { ToolsProvider } from "@/contexts/tools-context"
 import { useBranding } from "@/contexts/branding-context"
@@ -36,6 +20,33 @@ import { safeRandomUUID } from "@/lib/crypto-polyfill"
 import { useSession } from "next-auth/react"
 import type { Project } from "@/types"
 
+const AddProjectDialog = dynamic(() => import("@/components/add-project-dialog").then((m) => m.AddProjectDialog), { ssr: false })
+const AssistantsDialog = dynamic(() => import("@/components/assistants-dialog").then((m) => m.AssistantsDialog), { ssr: false })
+const ToolsDialog = dynamic(() => import("@/components/tools-dialog").then((m) => m.ToolsDialog), { ssr: false })
+const ProjectsDialog = dynamic(() => import("@/components/projects-dialog").then((m) => m.ProjectsDialog), { ssr: false })
+const EditProjectDialog = dynamic(() => import("@/components/edit-project-dialog").then((m) => m.EditProjectDialog), { ssr: false })
+const ProjectChatHistoryDialog = dynamic(() => import("@/components/project-chat-history-dialog").then((m) => m.ProjectChatHistoryDialog), { ssr: false })
+
+/**
+ * Chọn dự án đang mở theo ?rid= khi ở Trợ lý chính. Đứng riêng trong Suspense vì useSearchParams() làm mọi thứ cùng
+ * ranh giới không vào được HTML dựng sẵn: để ở layout thì các trang công khai chỉ còn vòng xoay, công cụ tìm kiếm không đọc được chữ.
+ */
+function ProjectFromQuery({ projects, setActiveProject }: { projects: Project[]; setActiveProject: React.Dispatch<React.SetStateAction<Project | null>> }) {
+  const pathname = usePathname()
+  const rid = useSearchParams()?.get("rid")
+  useEffect(() => {
+    if (!rid) return
+    const isCentralOrData = pathname?.includes("/assistants/central") || pathname?.includes("/assistants/data")
+    if (!isCentralOrData) return
+    setActiveProject((prev) => {
+      if (prev?.id != null && (String(prev.id) === rid || prev.id === rid)) return prev
+      const found = projects.find((p) => String(p.id) === rid || p.id === rid)
+      return found ?? prev
+    })
+  }, [pathname, rid, projects, setActiveProject])
+  return null
+}
+
 function DashboardLayoutInner({
   children,
 }: {
@@ -43,7 +54,6 @@ function DashboardLayoutInner({
 }) {
   const router = useRouter()
   const pathname = usePathname()
-  const searchParams = useSearchParams()
   const { branding } = useBranding()
   const projectsEnabled = branding.projectsEnabled !== false
   const hideAssistantsSection = branding.hideAssistantsOnAdmin === true
@@ -58,10 +68,6 @@ function DashboardLayoutInner({
   const [selectedProjectForEdit, setSelectedProjectForEdit] = useState<Project | null>(null)
   const [selectedProjectForChat, setSelectedProjectForChat] = useState<Project | null>(null)
   const [layoutMounted, setLayoutMounted] = useState(false)
-  const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false)
-  const [isNotificationsDialogOpen, setIsNotificationsDialogOpen] = useState(false)
-  const [isSettingsDialogOpen, setIsSettingsDialogOpen] = useState(false)
-  const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
   const { status: sessionStatus } = useSession()
 
@@ -118,18 +124,6 @@ function DashboardLayoutInner({
     window.addEventListener("project-updated", onProjectUpdated)
     return () => window.removeEventListener("project-updated", onProjectUpdated)
   }, [sessionStatus, setActiveProject])
-
-  useEffect(() => {
-    const rid = searchParams?.get("rid")
-    if (!rid) return
-    const isCentralOrData = pathname?.includes("/assistants/central") || pathname?.includes("/assistants/data")
-    if (!isCentralOrData) return
-    setActiveProject((prev) => {
-      if (prev?.id != null && (String(prev.id) === rid || prev.id === rid)) return prev
-      const found = projects.find((p) => String(p.id) === rid || p.id === rid)
-      return found ?? prev
-    })
-  }, [pathname, searchParams, projects])
 
   useEffect(() => setLayoutMounted(true), [])
 
@@ -233,19 +227,22 @@ function DashboardLayoutInner({
     router.push(rid ? `/assistants/central?sid=${sid}&rid=${encodeURIComponent(rid)}` : `/assistants/central?sid=${sid}`)
   }
 
+  const hasSidebar = !pathname?.startsWith("/store")
+
   return (
     <ActiveProjectProvider activeProject={activeProject} setActiveProject={setActiveProject}>
     <div className="flex flex-col min-h-0 h-[100dvh] w-full min-w-0 overflow-x-hidden bg-gray-100 dark:bg-gray-950">
-      <Header
-        onOpenProfile={() => setIsProfileDialogOpen(true)}
-        onOpenNotifications={() => setIsNotificationsDialogOpen(true)}
-        onOpenSettings={() => setIsSettingsDialogOpen(true)}
-        onOpenHelp={() => setIsHelpDialogOpen(true)}
-        onLogout={() => {}}
-      />
+      <Header onOpenMenu={hasSidebar ? () => window.dispatchEvent(new Event(OPEN_SIDEBAR_EVENT)) : undefined} />
+      <Suspense fallback={null}>
+        <ProjectFromQuery projects={projects} setActiveProject={setActiveProject} />
+      </Suspense>
 
       <div className="relative flex flex-1 min-h-0 min-w-0 w-full overflow-hidden">
-        {layoutMounted && !pathname?.startsWith("/store") && (
+        {/* Thanh bên chỉ dựng ở trình duyệt; chừa sẵn đúng bề rộng để nội dung không bị xô khi nó hiện ra. */}
+        {hasSidebar && !layoutMounted && (
+          <div className="hidden w-[300px] shrink-0 border-r border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 lg:block" aria-hidden />
+        )}
+        {layoutMounted && hasSidebar && (
         <Sidebar
           setActiveView={handleNavigateToAssistant}
           setActiveProject={setActiveProject}
@@ -272,71 +269,83 @@ function DashboardLayoutInner({
         />
         )}
 
-        <div className="flex-1 min-h-0 min-w-0 flex flex-col bg-white dark:bg-gray-900 overflow-hidden pl-14 sm:pl-20 lg:pl-0">
-          {children}
+        <div className={`flex-1 min-h-0 min-w-0 flex flex-col bg-white dark:bg-gray-900 overflow-hidden ${hasSidebar ? "sm:pl-20 lg:pl-0" : ""}`}>
+          <Suspense fallback={<ContentFallback />}>{children}</Suspense>
         </div>
       </div>
 
       <OnboardingTour />
 
-      <AddProjectDialog
-        isOpen={isAddProjectOpen}
-        onOpenChange={setIsAddProjectOpen}
-        onSuccess={(project) => {
-          loadProjects()
-          if (project) {
-            setActiveProject(project)
-            const params = new URLSearchParams()
-            if (pathname?.includes("/assistants/central") && searchParams) {
-              searchParams.forEach((value, key) => params.set(key, value))
+      <MountOnOpen open={isAddProjectOpen}>
+        <AddProjectDialog
+          isOpen={isAddProjectOpen}
+          onOpenChange={setIsAddProjectOpen}
+          onSuccess={(project) => {
+            loadProjects()
+            if (project) {
+              setActiveProject(project)
+              const params = new URLSearchParams()
+              if (pathname?.includes("/assistants/central")) {
+                new URLSearchParams(window.location.search).forEach((value, key) => params.set(key, value))
+              }
+              params.set("rid", String(project.id))
+              router.push(`/assistants/central?${params.toString()}`, { scroll: false })
             }
-            params.set("rid", String(project.id))
-            router.push(`/assistants/central?${params.toString()}`, { scroll: false })
-          }
-        }}
-      />
-      <AssistantsDialog
-        isOpen={isAssistantsDialogOpen}
-        onOpenChange={setIsAssistantsDialogOpen}
-        setActiveView={handleNavigateToAssistant}
-        assistantsOnly
-      />
-      <ToolsDialog
-        isOpen={isToolsDialogOpen}
-        onOpenChange={setIsToolsDialogOpen}
-        setActiveView={handleNavigateToAssistant}
-      />
+          }}
+        />
+      </MountOnOpen>
+      <MountOnOpen open={isAssistantsDialogOpen}>
+        <AssistantsDialog
+          isOpen={isAssistantsDialogOpen}
+          onOpenChange={setIsAssistantsDialogOpen}
+          setActiveView={handleNavigateToAssistant}
+          assistantsOnly
+        />
+      </MountOnOpen>
+      <MountOnOpen open={isToolsDialogOpen}>
+        <ToolsDialog
+          isOpen={isToolsDialogOpen}
+          onOpenChange={setIsToolsDialogOpen}
+          setActiveView={handleNavigateToAssistant}
+        />
+      </MountOnOpen>
       {projectsEnabled && (
-      <ProjectsDialog
-        isOpen={isProjectsDialogOpen}
-        onOpenChange={setIsProjectsDialogOpen}
-        projects={projects}
-        onSelect={handleSelectProjectFromDialog}
-        onAdd={() => {
-          setIsProjectsDialogOpen(false)
-          setIsAddProjectOpen(true)
-        }}
-        onEdit={handleEditProject}
-        activeProjectId={activeProject?.id != null ? String(activeProject.id) : null}
-      />
+      <MountOnOpen open={isProjectsDialogOpen}>
+        <ProjectsDialog
+          isOpen={isProjectsDialogOpen}
+          onOpenChange={setIsProjectsDialogOpen}
+          projects={projects}
+          onSelect={handleSelectProjectFromDialog}
+          onAdd={() => {
+            setIsProjectsDialogOpen(false)
+            setIsAddProjectOpen(true)
+          }}
+          onEdit={handleEditProject}
+          activeProjectId={activeProject?.id != null ? String(activeProject.id) : null}
+        />
+      </MountOnOpen>
       )}
-      <EditProjectDialog
-        isOpen={isEditProjectOpen}
-        onOpenChange={setIsEditProjectOpen}
-        project={selectedProjectForEdit}
-        initialTab={editProjectInitialTab}
-        onDelete={handleDeleteProject}
-        onSuccess={() => {
-          void loadProjectsAndSyncActive()
-          // Trang đang mở (ví dụ gợi ý bài báo) lấy dữ liệu từ dự án thì tải lại.
-          window.dispatchEvent(new Event("project-saved"))
-        }}
-      />
-      <ProjectChatHistoryDialog
-        isOpen={isChatHistoryOpen}
-        onOpenChange={setIsChatHistoryOpen}
-        project={selectedProjectForChat}
-      />
+      <MountOnOpen open={isEditProjectOpen}>
+        <EditProjectDialog
+          isOpen={isEditProjectOpen}
+          onOpenChange={setIsEditProjectOpen}
+          project={selectedProjectForEdit}
+          initialTab={editProjectInitialTab}
+          onDelete={handleDeleteProject}
+          onSuccess={() => {
+            void loadProjectsAndSyncActive()
+            // Trang đang mở (ví dụ gợi ý bài báo) lấy dữ liệu từ dự án thì tải lại.
+            window.dispatchEvent(new Event("project-saved"))
+          }}
+        />
+      </MountOnOpen>
+      <MountOnOpen open={isChatHistoryOpen}>
+        <ProjectChatHistoryDialog
+          isOpen={isChatHistoryOpen}
+          onOpenChange={setIsChatHistoryOpen}
+          project={selectedProjectForChat}
+        />
+      </MountOnOpen>
       <EventBridge />
       <ResearchProfileReminder />
     </div>
@@ -344,9 +353,9 @@ function DashboardLayoutInner({
   )
 }
 
-function DashboardLayoutFallback() {
+function ContentFallback() {
   return (
-    <div className="flex flex-col min-h-0 h-[100dvh] w-full min-w-0 overflow-x-hidden bg-gray-100 dark:bg-gray-950 items-center justify-center">
+    <div className="flex flex-1 items-center justify-center">
       <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
     </div>
   )
@@ -358,10 +367,8 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <Suspense fallback={<DashboardLayoutFallback />}>
-      <ToolsProvider>
-        <DashboardLayoutInner>{children}</DashboardLayoutInner>
-      </ToolsProvider>
-    </Suspense>
+    <ToolsProvider>
+      <DashboardLayoutInner>{children}</DashboardLayoutInner>
+    </ToolsProvider>
   )
 }

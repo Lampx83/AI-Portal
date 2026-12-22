@@ -1,9 +1,10 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { User, Bell, Settings, HelpCircle, LogOut, Shield, MessageSquare, FileText, LogIn, MessageSquarePlus, Download, Search, UserCog, Heart, Bookmark, CalendarClock, ShieldCheck } from "lucide-react"
+import { User, Bell, Settings, HelpCircle, LogOut, Shield, MessageSquare, FileText, LogIn, MessageSquarePlus, Download, Search, UserCog, Heart, Bookmark, CalendarClock, ShieldCheck, Menu } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,11 +19,7 @@ import { signOut } from "next-auth/react"
 import { useStableSession } from "@/lib/use-stable-session"
 import { GUEST_USER_ID } from "@/lib/chat"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { ProfileSettingsView, OPEN_PROFILE_DIALOG_EVENT, openProfileDialog, type ProfileTab } from "@/components/profile-settings-view"
-import { NotificationsView } from "@/components/notifications-view"
-import { SystemSettingsView } from "@/components/system-settings-view"
-import { HelpGuideView } from "@/components/help-guide-view"
-import { FeedbackDialog } from "@/components/feedback-dialog"
+import { OPEN_PROFILE_DIALOG_EVENT, openProfileDialog, type ProfileTab } from "@/lib/profile-dialog"
 import { FeedbackHubLauncher, useFeedbackHub } from "@/components/feedback-hub-launcher"
 import { API_CONFIG } from "@/lib/config"
 import { fetchWithTimeout } from "@/lib/fetch-utils"
@@ -34,12 +31,20 @@ import { useBranding } from "@/contexts/branding-context"
 import { usePathname } from "next/navigation"
 import { getDesktopBridge } from "@/lib/desktop-bridge"
 
-export function Header() {
+// Nội dung các hộp thoại chỉ tải khi người dùng mở (Dialog chỉ dựng nội dung lúc open).
+const ProfileSettingsView = dynamic(() => import("@/components/profile-settings-view").then((m) => m.ProfileSettingsView), { ssr: false })
+const NotificationsView = dynamic(() => import("@/components/notifications-view").then((m) => m.NotificationsView), { ssr: false })
+const SystemSettingsView = dynamic(() => import("@/components/system-settings-view").then((m) => m.SystemSettingsView), { ssr: false })
+const HelpGuideView = dynamic(() => import("@/components/help-guide-view").then((m) => m.HelpGuideView), { ssr: false })
+const FeedbackDialog = dynamic(() => import("@/components/feedback-dialog").then((m) => m.FeedbackDialog), { ssr: false })
+
+/** `onOpenMenu`: có thì điện thoại hiện nút mở menu thay cho thanh dọc bên trái. */
+export function Header({ onOpenMenu }: { onOpenMenu?: () => void }) {
     const router = useRouter()
     const { data: session } = useStableSession()
     const { activeProject, setActiveProject } = useActiveProject()
     const { t, locale } = useLanguage()
-    const { branding, loaded: brandingLoaded } = useBranding()
+    const { branding, loaded: brandingLoaded, known: brandingKnown } = useBranding()
     const appShortName = t("app.shortName")
     const nameFromBranding = branding.systemName?.trim()
     const displayName = nameFromBranding || (appShortName && appShortName !== "app.shortName" ? appShortName : "AI Portal")
@@ -128,9 +133,21 @@ export function Header() {
     }
     return (
         <header className="bg-brand text-white shadow-md z-10 w-full min-w-0">
-            <div className="px-4 sm:px-6 lg:px-8 w-full min-w-0 max-w-full">
+            <div className="px-3 sm:px-6 lg:px-8 w-full min-w-0 max-w-full">
                 {/* Điện thoại: khối tên co lại (min-w-0 flex-1) để các nút bên phải không bị đẩy ra ngoài màn hình. */}
-                <div className="flex items-center justify-between gap-2 h-16">
+                <div className="flex items-center justify-between gap-1 sm:gap-2 h-16">
+                    {onOpenMenu && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="-ml-1 h-10 w-10 shrink-0 rounded-full hover:bg-white/10 sm:hidden"
+                            onClick={onOpenMenu}
+                            aria-label={t("sidebar.openMenu")}
+                            aria-controls="app-sidebar"
+                        >
+                            <Menu className="h-5 w-5" />
+                        </Button>
+                    )}
                     <div className="flex min-w-0 flex-1 items-center space-x-2 sm:space-x-4 cursor-pointer hover:opacity-90 transition-opacity" onClick={goHome} title={t("nav.home")}>
                         {!brandingLoaded ? (
                             <div className="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0" aria-hidden />
@@ -140,11 +157,12 @@ export function Header() {
                             <Image src="/NEU.svg" alt="Logo" width={40} height={40} className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" />
                         )}
                         <div className="flex flex-col leading-tight min-w-0 flex-1 overflow-hidden">
-                            <h1 className="text-base sm:text-xl font-bold tracking-tight truncate" title={brandingLoaded && displaySubtitle ? `${displayName} — ${displaySubtitle}` : displayName}>
-                                {brandingLoaded ? displayName : "\u00A0"}
-                            </h1>
-                            <p className="hidden sm:block text-xs text-yellow-200 truncate" title={brandingLoaded ? displaySubtitle : undefined}>
-                                {brandingLoaded ? displaySubtitle : "\u00A0"}
+                            {/* Tên hệ thống không phải h1: mỗi trang tự có h1 nói đúng nội dung của mình. */}
+                            <p className="text-base sm:text-xl font-bold tracking-tight truncate" title={brandingKnown && displaySubtitle ? `${displayName} — ${displaySubtitle}` : displayName}>
+                                {brandingKnown ? displayName : "\u00A0"}
+                            </p>
+                            <p className="hidden sm:block text-xs text-yellow-200 truncate" title={brandingKnown ? displaySubtitle : undefined}>
+                                {brandingKnown ? displaySubtitle : "\u00A0"}
 
                             </p>
                         </div>
@@ -317,7 +335,7 @@ export function Header() {
                                 onClick={() => router.push("/login")}
                                 title={t("header.login")}
                             >
-                                <LogIn className="h-4 w-4 mr-1.5" />
+                                <LogIn className="mr-1.5 hidden h-4 w-4 sm:block" />
                                 {t("header.login")}
                             </Button>
                         ) : null

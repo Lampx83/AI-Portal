@@ -1,0 +1,57 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { buildHomeMetadata, resolveDocumentTitle } from "../lib/page-metadata"
+
+const org = "Đại học Kinh tế Quốc dân"
+
+test("trang chủ: ghép tên hệ thống với câu mô tả khi còn trong độ dài Google hiển thị", () => {
+  const m = buildHomeMetadata({ systemName: "Library", systemSubtitle: "Hệ thống AI hỗ trợ thư viện", orgName: org })
+  assert.equal(m.title, "Library - Hệ thống AI hỗ trợ thư viện")
+})
+
+test("trang chủ: ghép quá dài thì chỉ giữ tên hệ thống", () => {
+  const m = buildHomeMetadata({
+    systemName: "Hệ thống AI hỗ trợ tuyển sinh",
+    systemSubtitle: "Nền tảng trí tuệ nhân tạo phục vụ tuyển sinh tại ĐH KTQD (NEU)",
+    orgName: org,
+  })
+  assert.equal(m.title, "Hệ thống AI hỗ trợ tuyển sinh")
+})
+
+test("trang chủ: biến môi trường của từng nơi triển khai thắng mọi giá trị khác", () => {
+  const m = buildHomeMetadata({
+    systemName: "Research", systemSubtitle: "x", orgName: org, envTitle: " Tiêu đề riêng ", envDescription: "Mô tả riêng.",
+  })
+  assert.equal(m.title, "Tiêu đề riêng")
+  assert.equal(m.description, "Mô tả riêng.")
+})
+
+test("mô tả trang chủ nối câu giới thiệu với tên đơn vị, không lặp khi đã có", () => {
+  const a = buildHomeMetadata({ systemName: "Library", systemSubtitle: "Hệ thống AI hỗ trợ thư viện", orgName: org })
+  assert.equal(a.description, "Hệ thống AI hỗ trợ thư viện. Đại học Kinh tế Quốc dân.")
+  const b = buildHomeMetadata({
+    systemName: "Research", systemSubtitle: "Hệ thống nghiên cứu (AI)", pageSubtitle: "Nền tảng phục vụ nghiên cứu tại Đại học Kinh tế Quốc dân", orgName: org,
+  })
+  assert.equal(b.description, "Hệ thống nghiên cứu (AI). Nền tảng phục vụ nghiên cứu tại Đại học Kinh tế Quốc dân.")
+})
+
+test("không có cấu hình gì vẫn ra tiêu đề dùng được", () => {
+  const m = buildHomeMetadata({ systemName: "AI Portal", orgName: "" })
+  assert.equal(m.title, "AI Portal")
+  assert.equal(m.description, "AI Portal.")
+})
+
+test("giữ nguyên tiêu đề riêng của trang do máy chủ dựng", () => {
+  assert.equal(resolveDocumentTitle("Tra cứu bài báo - Research", "Research", "AI Portal"), null)
+  assert.equal(resolveDocumentTitle("Research", "Research", "AI Portal"), null)
+})
+
+test("máy chủ chưa lấy được tên hệ thống thì chỉ thay phần tên mặc định", () => {
+  assert.equal(resolveDocumentTitle("AI Portal", "Research", "AI Portal"), "Research")
+  assert.equal(resolveDocumentTitle("Đăng nhập - AI Portal", "Research", "AI Portal"), "Đăng nhập - Research")
+  assert.equal(resolveDocumentTitle("", "Research", "AI Portal"), "Research")
+})
+
+test("chưa có tên hệ thống thì không đụng tới tiêu đề", () => {
+  assert.equal(resolveDocumentTitle("AI Portal", "", "AI Portal"), null)
+})

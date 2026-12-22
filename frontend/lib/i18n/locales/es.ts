@@ -297,6 +297,7 @@ export const es: Record<string, string> = {
   "sidebar.assistantsTitle": "Asistentes",
   "sidebar.apps": "Herramientas",
   "sidebar.tools": "Herramientas",
+  "sidebar.openMenu": "Abrir menú",
   "tools.dialog.description": "Elige una herramienta. Gestiona y añade herramientas en Admin.",
   "tools.dialog.descriptionNew": "Elige una herramienta. Añadir: instalar desde archivo (solo para usted) o ir a Admin para instalar para todos (incl. Backend).",
   "tools.dialog.addTool": "Añadir herramienta",

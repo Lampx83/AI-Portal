@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
-import { getStoredLocale, setStoredLocale, t as tFn, type Locale } from "@/lib/i18n"
+import { getStoredLocale, loadLocale, setStoredLocale, t as tFn, type Locale } from "@/lib/i18n"
 import { getSiteStrings } from "@/lib/api/site-strings"
 import { API_CONFIG } from "@/lib/config"
 import { fetchWithTimeout } from "@/lib/fetch-utils"
@@ -33,16 +33,24 @@ type LanguageContextValue = {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en")
+export type InitialLanguage = { defaultLocale: string; publicLocales: string[] }
+
+/** `initial`: ngôn ngữ mặc định của hệ thống do máy chủ lấy sẵn, để HTML đầu tiên đã đúng thứ tiếng. */
+export function LanguageProvider({ children, initial }: { children: ReactNode; initial?: InitialLanguage | null }) {
+  const [locale, setLocaleState] = useState<Locale>(initial?.defaultLocale || "en")
+  const [localeVersion, setLocaleVersion] = useState(0)
   const [mounted, setMounted] = useState(false)
   const [siteStrings, setSiteStrings] = useState<Record<string, string>>({})
-  const [publicLocales, setPublicLocales] = useState<string[]>([])
+  const [publicLocales, setPublicLocales] = useState<string[]>(initial?.publicLocales ?? [])
   const [toolNames, setToolNames] = useState<Record<string, string>>({})
 
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  useEffect(() => {
+    void loadLocale(locale).then((loaded) => loaded && setLocaleVersion((v) => v + 1))
+  }, [locale])
 
   // System language: from API (Admin config), applied to entire app
   useEffect(() => {
@@ -137,7 +145,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback(
     (key: string) => siteStrings[key] ?? tFn(locale, key),
-    [locale, siteStrings]
+    // localeVersion: dựng lại chữ khi gói ngôn ngữ tải sau vừa về
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locale, siteStrings, localeVersion]
   )
 
   return (

@@ -495,6 +495,7 @@ export const en: Record<string, string> = {
   "sidebar.apps": "Tools",
   "sidebar.tools": "Tools",
   "sidebar.home": "Home",
+  "sidebar.openMenu": "Open menu",
   "tools.dialog.description": "Choose a tool to use. Manage and add tools in Admin.",
   "tools.dialog.descriptionNew": "Choose a tool to use. Add tools: install from file (only for you) or go to Admin to install for everyone (including Backend).",
   "tools.dialog.addTool": "Add tool",

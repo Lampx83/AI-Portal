@@ -297,6 +297,7 @@ export const zh: Record<string, string> = {
   "sidebar.assistantsTitle": "助手",
   "sidebar.apps": "工具",
   "sidebar.tools": "工具",
+  "sidebar.openMenu": "打开菜单",
   "tools.dialog.description": "选择要使用的工具。在管理后台中管理并添加工具。",
   "tools.dialog.descriptionNew": "选择要使用的工具。添加工具：从文件安装（仅您可见）或前往管理后台为所有人安装（含后端）。",
   "tools.dialog.addTool": "添加工具",

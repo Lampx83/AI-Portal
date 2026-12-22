@@ -297,6 +297,7 @@ export const hi: Record<string, string> = {
   "sidebar.assistantsTitle": "सहायक",
   "sidebar.apps": "टूल",
   "sidebar.tools": "टूल",
+  "sidebar.openMenu": "मेनू खोलें",
   "tools.dialog.description": "उपयोग के लिए एक टूल चुनें। एडमिन में टूल प्रबंधित और जोड़ें।",
   "tools.dialog.descriptionNew": "उपयोग के लिए टूल चुनें। टूल जोड़ें: फ़ाइल से इंस्टॉल (केवल आप) या सभी के लिए इंस्टॉल करने के लिए Admin में जाएं (Backend सहित)।",
   "tools.dialog.addTool": "टूल जोड़ें",
