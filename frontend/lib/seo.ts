@@ -8,7 +8,7 @@
 //  2. Every app describes itself once, in its manifest.json, and that text feeds the Store, the page
 //     <meta description> and the structured data alike.
 
-import { prerenderRevalidate } from "@/lib/prerender-revalidate"
+import { fetchForRender } from "@/lib/prerender-revalidate"
 import { getAppUrl, getBrandingForMetadata, getDefaultDescription, getDefaultTitle } from "./server-branding"
 
 /** Google truncates around 160 chars; keep descriptions under it and cut on a word boundary. */
@@ -112,11 +112,8 @@ function backendBaseUrl(): string {
  */
 export async function getPublicTools(): Promise<PublicTool[]> {
   try {
-    const res = await fetch(`${backendBaseUrl()}/api/tools?full=1`, {
-      next: { revalidate: prerenderRevalidate(600) },
-      signal: AbortSignal.timeout(3000),
-    })
-    if (!res.ok) return []
+    const res = await fetchForRender(`${backendBaseUrl()}/api/tools?full=1`, 600)
+    if (!res) return []
     const data = (await res.json()) as PublicTool[]
     if (!Array.isArray(data)) return []
     return data.filter((t) => typeof t?.alias === "string" && t.alias.length > 0)
@@ -129,11 +126,8 @@ export async function getPublicTools(): Promise<PublicTool[]> {
 export async function getPublicTool(alias: string): Promise<PublicTool | null> {
   if (!alias || alias.includes("/") || alias.includes("..")) return null
   try {
-    const res = await fetch(`${backendBaseUrl()}/api/tools/${encodeURIComponent(alias)}`, {
-      next: { revalidate: prerenderRevalidate(600) },
-      signal: AbortSignal.timeout(3000),
-    })
-    if (!res.ok) return null
+    const res = await fetchForRender(`${backendBaseUrl()}/api/tools/${encodeURIComponent(alias)}`, 600)
+    if (!res) return null
     const data = (await res.json()) as PublicTool
     return typeof data?.alias === "string" ? data : null
   } catch {

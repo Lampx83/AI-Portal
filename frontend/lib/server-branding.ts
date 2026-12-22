@@ -1,5 +1,5 @@
 // Server-only: fetch branding for generateMetadata (link preview) and the first HTML. No window/client.
-import { prerenderRevalidate } from "@/lib/prerender-revalidate"
+import { fetchForRender } from "@/lib/prerender-revalidate"
 import { parseBranding, type Branding } from "./api/branding"
 import type { WelcomePageConfig } from "./api/pages"
 
@@ -34,12 +34,9 @@ export async function getBrandingForMetadata(): Promise<ServerBranding> {
     // Cache 5 phút: branding đổi rất hiếm. Trước đây no-store khiến MỌI request SSR
     // (root layout chạy trên mọi trang) gọi backend → nghẽn event loop khi tải cao.
     // Timeout 3s: nếu đích không phản hồi thì trả mặc định ngay, không treo SSR.
-    const res = await fetch(`${base}/api/setup/branding`, {
-      next: { revalidate: prerenderRevalidate(300) },
-      signal: AbortSignal.timeout(3000),
-    })
+    const res = await fetchForRender(`${base}/api/setup/branding`, 300)
+    if (!res) return { systemName: "", systemSubtitle: undefined }
     const data = await res.json().catch(() => ({}))
-    if (!res.ok) return { systemName: "", systemSubtitle: undefined }
     const d = data as { systemName?: string; systemSubtitle?: string }
     const systemName = typeof d.systemName === "string" ? d.systemName.trim() : ""
     const systemSubtitle =
@@ -57,8 +54,8 @@ async function getServerJson<T>(path: string): Promise<T | null> {
   const base = getServerBaseUrl()
   if (!base) return null
   try {
-    const res = await fetch(`${base}${path}`, { next: { revalidate: prerenderRevalidate(300) }, signal: AbortSignal.timeout(3000) })
-    return res.ok ? ((await res.json()) as T) : null
+    const res = await fetchForRender(`${base}${path}`, 300)
+    return res ? ((await res.json()) as T) : null
   } catch {
     return null
   }

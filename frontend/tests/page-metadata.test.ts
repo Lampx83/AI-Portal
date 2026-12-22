@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { buildHomeMetadata, resolveDocumentTitle } from "../lib/page-metadata"
-import { prerenderRevalidate } from "../lib/prerender-revalidate"
+import { fetchForRender, prerenderRevalidate } from "../lib/prerender-revalidate"
 
 const org = "Đại học Kinh tế Quốc dân"
 
@@ -66,4 +66,36 @@ test("trang dựng lúc build hết hạn ngay, trang dựng khi đang chạy gi
   assert.equal(prerenderRevalidate(300, "phase-production-build"), 1)
   assert.equal(prerenderRevalidate(300, "phase-production-server"), 300)
   assert.equal(prerenderRevalidate(300, undefined), 300)
+})
+
+/** Ghi lại các lần gọi; mỗi lần trả kết quả kế tiếp trong danh sách ("lỗi" = không kết nối được). */
+function fakeFetch(results: (number | "lỗi")[]) {
+  const revalidates: unknown[] = []
+  const doFetch = async (_url: string, init: { next: { revalidate: number } }) => {
+    revalidates.push(init.next.revalidate)
+    const r = results[revalidates.length - 1]
+    if (r === "lỗi") throw new Error("ECONNREFUSED")
+    return new Response("{}", { status: r })
+  }
+  return { doFetch, revalidates }
+}
+
+test("backend trả lời thì chỉ gọi một lần, trang giữ đủ thời gian", async () => {
+  const f = fakeFetch([200])
+  assert.equal((await fetchForRender("http://b/x", 300, 3000, f.doFetch))?.status, 200)
+  assert.deepEqual(f.revalidates, [300])
+})
+
+test("backend đang khởi động: gọi lại với thời gian giữ ngắn để trang sớm được dựng lại", async () => {
+  const f = fakeFetch(["lỗi", "lỗi"])
+  assert.equal(await fetchForRender("http://b/x", 300, 3000, f.doFetch), null)
+  assert.deepEqual(f.revalidates, [300, 5])
+  const g = fakeFetch([503, 200])
+  assert.equal((await fetchForRender("http://b/x", 300, 3000, g.doFetch))?.status, 200)
+})
+
+test("backend trả 4xx là câu trả lời thật, không gọi lại", async () => {
+  const f = fakeFetch([404])
+  assert.equal(await fetchForRender("http://b/x", 300, 3000, f.doFetch), null)
+  assert.deepEqual(f.revalidates, [300])
 })
