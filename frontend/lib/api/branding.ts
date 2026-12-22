@@ -39,6 +39,11 @@ export async function getBranding(): Promise<Branding> {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) return { systemName: "", projectsEnabled: true }
+  return parseBranding(data)
+}
+
+/** Đọc phản hồi /api/setup/branding (dùng chung cho trình duyệt và máy chủ). */
+export function parseBranding(data: unknown): Branding {
   const d = data as {
     systemName?: string
     logoDataUrl?: string

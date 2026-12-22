@@ -495,6 +495,7 @@ export const vi: Record<string, string> = {
   "sidebar.apps": "Công cụ",
   "sidebar.tools": "Công cụ",
   "sidebar.home": "Trang chủ",
+  "sidebar.openMenu": "Mở menu",
   "tools.dialog.description": "Chọn một công cụ để dùng. Quản lý và thêm công cụ trong Admin.",
   "tools.dialog.descriptionNew": "Chọn công cụ để dùng. Thêm công cụ: cài từ file (chỉ mình bạn) hoặc vào Admin để cài cho mọi người (kèm Backend).",
   "tools.dialog.addTool": "Thêm công cụ",

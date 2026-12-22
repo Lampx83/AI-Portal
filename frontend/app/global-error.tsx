@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { getStoredLocale, t as translate, type Locale } from "@/lib/i18n"
+import { getStoredLocale, loadLocale, t as translate, type Locale } from "@/lib/i18n"
 
 /**
  * Bắt lỗi ở root layout (vd. SessionProvider / "Connection closed"). Thay thế toàn bộ layout khi bắt được,
@@ -21,7 +21,8 @@ export default function GlobalError({
 
   useEffect(() => {
     console.error("[Global error boundary]", error?.message, error)
-    setLocale(getStoredLocale())
+    const stored = getStoredLocale()
+    void loadLocale(stored).finally(() => setLocale(stored))
   }, [error])
 
   const tt = (key: string) => translate(locale, key)

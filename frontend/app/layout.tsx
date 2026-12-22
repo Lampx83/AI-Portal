@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { RootBody } from "@/app/root-body"
-import { getAppUrl } from "@/lib/server-branding"
+import { getAppUrl, getInitialBranding, getInitialLanguage } from "@/lib/server-branding"
 import {
   clampDescription,
   getHtmlLang,
@@ -146,12 +146,11 @@ const structuredData = async () => {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "")
   const asset = (p: string) => (basePath ? `${basePath}${p.startsWith("/") ? p : "/" + p}` : p.startsWith("/") ? p : "/" + p)
-  const jsonLd = jsonLdScript(await structuredData())
+  const [graph, initialBranding, initialLanguage] = await Promise.all([structuredData(), getInitialBranding(), getInitialLanguage()])
+  const jsonLd = jsonLdScript(graph)
   return (
     <html lang={getHtmlLang()} suppressHydrationWarning>
       <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
         <link rel="icon" href={asset("/favicon.ico")} sizes="any" />
@@ -169,7 +168,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
       </head>
       <body className={inter.className} suppressHydrationWarning>
-        <RootBody>{children}</RootBody>
+        <RootBody initialBranding={initialBranding} initialLanguage={initialLanguage}>{children}</RootBody>
       </body>
     </html>
   )

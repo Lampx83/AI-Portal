@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { openProfileDialog } from "@/components/profile-settings-view"
+import { openProfileDialog } from "@/lib/profile-dialog"
 import { useSession } from "next-auth/react"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"

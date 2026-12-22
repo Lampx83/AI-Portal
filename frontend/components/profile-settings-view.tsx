@@ -13,15 +13,8 @@ import { User, Target, Plus, X, CheckCircle2 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getProfile, getDepartments, patchProfile, type UserProfile, type Department } from "@/lib/api/users"
 import { useLanguage } from "@/contexts/language-context"
+import type { ProfileTab } from "@/lib/profile-dialog"
 import { ResearchProfileView, type ResearchProfileSave } from "@/components/research-profile-view"
-
-export type ProfileTab = "personal" | "research"
-
-/** Sự kiện toàn cục để mở hộp Hồ sơ; "research" cuộn tới mục hồ sơ nghiên cứu (dùng từ header, banner nhắc hồ sơ…). */
-export const OPEN_PROFILE_DIALOG_EVENT = "open-profile-dialog"
-export function openProfileDialog(tab: ProfileTab = "personal") {
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(OPEN_PROFILE_DIALOG_EVENT, { detail: { tab } }))
-}
 
 type ProfileSettingsViewProps = { onSaveSuccess?: () => void; initialTab?: ProfileTab }
 

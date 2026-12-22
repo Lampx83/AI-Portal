@@ -3,7 +3,13 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
 import { getBranding, type Branding } from "@/lib/api/branding"
 
-type BrandingContextValue = { branding: Branding; loaded: boolean }
+type BrandingContextValue = {
+  branding: Branding
+  /** Đã có bản đầy đủ từ API (gồm logo). */
+  loaded: boolean
+  /** Đã biết tên và các công tắc hiển thị, có thể từ bản máy chủ gửi kèm HTML (chưa có logo). */
+  known: boolean
+}
 
 const BrandingContext = createContext<BrandingContextValue | null>(null)
 
@@ -40,13 +46,13 @@ function hexToHSL(hex: string): string {
   return `${hDeg} ${sPct}% ${lPct}%`
 }
 
-export function BrandingProvider({ children }: { children: ReactNode }) {
+export function BrandingProvider({ children, initial }: { children: ReactNode; initial?: Branding | null }) {
   const [branding, setBranding] = useState<Branding | null>(null)
 
   const load = () => {
     getBranding()
       .then((b) => setBranding(b))
-      .catch(() => setBranding({ systemName: "", projectsEnabled: true }))
+      .catch(() => setBranding((prev) => prev ?? initial ?? { systemName: "", projectsEnabled: true }))
   }
   useEffect(() => {
     load()
@@ -56,7 +62,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const color = (branding ?? undefined)?.themeColor ?? DEFAULT_BRAND_HEX
+    const color = (branding ?? initial ?? undefined)?.themeColor ?? DEFAULT_BRAND_HEX
     if (typeof document !== "undefined") {
       document.documentElement.style.setProperty("--brand", color)
       const primaryHSL = hexToHSL(color)
@@ -68,11 +74,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         }
       } catch (_) {}
     }
-  }, [branding])
+  }, [branding, initial])
 
   const value: BrandingContextValue = {
-    branding: branding ?? { systemName: "", projectsEnabled: true },
+    branding: branding ?? initial ?? { systemName: "", projectsEnabled: true },
     loaded: branding !== null,
+    known: branding !== null || !!initial,
   }
 
   return (
@@ -84,5 +91,5 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 
 export function useBranding(): BrandingContextValue {
   const ctx = useContext(BrandingContext)
-  return ctx ?? { branding: { systemName: "", projectsEnabled: true }, loaded: false }
+  return ctx ?? { branding: { systemName: "", projectsEnabled: true }, loaded: false, known: false }
 }

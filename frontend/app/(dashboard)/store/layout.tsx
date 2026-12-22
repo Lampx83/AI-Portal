@@ -13,11 +13,8 @@ import {
 const PAGE_NAME = "Kho ứng dụng"
 
 /**
- * Rendered per request rather than prerendered. The (dashboard) layout is a client component that calls
- * useSearchParams(), so on a statically prerendered route everything below its Suspense boundary — this
- * layout's structured data included — is deferred to the client and never reaches the served HTML.
- * The catalogue graph below is the whole point of this page for a crawler, so it has to be in the HTML.
- * /welcome is deliberately left static: it carries the bulk of the traffic and the same trade is not worth it there.
+ * Rendered per request: page.tsx reads useSearchParams(), so a prerendered version would only contain the loading
+ * fallback, and the catalogue graph below should follow the installed apps rather than wait for a rebuild.
  */
 export const dynamic = "force-dynamic"
 

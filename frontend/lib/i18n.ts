@@ -7,6 +7,7 @@ export {
   getStoredLocale,
   setStoredLocale,
   translations,
+  loadLocale,
   t,
   getLocaleLabel,
 } from "./i18n/index"
