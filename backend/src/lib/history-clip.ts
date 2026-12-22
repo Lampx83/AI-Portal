@@ -54,3 +54,25 @@ export function clipHistory<T extends ClipTurn>(turns: T[], opts: ClipOptions = 
   }
   return out.reverse()
 }
+
+/**
+ * Lời NGƯỜI DÙNG ở các lượt đã bị cắt khỏi cửa sổ lịch sử, theo thứ tự hội thoại. Câu trả lời dài của trợ lý chiếm hết ngân sách
+ * nên dữ kiện người dùng nêu ở lượt đầu hay bị mất; lời người dùng thường ngắn nên giữ lại rẻ. Luôn giữ lượt đầu tiên.
+ */
+export function droppedUserTurns(all: ClipTurn[], kept: ClipTurn[], maxChars = 2400): string[] {
+  const dropped = all
+    .slice(0, all.length - kept.length)
+    .filter((t) => t.role === "user")
+    .map((t) => (t.content ?? "").replace(/\s+/g, " ").trim().slice(0, 300))
+    .filter(Boolean)
+  const [first, ...rest] = dropped
+  if (!first) return []
+  const out: string[] = []
+  let used = first.length
+  for (const text of rest.reverse()) {
+    if (used + text.length > maxChars) break
+    out.unshift(text)
+    used += text.length
+  }
+  return [first, ...out]
+}

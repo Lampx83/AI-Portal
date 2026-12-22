@@ -6,6 +6,7 @@
  *   POST /api/tool-assistants/:alias/ask           → { session_id, model_id, user, prompt, context:{history,user_profile,project_info,extra_data.document} }
  * LLM: dùng cấu hình Central (Admin → Central). Có giới hạn tốc độ, giới hạn kích thước, lớp bảo vệ CJK / lộ chỉ dẫn hệ thống.
  */
+import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { Router, Request, Response } from "express"
 import OpenAI from "openai"
 import rateLimit from "express-rate-limit"
@@ -24,7 +25,7 @@ interface ToolAssistant {
 }
 
 const COMMON =
-  "Trả lời bằng đúng ngôn ngữ người dùng (Việt/Anh), ngắn gọn, có cấu trúc. Chỉ dựa trên dữ liệu người dùng cung cấp khi phân tích; không bịa số liệu, trích dẫn hay kết quả. Nếu yêu cầu nằm ngoài lĩnh vực của công cụ, từ chối ngắn gọn và gợi ý công cụ phù hợp trong NEU-Research."
+  "Trả lời bằng đúng ngôn ngữ người dùng (Việt/Anh), ngắn gọn, có cấu trúc. Chỉ dựa trên dữ liệu người dùng cung cấp khi phân tích; không bịa số liệu, trích dẫn hay kết quả. Nếu yêu cầu nằm ngoài lĩnh vực của công cụ, từ chối ngắn gọn và gợi ý công cụ phù hợp trong NEU-Research. " + ASK_BACK_RULE
 
 const TOOLS: Record<string, ToolAssistant> = {
   quantis: {
