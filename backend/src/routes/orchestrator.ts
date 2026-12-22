@@ -275,6 +275,34 @@ function extractScoreFromPrompt(prompt: string): number | null {
  * "ngành/vào/đỗ/đậu…", bỏ đuôi hỏi ("được không", "ạ"…). Không chắc thì trả [] —
  * hàm dự báo sẽ trả danh sách ngành vừa tầm thay vì một ngành cụ thể.
  */
+/**
+ * Ngành/chương trình cần tra CTĐT. Mã có chữ số (EP23, POHE4, 7480201) dùng luôn; "POHE"/"CLC" trần không
+ * phải mã. Không có mã thì lấy cụm đứng trước cụm hỏi: "Luật kinh doanh POHE học những môn nào" →
+ * "Luật kinh doanh POHE" (extractNganhFromPrompt ở câu này chỉ bắt được "những môn nào").
+ */
+const VAGUE_PROGRAM = /^(này|đó|đấy|ấy|nào|gì|em|con|mình)$/iu
+
+function programLookupTarget(prompt: string, maXT: string | undefined, nganh: string[], intent: RegExp): string | null {
+  if (maXT && /\d/.test(maXT)) return maXT
+  const m = prompt.match(intent)
+  if (m && m.index && m.index > 0) {
+    let before = prompt.slice(0, m.index)
+    const k = before.match(/^.*(?:chuyên ngành|ngành|chương trình)\s+/isu)
+    if (k) before = before.slice(k[0].length)
+    before = before
+      .replace(/^\s*(?:cho\s+(?:em|mình|tôi|con|cháu)\s+hỏi(?:\s+(?:là|về))?|em muốn hỏi|mã)\s+/iu, "")
+      .replace(/(?:\s+(?:thì|sẽ|được|phải|cần|có|là))+\s*$/iu, "")
+      .replace(/[\s,.:;!?]+$/u, "")
+      .trim()
+    if (/\p{L}{2,}/u.test(before) && before.length <= 80 && !VAGUE_PROGRAM.test(before)) return before
+  }
+  const n = nganh.find((x) => !/^(những|các|môn|gì|nào)(\s|$)/iu.test(x) && !VAGUE_PROGRAM.test(x))
+  return n || maXT || null
+}
+
+/** Hỏi học những môn gì → xin thêm danh sách học phần (tra_cuu_chuong_trinh_dao_tao, monHoc=true). */
+const COURSE_LIST_INTENT = /(học (?:những |các )?(?:gì|môn)|môn học|học phần|những môn|môn gì|môn nào)/iu
+
 function extractNganhFromPrompt(prompt: string): string[] {
   const text = String(prompt || "").trim()
   if (!text) return []
@@ -1612,12 +1640,15 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     } else if ((maXT || nganh.length) && PROGRAM_INTENT.test(promptText) && findEntry("tra_cuu_chuong_trinh_dao_tao")) {
       // Nội dung ngành/chương trình: "mã EP17 là ngành gì", "ngành X học gì/khoa nào/chỉ tiêu".
       const f = findEntry("tra_cuu_chuong_trinh_dao_tao")!
-      const target = maXT || nganh[0]
+      const target = programLookupTarget(promptText, maXT, nganh, PROGRAM_INTENT) || maXT || nganh[0]
+      const wantCourses = COURSE_LIST_INTENT.test(promptText)
       const note =
         "KẾT QUẢ TRA CỨU CHƯƠNG TRÌNH ĐÀO TẠO: Trả lời NGẮN GỌN đúng phần được hỏi (tên ngành, " +
-        "khoa/viện, chỉ tiêu, mục tiêu, chuẩn đầu ra, cơ hội việc làm). KHÔNG bịa thông tin ngoài " +
-        "kết quả; 'thieuNoiDung' nghĩa là chưa có mô tả chi tiết — nói thẳng, đừng lấy ngành khác thay."
-      await injectForced(f.entry, f.key, { nganh: target }, note)
+        "khoa/viện, chỉ tiêu, mục tiêu, chuẩn đầu ra, cơ hội việc làm, học phần). KHÔNG bịa thông tin ngoài " +
+        "kết quả; 'thieuNoiDung' nghĩa là chưa có mô tả chi tiết — nói thẳng, đừng lấy ngành khác thay. " +
+        "Có 'danhSachHocPhan' thì kể học phần theo khối, chỉ dùng đúng tên trong danh sách. " +
+        "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào."
+      await injectForced(f.entry, f.key, { nganh: target, ...(wantCourses ? { monHoc: true } : {}) }, note)
       console.log(`[orchestrator] forced program lookup nganh="${target}"`)
     } else {
       // MẶC ĐỊNH TÍCH CỰC: mọi câu hỏi thực chất (không phải chào hỏi) đều được nạp
