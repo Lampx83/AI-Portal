@@ -20,6 +20,7 @@ import { relaxConnectAttempts } from "./lib/net-patience"
 relaxConnectAttempts()
 const PORT = Number(getBootstrapEnv("PORT", "3001"))
 const app = express()
+app.disable("x-powered-by")
 
 // When behind reverse proxy (nginx, etc.), use X-Forwarded-Proto/Host to build correct URL
 app.set("trust proxy", 1)

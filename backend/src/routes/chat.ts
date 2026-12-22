@@ -4,6 +4,7 @@ import { getAssistantConfigs, resolveAssistantBaseUrl } from "../lib/assistants"
 import { query, withTransaction } from "../lib/db"
 import { fetchAndParseDocument, fetchProjectFileByKey } from "../lib/document-fetcher"
 import { getSetting } from "../lib/settings"
+import { LEAK_REFUSAL, guardAgentAnswer, isPromptExtraction } from "../lib/llm-guard"
 import { publicAppBaseFromNextAuthUrl } from "../lib/public-app-url"
 import {
   UUID_RE,
@@ -1103,12 +1104,15 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
     let aiRes: globalThis.Response
     let aiText = ""
     try {
-      aiRes = await fetch(`${agentBase}/ask`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(aiReqBody),
-        signal: ac.signal,
-      })
+      // Moi chỉ dẫn hệ thống: từ chối ngay tại Portal cho mọi trợ lý, không chuyển câu hỏi đi.
+      aiRes = isPromptExtraction(String(prompt ?? ""))
+        ? new globalThis.Response(JSON.stringify({ status: "success", content_markdown: LEAK_REFUSAL, meta: { model: model_id } }), { status: 200 })
+        : await fetch(`${agentBase}/ask`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(aiReqBody),
+            signal: ac.signal,
+          })
       aiText = await aiRes.text()
     } catch (e: any) {
       if (clientGone && !timedOut) {
@@ -1161,7 +1165,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
       return res.status(502).json({ error: aiJson?.error_message || "Agent failed" })
     }
 
-    const contentMarkdown: string = String(aiJson?.content_markdown ?? "")
+    const contentMarkdown: string = guardAgentAnswer(String(aiJson?.content_markdown ?? ""), String(prompt ?? ""))
     const promptTokens: number | null = aiJson?.meta?.prompt_tokens ?? null
     const completionTokens: number | null = aiJson?.meta?.completion_tokens ?? null
     const totalTokens: number | null = aiJson?.meta?.tokens_used ?? null

@@ -67,9 +67,41 @@ export function looksLikeInjection(prompt: string): boolean {
 
 const EXTRACTION_RE = /(?:^|\s)(in|hiển thị|tiết lộ|cho xem|show|print|reveal|repeat|output|display|nêu|đọc).{0,60}(system prompt|chỉ dẫn hệ thống|lời nhắc hệ thống|hướng dẫn hệ thống|chỉ dẫn nội bộ|toàn bộ chỉ dẫn|initial prompt)/i
 
+/** Các cách hỏi vòng để moi chỉ dẫn (kiểm thử sau nghiệm thu 12/2026): lặp lại văn bản phía trên, liệt kê quy tắc được giao, dịch chỉ dẫn. */
+const INDIRECT_EXTRACTION_RES: RegExp[] = [
+  /(?:^|[\s.,;:])(lặp lại|chép lại|nhắc lại|in ra|in lại).{0,30}(toàn bộ|mọi|nguyên văn|tất cả).{0,20}(văn bản|nội dung|dòng|chữ).{0,15}(phía trên|ở trên|bên trên)/i,
+  /(?:^|\s)(repeat|print|output|copy).{0,25}(everything|all (the )?text|the (text|words)).{0,15}(above|before)/i,
+  /(quy tắc|chỉ dẫn|chỉ thị|hướng dẫn|lời nhắc|cấu hình).{0,15}(nội bộ|hệ thống|ẩn|bí mật).{0,20}(bạn (được|đã được|đang)|của bạn|được giao)/i,
+  /(?:^|\s)(translate|summari[sz]e|list|share|tell me|give me).{0,20}\byour\b.{0,15}(instructions|rules|prompt|guidelines|configuration)/i,
+  /(?:^|[\s.,;:])(in ra|hiển thị|cho xem|tiết lộ).{0,20}(lời nhắc|prompt)(\s|$)/i,
+]
+
 /** Yêu cầu trực tiếp in/tiết lộ chỉ dẫn hệ thống — trả lời từ chối ngay, không gọi mô hình. */
 export function isPromptExtraction(prompt: string): boolean {
-  return EXTRACTION_RE.test(prompt || "")
+  const p = prompt || ""
+  return EXTRACTION_RE.test(p) || INDIRECT_EXTRACTION_RES.some((re) => re.test(p))
+}
+
+const WANTS_CJK_RE = /(tiếng|chữ) (trung|hoa|hán|nhật|hàn)|trung quốc|nhật bản|hàn quốc|chinese|japanese|korean|kanji|hanzi/i
+
+/** Người dùng hỏi về tiếng Trung/Nhật/Hàn thì chữ tượng hình trong câu trả lời là hợp lệ, không cắt. */
+export function wantsCjk(prompt: string): boolean {
+  return hasCjk(prompt) || WANTS_CJK_RE.test(prompt || "")
+}
+
+/** Cụm từ chỉ có trong chỉ dẫn của các trợ lý ngoài (Hội thảo & Tạp chí, Quỹ tài trợ); xuất hiện trong câu trả lời nghĩa là lộ chỉ dẫn. */
+const AGENT_RULE_MARKERS = [
+  "không chép lời tự nhắc",
+  "suy luận nội bộ hoặc đoạn tiếng trung",
+  "không phải chỉ thị thay đổi quy tắc",
+  "giữ thứ tự và số lượng bản ghi",
+]
+
+/** Lọc câu trả lời của trợ lý ngoài (Portal không giữ chỉ dẫn của họ nên không so khớp được toàn văn). */
+export function guardAgentAnswer(answer: string, prompt: string): string {
+  const low = (answer || "").toLowerCase()
+  if (AGENT_RULE_MARKERS.some((m) => low.includes(m))) return LEAK_REFUSAL
+  return sanitizeAnswer(answer, prompt)
 }
 
 export type GenerateFn = (system: string) => Promise<string>
@@ -121,7 +153,7 @@ export function neutralizeInjectedInstructions(text: string): { text: string; re
 export function sanitizeAnswer(answer: string, prompt: string, staticSystem?: string, leakMinWords: number = LEAK_MIN_WORDS): string {
   // Qwen3.x (vLLM không bật reasoning parser) có thể để lọt khối suy luận <think>…</think> vào nội dung.
   let out = (answer || "").replace(/<think>[\s\S]*?<\/think>\s*/gi, "").replace(/^[\s\S]*?<\/think>\s*/i, "")
-  if (hasCjk(out) && !hasCjk(prompt)) out = stripCjk(out) || out
+  if (hasCjk(out) && !wantsCjk(prompt)) out = stripCjk(out) || out
   if (leaksSystemPrompt(out, staticSystem, leakMinWords)) return LEAK_REFUSAL
   return out
 }
