@@ -9,7 +9,6 @@ import { useTheme } from "@/components/theme-provider"
 import { useLanguage } from "@/contexts/language-context"
 import { useActiveProject } from "@/contexts/active-project-context"
 import { API_CONFIG } from "@/lib/config"
-import { ToolRatingButton } from "@/components/tool-rating-button"
 import { PaperSearchWorkspace } from "@/components/paper-search-workspace"
 import { PAPER_TOOL_ALIAS } from "@/lib/paper-tabs"
 
@@ -335,7 +334,6 @@ export function ToolClient({ intro }: { intro: ToolIntro | null }) {
               title={tool.name ?? alias}
               onLoad={handleIframeLoad}
             />
-            {iframeLoaded && <ToolRatingButton alias={tool.alias} toolName={tool.name ?? tool.alias} />}
             {iframeLoaded ? (
               // Công cụ nằm trong iframe: giữ tên và mô tả cho trình đọc màn hình và công cụ tìm kiếm.
               <div className="sr-only">
