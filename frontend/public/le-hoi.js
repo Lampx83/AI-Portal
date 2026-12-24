@@ -1,5 +1,5 @@
 /*
- * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 6. Một tệp, không phụ thuộc, không gọi mạng ngoài.
+ * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 8. Một tệp, không phụ thuộc, không gọi mạng ngoài.
  * Sáu dịp: Tết Nguyên đán, 8/3, Quốc khánh 2/9, Trung thu, 20/11, Noel (đến hết 01/01). Tự bật, tự tắt theo giờ Việt Nam.
  * Gắn: <script src="/le-hoi.js" defer></script>. Tuỳ chọn trên thẻ script:
  *   data-events="noel,tet"      chỉ dùng các dịp này (noel, tet, 8-3, 2-9, trung-thu, 20-11)
@@ -248,9 +248,10 @@
       vi: function () { return { h: "Tri ân thầy cô", p: "Cảm ơn các thầy cô đã tận tâm với bao thế hệ học trò." }; }, en: function () { return { h: "Thank you, teachers", p: "Thank you for the care you give to every generation of students." }; } }
   ];
   // Bộ hình riêng: LE_HOI_RIENG = function (L) { return { chung: {...}, noel: {...} }; }. Ghép đè lên bộ mặc định; lỗi thì bỏ qua.
-  var L = { f: f, rng: rng, star: star, bloom: bloom, rose: rose, lantern: lantern, starLantern: starLantern, flag: flag, win: win, sky: sky, stars: stars, burst: burst, pic: pic, orna: orna, wire: wire, each: each, lit: lit, vine: gVine, today: today };
+  var L = { f: f, rng: rng, star: star, bloom: bloom, rose: rose, lantern: lantern, starLantern: starLantern, flag: flag, win: win, sky: sky, stars: stars, burst: burst, pic: pic, orna: orna, wire: wire, each: each, lit: lit, vine: gVine, today: today, mu: function (id) { return mu(id); }, tuyetDong: tuyetDong };
   function custom() {
-    var c = window.LE_HOI_RIENG; if (!c) return;
+    var c = window.LE_HOI_RIENG; if (!c || c === custom.xong) return;
+    custom.xong = c;
     try {
       if (typeof c === "function") c = c(L);
       EVENTS.forEach(function (e) { [c.chung, c[e.id]].forEach(function (o) { for (var k in o || {}) if (k !== "id" && k !== "when") { if (k === "orn") e.orn0 = e.orn; e[k] = o[k]; } }); });
@@ -323,11 +324,50 @@
   }
   function f(v) { return Math.round(v * 10) / 10; }
 
+  /* ---------- Vật đội trên logo và màu trang theo dịp ---------- */
+  function mu(id) {
+    var s;
+    var B = "<path d='M5 46q14-22 50-36M26 27q1-12 11-19M36 19q12 0 18 7' fill='none' stroke='#6b4630' stroke-width='3' stroke-linecap='round'/>";
+    if (id === "noel") s = "<g transform='rotate(-12 32 28) translate(-2 18) scale(1.950)'><path d='M6.500 6C7.500-2 13-7.600 18.500-7.200 24.500-6.800 28.400-3.600 29.400.6 27.600-.8 25.800-1.200 24.200-.8 25.200 1.400 25.600 3.600 25.600 6z' fill='#d8232f'/><path d='M24.200-.8C22.800-2.600 21-3.600 19-3.800' fill='none' stroke='#991b1b' stroke-width='.8' stroke-linecap='round'/><rect x='4.200' y='3.400' width='23.600' height='5.400' rx='2.700' fill='#fff' stroke='#cbd5e1' stroke-width='.6'/><circle cx='29.600' cy='1.600' r='2.700' fill='#fff' stroke='#cbd5e1' stroke-width='.6'/></g>";
+    else if (id === "tet") s = B + bloom(13, 36, 9, "#f58fb0", "#ffd66b", 5, 10) + bloom(28, 24, 11, "#ff9dbb", "#ffd66b", 5, 40) + bloom(40, 9, 8, "#f58fb0", "#ffd66b", 5, 0) + bloom(54, 12, 10, "#ff9dbb", "#ffd66b", 5, 20) + bloom(53, 28, 7, "#ffc2d3", "#ffd66b", 5, 50);
+    else if (id === "8-3") s = "<path d='M12 40q8-14 20-14t20 14q-20-9-40 0z' fill='#4f9355'/>" + rose(20, 28, 9, "#e8566b", "#b9283f", "#fff0ea") + rose(44, 28, 9, "#f48a9a", "#d9485f", "#fff0ea") + rose(32, 20, 12, "#e8566b", "#b9283f", "#fff0ea");
+    else if (id === "2-9") s = flag(20, 6, 40, -8) + "<path d='M19 4l5 44' stroke='#c89234' stroke-width='3' stroke-linecap='round'/>";
+    else if (id === "trung-thu") s = starLantern(32, 25, 19) + "<path d='M32 45v6' stroke='#c89234' stroke-width='3' stroke-linecap='round'/>";
+    else s = "<path d='M32 8L62 21 32 34 2 21z' fill='#1f3d63'/><path d='M16 28v11q16 9 32 0V28L32 35z' fill='#2d5688'/><path d='M32 21l22 5v14' fill='none' stroke='#f2b632' stroke-width='2.500'/><circle cx='54' cy='42' r='3.500' fill='#f2b632'/>";
+    return "<svg viewBox='0 0 64 52'>" + s + "</svg>";
+  }
+  // Tuyết đọng: ụ tuyết cao thấp không đều, hạt giống khác nhau thì hình khác nhau; "bang" có thêm nhũ băng rủ xuống.
+  function tuyetDong(g, hat, bang, phu) {
+    var r = rng(hat || 7), W = g.w, H = g.h, k = bang ? 0.55 : phu ? 0.5 : 1, y0 = H * k, s = "";
+    function lop(c, lo, hi, xuong) {
+      var p = [], x = 0, d = "M0 " + f(y0) + "V", i; for (; x < W + 130; x += 34 + r() * 70) p.push([x, xuong ? y0 + (H - y0) * (lo + r() * (hi - lo)) : y0 * (1 - lo - r() * (hi - lo))]);
+      d += f(p[0][1]); for (i = 1; i < p.length; i++) { var m = (p[i - 1][0] + p[i][0]) / 2; d += "C" + f(m) + " " + f(p[i - 1][1]) + " " + f(m) + " " + f(p[i][1]) + " " + f(p[i][0]) + " " + f(p[i][1]); }
+      return "<path d='" + d + "V" + f(xuong ? y0 - 1 : y0 + 0.5) + (xuong ? "H0" : "") + "z' fill='" + c + "'/>";
+    }
+    s = lop("#c9dcec", 0.45, 0.98) + lop("#fdfdff", 0.2, 0.72);
+    if (phu) s += lop("#c9dcec", 0.45, 1, 1) + lop("#fdfdff", 0.15, 0.7, 1); // tuyết phủ tràn xuống mặt footer
+    if (bang) for (var x = 20; x < W; x += 26 + r() * 90) { var w = 3 + r() * 4, h = (H - y0) * (0.35 + r() * 0.65); s += "<path d='M" + f(x - w) + " " + f(y0 - 1) + "h" + f(2 * w) + "q" + f(-w * 0.8) + " " + f(h * 0.3) + " " + f(-w) + " " + f(h) + "q" + f(-w * 0.2) + " " + f(-h * 0.7) + " " + f(-w) + " " + f(-h) + "z' fill='#e4eff8' stroke='#b9d0e4' stroke-width='.6'/>"; }
+    return "<svg viewBox='0 0 " + W + " " + H + "'>" + s + "</svg>";
+  }
+  // Màu trang theo dịp: đặt CSS vào khóa "trang" của bộ riêng. Bảng kiểu chỉ tồn tại khi trang trí đang bật, tắt là trở lại màu gốc.
+  var paint = null;
+  function trang(on) {
+    try {
+      var css = on && ev && ev.trang || "", cur = document.adoptedStyleSheets;
+      if (paint && paint.css === css && cur.indexOf(paint.sheet) >= 0) return;
+      if (paint) { document.adoptedStyleSheets = [].filter.call(cur, function (x) { return x !== paint.sheet; }); paint = null; }
+      if (css) { var sh = new CSSStyleSheet(); sh.replaceSync("@media screen{" + css + "}"); document.adoptedStyleSheets = [].concat.apply([sh], [].slice.call(document.adoptedStyleSheets)).sort(function (a, b) { return (a === sh) - (b === sh); }); paint = { css: css, sheet: sh }; }
+    } catch (e) {}
+  }
+
   /* ---------- Lớp trang trí riêng: chân trang, góc, gắn vào phần tử, bay ngang, mép bên ---------- */
   var lops = [];
   function buildLops() {
     lops = [];
-    (ev.lop || []).forEach(function (o) {
+    var g = typeof ev.logo === "string" ? { vao: ev.logo } : ev.logo;
+    if (g) { var d = { kieu: "gan", lop: "mu", w: 64, h: 52, theo: g.w ? 0 : 0.78, ax: 0.42, ay: 0, bx: 0.5, by: 0.6, svg: function () { return mu(ev.id); } }, m; for (m in g) d[m] = g[m]; if (g.w && !g.h) d.h = Math.round(g.w * 52 / 64); if (g.w && !g.wNho) d.wNho = g.w; g = [d]; }
+    var td = ev.tuyet; if (td) { if (typeof td === "string") td = { o: td }; g = (g || []).concat([{ kieu: "dong", o: td.o || "dau", vao: td.vao, w: 100, h: td.h || (td.bang ? 24 : td.o === "chan" ? 28 : 14), hNho: td.hNho || (td.bang ? 18 : td.o === "chan" ? 20 : 11), bang: td.bang, svg: function (c) { return tuyetDong(c, td.hat, td.bang, td.o === "chan"); } }]); }
+    (g || []).concat(ev.lop || []).forEach(function (o) {
       var small = innerWidth < 640; if (small && o.dienThoai === false) return;
       var n = el(o.mo ? "button" : "div", { "class": "l l-" + o.kieu + (o.lop ? " " + o.lop : "") }, null);
       if (o.mo) { n.type = "button"; n.title = "Mở thiệp: " + txt(0).h; n.setAttribute("aria-label", n.title); n.onclick = openCard; } else n.setAttribute("aria-hidden", "true");
@@ -344,7 +384,8 @@
     if (reduce || !q.n.animate) return;
     var tr = o.chieu === "trai", y = innerHeight * (o.y === undefined ? 0.2 : o.y), dy = innerHeight * (o.doc || 0), W = innerWidth, a = tr ? W + 20 : -w - 20, b = tr ? -w - 20 : W + 20, fr = [];
     for (var i = 0; i <= 24; i++) { var t = i / 24; fr.push({ transform: "translate(" + f(a + (b - a) * t) + "px," + f(y + dy * t + Math.sin(t * 6.283 * (o.song || 1)) * (o.nhun === undefined ? 14 : o.nhun)) + "px)" }); }
-    setTimeout(function () { if (!q.n.isConnected) return; q.n.style.visibility = ""; q.n.animate(fr, { duration: (o.giay || 12) * 1000 * (small ? 0.7 : 1), easing: "linear" }).onfinish = function () { q.n.style.visibility = "hidden"; }; }, sau);
+    clearTimeout(q.hen); if (q.anim) { q.anim.onfinish = null; q.anim.cancel(); q.anim = null; }
+    q.hen = setTimeout(function () { if (!q.n.isConnected) return; q.n.style.visibility = ""; q.anim = q.n.animate(fr, { duration: (o.giay || 12) * 1000 * (small ? 0.7 : 1), easing: "linear" }); q.anim.onfinish = function () { q.n.style.visibility = "hidden"; }; }, sau);
   }
   function placeLops() {
     if (!host || !lops.length) return;
@@ -353,7 +394,11 @@
     lops.forEach(function (q) {
       var o = q.o, n = q.n, x = 0, y = 0, show = true, w = small ? o.wNho || Math.round(o.w * 0.62) : o.w, h = Math.round(w * o.h / o.w);
       if (o.kieu === "bay") return;
-      if (o.kieu === "chan") { // cảnh chạy hết bề ngang, đứng trên footer hoặc ở cuối trang; vướng chữ hay nút thì ẩn
+      if (o.kieu === "dong") { // tuyết đọng ở mép dưới thanh đầu trang ("dau") hoặc trên mép footer ("chan")
+        var e0 = null; try { e0 = o.vao ? document.querySelector(o.vao) : o.o === "chan" ? document.querySelector("footer") : headerEl; } catch (e) {}
+        var bb = e0 && e0.getBoundingClientRect(); h = small ? o.hNho : o.h;
+        if (!bb || !bb.width || !bb.height) show = false; else { w = Math.round(bb.width); x = bb.left; y = o.o === "chan" ? bb.top - h * 0.5 : bb.bottom - h * (o.bang ? 0.55 : 1) + 1; show = y < H && y > -h && (o.o === "chan" || bb.top < H * 0.5); }
+      } else if (o.kieu === "chan") { // cảnh chạy hết bề ngang, đứng trên footer hoặc ở cuối trang; vướng chữ hay nút thì ẩn
         w = W; h = small ? o.hNho || Math.round(o.h * 0.6) : o.h; var ft = document.querySelector(o.tren || "footer"), fr = ft && ft.getBoundingClientRect(); y = (fr && fr.height && fr.width > W * 0.6 ? fr.top : Math.max(H, doc - scrollY)) - h; show = y < H && y > -h;
         if (show) for (var z = 1; z < 10 && show; z++) for (var u = 0; u < 2 && show; u++) { var py = y + h * (u ? 0.85 : 0.3); if (py > 0 && py < H && vuong(document.elementFromPoint(W * z / 10, py))) show = false; }
       } else if (o.kieu === "goc") {
@@ -377,7 +422,7 @@
       if (o.mo && show) moOK = true;
     });
     // Có vật mở thiệp riêng thì ẩn vật treo ở góc; vật đó khuất thì hiện lại để luôn tắt được trang trí.
-    if (orn && ev.orn === false) orn.style.visibility = moOK ? "hidden" : "";
+    if (orn && ev.orn === false) orn.style.visibility = moOK || (old < 4000 && lops.some(function (q) { return q.o.mo; })) ? "hidden" : ""; // chờ trang dựng xong, tránh nháy
   }
 
   function placeGarland() {
@@ -657,12 +702,12 @@
     snow = makeFall(snowCv, { light: lightPage(), crystals: true, count: function () { return innerWidth < 640 ? 20 : Math.min(58, Math.round(innerWidth / 25)); } });
     snow.start(innerWidth < 640 ? 9000 : 22000);
   }
-  function unmount() { if (!host) return; closeCard(); if (snow) snow.stop(); host.remove(); host = root = garland = orn = snow = null; lops = []; born = 0; }
+  function unmount() { trang(false); if (!host) return; closeCard(); if (snow) snow.stop(); host.remove(); host = root = garland = orn = snow = null; lops = []; born = 0; }
   function sync() {
     var now = pick(); if (now !== ev) { unmount(); ev = now; }
     if (!ev) return;
     var off = store.get(OFF_KEY) === seasonId() && !force;
-    if (off || !allowed()) unmount(); else { if (!host || !host.isConnected) { host = null; mount(); } else placeGarland(); placeOrn(); }
+    if (off || !allowed()) unmount(); else { trang(true); if (!host || !host.isConnected) { host = null; mount(); } else placeGarland(); placeOrn(); }
   }
 
   function boot() {
@@ -677,5 +722,8 @@
   // Chờ trang ổn định để không tranh lúc tải và không đụng hydration.
   if (!pick() && !force) return;
   function ready() { (window.requestIdleCallback || function (g) { setTimeout(g, 200); })(boot, { timeout: 1500 }); }
+  // Đổi màu sớm để trang không nháy từ màu gốc sang màu lễ.
+  function som() { custom(); ev = pick(); if (!ev || (store.get(OFF_KEY) === seasonId() && !force) || !allowed()) return; trang(true); }
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", som); else som();
   if (document.readyState === "complete") ready(); else addEventListener("load", ready);
 })();
