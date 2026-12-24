@@ -96,7 +96,7 @@ window.LE_HOI_RIENG = function (L) {
   // Mèo nằm trên ba cuốn sách. Khung bấm luôn nhỏ; còn chỗ thì vẽ to hơn khung.
   function nap(o, chat, to) {
     return function () {
-      var C = o.sach, t = chat && thap() ? (innerWidth < 768 ? 1 : 0.55) : to;
+      var C = o.sach, t = chat && thap() ? (innerWidth < 768 ? 0.78 : 0.55) : to;
       return "<svg viewBox='" + [-72 / t, -84 / t, 144 / t, 84 / t].map(f).join(" ") + "'>" + lying(0, 0, 122, 11, C[0]) + lying(3, -11, 110, 10, C[2]) + lying(-2, -21, 116, 10, C[1]) + "<g transform='translate(6 -31)'>" + cat(o.mu) + "</g></svg>";
     };
   }
@@ -151,7 +151,7 @@ window.LE_HOI_RIENG = function (L) {
   var DO = ":root{--brand:#9c3226!important;--primary:6 61% 38%!important;--destructive:29 100% 27%}.dark{--brand:#8f2f25!important;--primary:10 53% 48%!important}" +
     ".bg-red-600,.bg-red-700{background-color:#8a4300!important}:root:not(.dark) .text-red-500,:root:not(.dark) .text-red-600{color:#8a4300!important}.dark .text-red-400,.dark .text-red-500{color:#f0a45d!important}";
   function dip(o, vi, en, id) {
-    return { trang: id === "noel" ? DO : "", tuyet: id === "noel" ? { o: "dau", hat: 23 } : null, garland: false, fall: "none", lop: bay(o).concat(doi(id)), orn: false, scene: room(o), card: o.the, nutMau: ["#ffd66b", "#22324f"], vi: vi, en: en };
+    return { trang: id === "noel" ? DO : "", tuyet: id === "noel" ? { o: "dau", hat: 23, h: 10, hNho: 10 } : null, garland: false, fall: "none", lop: bay(o).concat(doi(id)), orn: false, scene: room(o), card: o.the, nutMau: ["#ffd66b", "#22324f"], vi: vi, en: en };
   }
   var X = ["#2f66b3", "#c4463f", "#e0a63c", "#6b4a86", "#2f8a7d", "#d9793f"];
   return {
