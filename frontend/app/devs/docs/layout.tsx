@@ -17,8 +17,8 @@ export default function DevsDocsLayout({ children }: { children: React.ReactNode
   const isAdminFromSession = (session?.user as { is_admin?: boolean } | undefined)?.is_admin === true
 
   useEffect(() => {
-    if (status === "loading" || !session?.user) return
-    if (status === "unauthenticated") {
+    if (status === "loading") return
+    if (status === "unauthenticated" || !session?.user) {
       router.replace(`/login?callbackUrl=${encodeURIComponent(pathname || "/devs/docs")}`)
       return
     }
