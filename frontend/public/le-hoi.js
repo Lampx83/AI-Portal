@@ -1,5 +1,5 @@
 /*
- * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 9. Một tệp, không phụ thuộc, không gọi mạng ngoài.
+ * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 12. Một tệp, không phụ thuộc, không gọi mạng ngoài.
  * Sáu dịp: Tết Nguyên đán, 8/3, Quốc khánh 2/9, Trung thu, 20/11, Noel (đến hết 01/01). Tự bật, tự tắt theo giờ Việt Nam.
  * Gắn: <script src="/le-hoi.js" defer></script>. Tuỳ chọn trên thẻ script:
  *   data-events="noel,tet"      chỉ dùng các dịp này (noel, tet, 8-3, 2-9, trung-thu, 20-11)
@@ -20,7 +20,8 @@
 
   var script = document.currentScript || document.querySelector("script[src*='le-hoi.js'],script[src*='noel.js']");
   var opt = (script && script.dataset) || {};
-  var OFF_KEY = "le-hoi-off";
+  // Nhiều hệ thống chung một tên miền (fit.neu.edu.vn/sim, /codelab…): mỗi hệ thống nhớ nút tắt riêng, theo thư mục chứa tệp này.
+  var OFF_KEY = "le-hoi-off"; try { OFF_KEY += ":" + new URL(script.src).pathname.replace(/[^/]*$/, ""); } catch (e) {}
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
@@ -76,7 +77,7 @@
     ".l{position:fixed;left:0;top:0;padding:0;border:0;background:none;pointer-events:none;opacity:0;transition:opacity 1s}.l.on{opacity:1}.l.tan,.l.che,.g.che{opacity:0!important;pointer-events:none!important;transition:opacity .25s}.yen,.yen *{animation-play-state:paused!important}.l-bay{opacity:1}.l svg{display:block;width:100%;height:100%;overflow:visible}",
     "button.l{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}button.l:focus-visible{outline:3px solid #f4c868;outline-offset:2px;border-radius:6px}",
     ".o{position:fixed;bottom:14px;width:46px;height:58px;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 0;-webkit-tap-highlight-color:transparent}",
-    ".o{transition:transform .45s cubic-bezier(.3,.9,.3,1)}.o.left.nep{transform:translateX(-68%)}.o.right.nep{transform:translateX(68%)}.o.nep:hover,.o.nep:focus-visible{transform:none;animation:none}",
+    ".o{transition:transform .45s cubic-bezier(.3,.9,.3,1)}.o.left.nep{transform:translateX(-68%)}.o.right.nep{transform:translateX(68%)}@media(max-width:640px){.o.left.nep{transform:translateX(-86%)}.o.right.nep{transform:translateX(86%)}}.o.nep:hover,.o.nep:focus-visible{transform:none;animation:none}",
     ".o.left{left:14px}.o.right{right:14px}",
     ".o svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 6px rgba(60,8,12,.35))}",
     ".o:hover{animation:swing 1.4s ease-in-out}",
@@ -378,7 +379,6 @@
       lops.push({ o: o, n: n, key: "", co: 1 });
       if (o.kieu === "bay") bay(lops[lops.length - 1], o.sau === undefined ? 1200 : o.sau * 1000);
     });
-    placeLops(true);
   }
   // Hộp trang trí có đè lên chữ, nút hay ảnh của trang không? "bo" là phần tử được phép đè (logo).
   function che(x, y, w, h, bo, chiChu) {
@@ -745,9 +745,15 @@
   // Sau 25 giây mọi chuyển động dừng hẳn, trang không còn phải vẽ lại vì trang trí.
   function nghi() { if (snowCv) snowCv.style.display = "none"; if (garland) garland.classList.add("yen"); lops.forEach(function (q) { if (q.o.kieu !== "bay") q.n.classList.add("yen"); }); }
   // Trang đứng yên thì gần như không làm gì: chỉ dò lại sau khi người dùng bấm, gõ, cuộn, hoặc mỗi 6 giây.
-  var dong = 0, nhip = 0; function chamVao() { dong = Date.now(); }
+  var dong = 0, nhip = 0, henHop = 0; function chamVao() { dong = Date.now(); clearTimeout(henHop); henHop = setTimeout(function () { hopThoai(); setTimeout(hopThoai, 350); }, 60); }
+  // Trang đang mở hộp thoại thì giấu hết trang trí. Chỉ tính hộp thoại chặn trang; thanh cookie hay ô nổi thường trực không tính.
+  function hopThoai() {
+    if (!host) return; var mo = false, ds = document.querySelectorAll("dialog[open],[aria-modal=true],[role=dialog][data-state=open],[role=alertdialog]");
+    for (var i = 0; i < ds.length && !mo; i++) { var b = ds[i].getBoundingClientRect(); if (b.width > 40 && b.height > 40 && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth && getComputedStyle(ds[i]).visibility !== "hidden" && getComputedStyle(ds[i]).opacity !== "0" && !(ds[i].matches("dialog:not(:modal)"))) mo = true; }
+    host.style.visibility = mo ? "hidden" : "";
+  }
   function sync() {
-    if (document.hidden) return;
+    if (document.hidden) return; hopThoai();
     if (host && host.isConnected && Date.now() - born > 9000 && Date.now() - dong > 4000 && ++nhip % 5) return;
     var now = pick(); if (now !== ev) { unmount(); ev = now; }
     if (!ev) return;
