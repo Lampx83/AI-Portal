@@ -1,5 +1,5 @@
 /*
- * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 9. Một tệp, không phụ thuộc, không gọi mạng ngoài.
+ * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 10. Một tệp, không phụ thuộc, không gọi mạng ngoài.
  * Sáu dịp: Tết Nguyên đán, 8/3, Quốc khánh 2/9, Trung thu, 20/11, Noel (đến hết 01/01). Tự bật, tự tắt theo giờ Việt Nam.
  * Gắn: <script src="/le-hoi.js" defer></script>. Tuỳ chọn trên thẻ script:
  *   data-events="noel,tet"      chỉ dùng các dịp này (noel, tet, 8-3, 2-9, trung-thu, 20-11)
@@ -20,7 +20,8 @@
 
   var script = document.currentScript || document.querySelector("script[src*='le-hoi.js'],script[src*='noel.js']");
   var opt = (script && script.dataset) || {};
-  var OFF_KEY = "le-hoi-off";
+  // Nhiều hệ thống chung một tên miền (fit.neu.edu.vn/sim, /codelab…): mỗi hệ thống nhớ nút tắt riêng, theo thư mục chứa tệp này.
+  var OFF_KEY = "le-hoi-off"; try { OFF_KEY += ":" + new URL(script.src).pathname.replace(/[^/]*$/, ""); } catch (e) {}
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
