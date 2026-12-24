@@ -6,7 +6,7 @@
 window.LE_HOI_RIENG = function (L) {
   var f = L.f;
   // Góc phải là nút Gửi; góc trái là chân thanh bên, luôn trống. Chỉ dùng khi mèo khuất.
-  var tag = document.querySelector("script[src*='/le-hoi.js']");
+  var tag = typeof document === "undefined" ? null : document.querySelector("script[src*='/le-hoi.js']");
   if (tag) tag.dataset.corner = "left";
 
   function rect(x, y, w, h, c, r) { return "<rect x='" + f(x) + "' y='" + f(y) + "' width='" + f(w) + "' height='" + f(h) + "' rx='" + (r === undefined ? 1.5 : r) + "' fill='" + c + "'/>"; }
@@ -106,7 +106,7 @@ window.LE_HOI_RIENG = function (L) {
     return function () {
       var s = QS + "<defs><linearGradient id='dem' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='" + o.troi[0] + "'/><stop offset='1' stop-color='" + o.troi[1] + "'/></linearGradient><clipPath id='cs'><path d='M124 214V96q0-62 66-62t66 62v118z'/></clipPath><radialGradient id='am'><stop offset='0' stop-color='#ffce7a' stop-opacity='.5'/><stop offset='1' stop-color='#ffce7a' stop-opacity='0'/></radialGradient></defs>", r = L.rng(91), i, j;
       s += rect(0, 0, 380, 360, "#24395f", 0);
-      s += "<g clip-path='url(#cs)'>" + rect(120, 30, 140, 190, "url(#dem)", 0) + "<g transform='translate(120 30) scale(.37)'>" + L.stars(46, 380) + "</g>" + o.ngoai + "</g>";
+      s += "<g clip-path='url(#cs)'>" + rect(120, 30, 140, 190, "url(#dem)", 0) + "<g transform='translate(120 30) scale(.37)'>" + L.stars(46, 380) + "</g>" + (typeof o.ngoai === "function" ? o.ngoai() : o.ngoai) + "</g>";
       s += line("M124 214V96q0-62 66-62t66 62v118zM190 34v180M124 98h132M124 156h132", "#8a5a3c", 6) + rect(114, 212, 152, 9, "#a56b43", 2);
       function gia(x) { // giá sách cao hai bên
         s += rect(x, 0, 104, 300, "#5d3a27", 0);
@@ -135,6 +135,7 @@ window.LE_HOI_RIENG = function (L) {
   // Giữa các câu gợi ý và ô nhập luôn có một dải trống cao 48px: màn hình thấp thì thu hình vào đúng dải đó.
   function thap() { return innerHeight < (innerWidth < 768 ? 790 : 620); }
   function bay(o) {
+    if (typeof innerWidth === "undefined") return []; // nạp ngoài trình duyệt (kiểm thử)
     var rong = innerWidth >= 768;
     function ke(vao, ay, by, dy, van) { return { kieu: "gan", vao: vao, theo: 1, w: 1000, h: 100, ax: 0, bx: 0, ay: ay, by: by, dy: dy, svg: shelf({ vat: o.vat, sach: o.sach, van: van, chat: vao === CHAT }) }; }
     function meo(vao, ax, ay, dy) { var w = rong ? (vao === CHAT ? 138 : 118) : 77; return { kieu: "gan", vao: vao, w: w, wNho: w, h: w * 0.583, ax: ax, ay: ay, bx: 0.5, by: 1, dy: dy, mo: true, svg: nap(o, vao === CHAT, rong ? 1 : 1.34) }; }
@@ -155,7 +156,7 @@ window.LE_HOI_RIENG = function (L) {
         ".zz{transform-box:fill-box;opacity:0;animation:zz 4.2s ease-in-out infinite}.z2{animation-delay:.9s}@keyframes zz{0%{opacity:0;transform:translate(6px,8px) scale(.7)}35%,60%{opacity:.95}100%{opacity:0;transform:translate(-4px,-8px)}}" +
         ".roi{animation:roi 9s linear infinite}@keyframes roi{from{transform:translateY(-90px)}to{transform:translateY(110px)}}"
     },
-    noel: dip({ vat: tree, sach: X, mu: true, the: ["#22324f", "#d4def0"], troi: ["#0c1c3d", "#40629c"], ngoai: NHA + tuyet(), ta: "Phòng đọc thư viện đêm Giáng sinh, mèo ngủ trên chồng sách" },
+    noel: dip({ vat: tree, sach: X, mu: true, the: ["#22324f", "#d4def0"], troi: ["#0c1c3d", "#40629c"], ngoai: function () { return NHA + tuyet(); }, ta: "Phòng đọc thư viện đêm Giáng sinh, mèo ngủ trên chồng sách" },
       { h: "Giáng sinh ở phòng đọc", p: "Chúc bạn một mùa lễ ấm áp, có sách hay và một góc ngồi thật yên." }, { h: "Christmas in the reading room", p: "Wishing you a warm holiday, a good book and a quiet corner." }),
     tet: dip({ vat: dao, sach: ["#b3262e", "#e0a63c", "#d9793f", "#8f1f2b", "#2f8a5f"], the: ["#6e1a22", "#f6dcc4"], troi: ["#1a1440", "#7a3560"], ngoai: NHA + L.burst(160, 84, 24, "#ffd66b") + L.burst(222, 72, 20, "#ff9aa8") + L.burst(206, 124, 14, "#ffe9b8"), ta: "Phòng đọc thư viện đêm giao thừa, cành đào bên cửa sổ" },
       { h: "Đầu xuân mở sách", p: "Chúc bạn năm mới bình an, đọc được nhiều điều hay và học thêm nhiều điều mới." }, { h: "Happy Lunar New Year", p: "Wishing you a peaceful year full of good reading." }),
