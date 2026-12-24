@@ -5,6 +5,7 @@ import Link from "next/link"
 import { getDesktopBridge } from "@/lib/desktop-bridge"
 import Image from "next/image"
 import { Suspense, useEffect, useState } from "react"
+import { HolidaySpot } from "@/components/holiday-spot"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -161,7 +162,7 @@ export function WelcomeClient({ initialConfig, initialGuestEnabled, initialSampl
   }))
 
   return (
-    <div className="flex flex-1 items-start justify-center overflow-auto overflow-x-hidden min-h-0 min-w-0 w-full">
+    <div className="relative flex flex-1 items-start justify-center overflow-auto overflow-x-hidden min-h-0 min-w-0 w-full">
       <div className="my-auto mx-auto w-full min-w-0 max-w-3xl px-4 py-8 sm:px-8 text-center">
         <Suspense fallback={null}>
           <WelcomeQueryErrorAlert />
@@ -300,6 +301,7 @@ export function WelcomeClient({ initialConfig, initialGuestEnabled, initialSampl
           )}
         </div>
       </div>
+      <HolidaySpot />
     </div>
   )
 }

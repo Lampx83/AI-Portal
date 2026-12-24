@@ -7,6 +7,7 @@ import {
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
+import { HolidaySpot } from "@/components/holiday-spot"
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ChatInterface, ChatInterfaceHandle } from "@/components/chat-interface";
@@ -216,13 +217,14 @@ export function GenericAssistantView({
       )}
 
       {shouldShowSuggestions && (
-        <div className="flex-1 min-h-0 flex items-center justify-center overflow-auto p-4">
+        <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto p-4">
           <ChatSuggestions
             suggestions={sampleSuggestions}
             onSuggestionClick={(s) => chatRef.current?.applySuggestion(s)}
             assistantName={assistant.name || ""}
             isCentral={assistant.alias === "central"}
           />
+          <HolidaySpot wideOnly />
         </div>
       )}
 
