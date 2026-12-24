@@ -56,7 +56,7 @@ export function FloatingEmbedDialog({
     ? "w-[min(1100px,calc(100vw-48px))] max-w-[calc(100vw-32px)]"
     : "w-[380px] max-w-[calc(100vw-48px)]"
   // bottom-28 (112px) đẩy panel lên từ đáy — trừ thêm để mép trên luôn cách trần ít nhất ~24px, không chạm trần khi mở rộng.
-  const height = panelExpanded ? "min(75vh, calc(100vh - 160px))" : "min(600px, calc(100vh - 100px))"
+  const height = panelExpanded ? "min(75vh, calc(100dvh - 136px))" : "min(600px, calc(100dvh - 136px))"
 
   return (
     <>

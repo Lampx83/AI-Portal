@@ -134,7 +134,7 @@ export function GenericAssistantView({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {!isOrchestrator && (
-        <div className="flex justify-between items-center h-14 px-4 bg-gray-50 dark:bg-gray-900/50 border-b flex-shrink-0">
+        <div className="flex justify-between items-center gap-3 h-14 px-4 bg-gray-50 dark:bg-gray-900/50 border-b flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {assistant.Icon && <assistant.Icon className="h-5 w-5 text-gray-600 dark:text-gray-400 flex-shrink-0" />}
             <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{assistant.name}</span>
