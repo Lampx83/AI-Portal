@@ -89,7 +89,7 @@ window.LE_HOI_RIENG = function (L) {
         s += W < 520 ? row(W * 0.02, t ? 8 : 4, 5) + at(W * 0.40, b, k * (t ? 1 : 0.92), o.vat()) + (t ? at(W * 0.6, b, k, lamp()) : "")
           : row(W * 0.035, 7, 11) + at(W * 0.235, b, k, o.vat()) + row(W * 0.335, 5, 23) + at(W * 0.475, b, k, lamp()) + row(W * 0.545, 8, 37) + (W > 860 ? row(W * 0.9, 6, 41) : "");
         s += rect(0, b, W, 7, "#a56b43", 1) + rect(0, b, W, 2.4, "#c98d5f", 1);
-      } else s += at(W * 0.115, b, 0.86, o.vat()) + row(W * 0.215, 4, 5) + at(W * 0.742, b, 0.8, lamp(false));
+      } else s += o.den ? at(W / 2, b, 0.8, lamp(false)) : at(62, b, 0.86, o.vat()) + row(132, 4, 5);
       return "<svg viewBox='0 0 " + W + " " + H + "'>" + s + "</svg>";
     };
   }
@@ -139,9 +139,11 @@ window.LE_HOI_RIENG = function (L) {
     var rong = innerWidth >= 768;
     function ke(vao, ay, by, dy, van) { return { kieu: "gan", vao: vao, theo: 1, w: 1000, h: 100, ax: 0, bx: 0, ay: ay, by: by, dy: dy, svg: shelf({ vat: o.vat, sach: o.sach, van: van, chat: vao === CHAT }) }; }
     function meo(vao, ax, ay, dy) { var w = rong ? (vao === CHAT ? 138 : 118) : 77; return { kieu: "gan", vao: vao, w: w, wNho: w, h: w * 0.583, ax: ax, ay: ay, bx: 0.5, by: 1, dy: dy, mo: true, svg: nap(o, vao === CHAT, rong ? 1 : 1.34) }; }
+    // Trang chào trên máy tính: hai hình nhỏ ở hai bên, khung không trùm lên tên và dòng giới thiệu ở giữa.
+    function ben(ax, w, h, den) { return { kieu: "gan", vao: THE, w: w, wNho: w, h: h, ax: ax, ay: 0, bx: 0.5, by: 1, dy: den ? 0 : -1, svg: shelf({ vat: o.vat, sach: o.sach, den: den }) }; }
     var l = [ke(CHAT, 0, 1, 0, true), meo(CHAT, rong ? 0.8 : 0.79, 0, -6)];
     if (innerHeight < (rong ? 640 : 600)) return l; // trang chào phải cuộn: không bày để khỏi trôi lên thanh đầu trang
-    return l.concat(rong ? [ke(THE, 0, 1, 0, false), meo(THE, 0.885, 0, 1)] : [ke(CHAO, 1, 0, 36, true), meo(CHAO, 0.79, 1, 24 + Math.round(innerWidth * 0.1))]);
+    return l.concat(rong ? [ben(0.165, 196, 70, false), ben(0.742, 56, 50, true), meo(THE, 0.885, 0, 1)] : [ke(CHAO, 1, 0, 36, true), meo(CHAO, 0.79, 1, 24 + Math.round(innerWidth * 0.1))]);
   }
 
   // Logo lớn ở trang chào và trang đăng nhập cũng đội mũ như logo trên thanh đầu trang (khóa "logo").
