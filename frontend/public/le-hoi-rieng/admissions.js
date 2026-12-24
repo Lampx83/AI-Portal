@@ -75,7 +75,9 @@ window.LE_HOI_RIENG = function (L) {
     return L.pic("Cổng trường phủ tuyết đêm Giáng sinh, các bạn tân sinh viên đi qua cổng, máy bay giấy bay trên trời", s);
   }
 
-  var CSS = ".ts-bay .vet{animation:tsv 1.6s linear infinite}@keyframes tsv{to{stroke-dashoffset:-30}}@media (prefers-reduced-motion:reduce){.ts-bay .vet{animation:none}}";
+  var CSS = ".ts-bay .vet{animation:tsv 1.6s linear infinite}@keyframes tsv{to{stroke-dashoffset:-30}}@media (prefers-reduced-motion:reduce){.ts-bay .vet{animation:none}}" +
+    // Mũ trên logo nằm trên thanh đầu trang đỏ: viền sáng mảnh để mũ không chìm vào nền.
+    ".mu svg{filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 1.6px rgba(255,255,255,.85)) drop-shadow(0 1px 2px rgba(60,0,10,.45))}";
   var LOP = [
     // Bay sát dưới thanh đầu trang, vệt gọn, để không lướt qua tiêu đề và thẻ ở giữa trang.
     { kieu: "bay", lop: "ts-bay", w: 470, h: 96, wNho: 260, y: 0.075, doc: 0.01, giay: 14, sau: 1.5, song: 1, nhun: 6, svg: bigPlane }
