@@ -1,5 +1,5 @@
 /*
- * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 5. Một tệp, không phụ thuộc, không gọi mạng ngoài.
+ * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 6. Một tệp, không phụ thuộc, không gọi mạng ngoài.
  * Sáu dịp: Tết Nguyên đán, 8/3, Quốc khánh 2/9, Trung thu, 20/11, Noel (đến hết 01/01). Tự bật, tự tắt theo giờ Việt Nam.
  * Gắn: <script src="/le-hoi.js" defer></script>. Tuỳ chọn trên thẻ script:
  *   data-events="noel,tet"      chỉ dùng các dịp này (noel, tet, 8-3, 2-9, trung-thu, 20-11)
@@ -83,13 +83,13 @@
     "@keyframes fade{from{opacity:0}}",
     ".c{position:relative;width:min(380px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden auto;border-radius:6px;background:var(--bg);color:#fdf6e6;box-shadow:0 24px 70px rgba(0,0,0,.5);animation:rise .45s cubic-bezier(.2,.8,.2,1)}",
     "@keyframes rise{from{opacity:0;transform:translateY(18px) rotate(-1.2deg)}}",
-    ".c svg{display:block;width:100%;height:auto}",
+    ".c svg{display:block;width:100%;height:auto;max-height:max(190px,calc(100vh - 262px))}",
     ".c canvas{position:absolute;left:0;top:0;width:100%;pointer-events:none}",
     ".t{padding:18px 24px 22px;background:var(--bg)}",
-    ".t h2{margin:0 0 6px;font:600 27px/1.25 ui-serif,'Noto Serif','Palatino Linotype',Cambria,'Times New Roman',serif;color:#fdf6e6}",
-    ".t p{margin:0 0 18px;font:400 15px/1.55 ui-serif,'Noto Serif','Palatino Linotype',Cambria,'Times New Roman',serif;color:var(--tx);text-wrap:balance}",
+    ".t h2{margin:0 0 6px;font:700 25px/1.3 var(--fh);color:#fdf6e6}",
+    ".t p{margin:0 0 18px;font:400 15px/1.6 var(--fb);color:var(--tx);text-wrap:balance}",
     ".r{display:flex;flex-wrap:wrap;gap:10px}",
-    ".r button{appearance:none;min-height:42px;padding:0 16px;border-radius:4px;border:1px solid var(--b,#f4c868);font:600 14px/1 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer}",
+    ".r button{appearance:none;min-height:42px;padding:0 16px;border-radius:4px;border:1px solid var(--b,#f4c868);font:600 14px/1.2 var(--fb);cursor:pointer}",
     ".r .p{background:var(--b,#f4c868);color:var(--bt,#16303f)}.r .p:hover{filter:brightness(1.08)}",
     ".r .q{background:transparent;color:#f3e3bd;border-color:rgba(255,240,210,.42)}.r .q:hover{border-color:#f4c868}",
     ".x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(6,18,28,.45);color:#fdf6e6;font:400 22px/1 system-ui,sans-serif;cursor:pointer}",
@@ -237,7 +237,7 @@
     { id: "noel", when: span(1215, 101), garland: null, orn: bauble, scene: scene, fall: "snow", card: ["#0f2b3c", "#c9dbe0"],
       vi: function () { return { h: "Giáng sinh an lành", p: "Chúc bạn và gia đình một mùa lễ ấm áp, bình yên." }; }, en: function () { return { h: "Merry Christmas", p: "Wishing you a peaceful and warm holiday season." }; } },
     { id: "tet", when: near(TET, -7, 6), garland: function (g) { return gVine(g, peach); }, orn: liXi, scene: thapRua, fall: "petal", colors: PINK, card: ["#5a1220", "#f3d3c4"],
-      vi: function (d) { var y = d.m >= 1 ? d.y : d.y + 1; return { h: "Chúc mừng năm mới", p: "Chúc bạn và gia đình một năm " + CAN[(y + 6) % 10] + " " + CHI[(y + 8) % 12] + " an khang, đủ đầy." }; }, en: function () { return { h: "Happy Lunar New Year", p: "Wishing you and your family health and prosperity." }; } },
+      vi: function (d) { var y = d.m < 7 ? d.y : d.y + 1; return { h: "Chúc mừng năm mới", p: "Chúc bạn và gia đình một năm " + CAN[(y + 6) % 10] + " " + CHI[(y + 8) % 12] + " an khang, đủ đầy." }; }, en: function () { return { h: "Happy Lunar New Year", p: "Wishing you and your family health and prosperity." }; } },
     { id: "8-3", when: span(304, 308), garland: function (g) { return gVine(g, roses("#e8566b", "#f48a9a", "#b9283f", "#ffe48a")); }, orn: function () { return hongDon("#e8566b", "#b9283f"); }, scene: function () { return xeHoa("#e8566b", "#f79aa8", "#b9283f", 1); }, fall: "petal", colors: ROSE, card: ["#6b1f33", "#f6d6d6"],
       vi: function () { return { h: "Mừng ngày 8 tháng 3", p: "Chúc các cô, các chị và các bạn nữ luôn vui, khoẻ và được trân trọng." }; }, en: function () { return { h: "Happy Women's Day", p: "Wishing every woman joy, health and respect." }; } },
     { id: "2-9", when: span(829, 902), garland: gFlags, orn: saoDo, scene: function () { return cotCo(true); }, fall: "fire", colors: ["#da251d", "#f2b632", "#f7d34a"], card: ["#7a1713", "#fbe0b8"],
@@ -548,6 +548,8 @@
       person(82, 306, "#a8242f", "#7c1620") + person(98, 311, "#2f6b52", "#e4eef2") + person(150, 316, "#d9983a", "#a8242f") + "</svg>";
   }
 
+  // Dùng phông của chính trang (đã đủ dấu tiếng Việt), để không bị vá chữ từ phông khác.
+  function fontOf(q) { var e = null; try { e = document.querySelector(q); } catch (x) {} return getComputedStyle(e || document.body).fontFamily + ",system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',Arial,sans-serif"; }
   function openCard() {
     if (card) return;
     lastFocus = document.activeElement;
@@ -556,12 +558,13 @@
     if (opt.greeting) T.p = opt.greeting;
     card = el("div", { "class": "v" }, root);
     var box = el("div", { "class": "c", role: "dialog", "aria-modal": "true", "aria-labelledby": "nh" }, card);
+    box.style.setProperty("--fh", ev.font || fontOf("h1,h2")); box.style.setProperty("--fb", ev.fontNho || fontOf("body"));
     box.style.setProperty("--bg", ev.card[0]); box.style.setProperty("--tx", ev.card[1]);
     if (ev.nutMau) { box.style.setProperty("--b", ev.nutMau[0]); box.style.setProperty("--bt", ev.nutMau[1]); }
     box.innerHTML = ev.scene(L) + "<canvas aria-hidden='true'></canvas><div class='t'><h2 id='nh'></h2><p></p><div class='r'><button class='p' type='button'></button><button class='q' type='button'></button></div></div><button class='x' type='button'>×</button>";
     var q = function (s) { return box.querySelector(s); };
     q("h2").textContent = T.h; q("p").textContent = T.p; q(".p").textContent = T.a; q(".q").textContent = T.b; q(".x").setAttribute("aria-label", T.c); if (!T.a) q(".p").remove();
-    var cv = q("canvas"), pic = q("svg"), fall = makeFall(cv, { light: false, crystals: false, fill: true, count: function () { return 46; }, w: function () { return pic.clientWidth || 380; }, h: function () { return pic.clientHeight || 360; } });
+    var cv = q("canvas"), pic = q("svg"); pic.setAttribute("preserveAspectRatio", "xMidYMax slice"); var fall = makeFall(cv, { light: false, crystals: false, fill: true, count: function () { return 46; }, w: function () { return pic.clientWidth || 380; }, h: function () { return pic.clientHeight || 360; } });
     cv.style.height = (pic.getBoundingClientRect().height || 360) + "px";
     fall.start(0);
     if (T.a) q(".p").onclick = function () { closeCard(); snow.start(innerWidth < 640 ? 20000 : 45000); lops.forEach(function (q) { if (q.o.kieu === "bay") bay(q, 300); }); };
