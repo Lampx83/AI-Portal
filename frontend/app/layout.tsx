@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { RootBody } from "@/app/root-body"
+import { HOLIDAY_SKIP, holidayScripts } from "@/lib/holiday-decor"
 import { getAppUrl, getInitialBranding, getInitialLanguage } from "@/lib/server-branding"
 import {
   clampDescription,
@@ -169,6 +170,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className={inter.className} suppressHydrationWarning>
         <RootBody initialBranding={initialBranding} initialLanguage={initialLanguage}>{children}</RootBody>
+        {holidayScripts().map((src) => (
+          <script key={src} src={asset(src)} data-corner="right" data-skip={HOLIDAY_SKIP} defer />
+        ))}
       </body>
     </html>
   )
