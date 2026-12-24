@@ -16,9 +16,9 @@ window.LE_HOI_RIENG = function (L) {
     return "<path d='" + d + "' fill='none' stroke='" + line + "' stroke-width='" + w + "' stroke-linecap='round'/>" + s + spark(x, y, R * 3.6, "#ffe08a");
   }
   function globe() {
-    return L.orna("<rect x='17.5' y='10' width='11' height='7' rx='1.5' fill='#e2b557'/><circle cx='23' cy='36' r='20' fill='url(#rg)'/><circle cx='23' cy='36' r='19.3' fill='none' stroke='#8fc0f5' stroke-opacity='.55' stroke-width='1.2'/>" +
-      netTree(23, 23, 0.27, "#9cc9f7", 0.9, 1.45) + "<ellipse cx='14.5' cy='27' rx='4.4' ry='2.4' transform='rotate(-42 14.5 27)' fill='#fff' opacity='.4'/>",
-      "<defs><radialGradient id='rg' cx='.38' cy='.3' r='.85'><stop offset='0' stop-color='#2f6fc4'/><stop offset='.55' stop-color='#123f82'/><stop offset='1' stop-color='#081f47'/></radialGradient></defs>");
+    return L.orna("<rect x='17.5' y='10' width='11' height='7' rx='1.5' fill='#e2b557'/><circle cx='23' cy='36' r='20' fill='url(#rg)'/><circle cx='23' cy='36' r='19.3' fill='none' stroke='#ffc9b8' stroke-opacity='.55' stroke-width='1.2'/>" +
+      netTree(23, 23, 0.27, "#ffd9c2", 0.9, 1.45) + "<ellipse cx='14.5' cy='27' rx='4.4' ry='2.4' transform='rotate(-42 14.5 27)' fill='#fff' opacity='.4'/>",
+      "<defs><radialGradient id='rg' cx='.38' cy='.3' r='.85'><stop offset='0' stop-color='#d0384c'/><stop offset='.55' stop-color='#8f1a2c'/><stop offset='1' stop-color='#4a0a16'/></radialGradient></defs>");
   }
   function pine(x, b, h) {
     var s = ""; for (var k = 0; k < 3; k++) { var w = h * (0.17 + k * 0.08), t = b - h + k * h * 0.24; s += "<path d='M" + x + " " + f(t) + "l" + f(w) + " " + f(h * 0.42) + "h" + f(-2 * w) + "z' fill='" + (k % 2 ? "#14405a" : "#184d68") + "'/><path d='M" + x + " " + f(t) + "l" + f(w * 0.42) + " " + f(h * 0.17) + "q" + f(-w * 0.4) + " " + f(h * 0.05) + " " + f(-w * 0.84) + " 0z' fill='#e6f1fb'/>"; } return s;
@@ -62,17 +62,27 @@ window.LE_HOI_RIENG = function (L) {
     };
   }
   function bay(w, y, doc, giay, sau) { return { kieu: "bay", w: w, h: Math.round(w * 0.75), wNho: Math.round(w * 0.7), y: y, doc: doc, giay: giay, sau: sau, nhun: 0, svg: meteor({ doc: doc }) }; }
+  var DO = ":root{--brand:#8a1a2b!important;--primary:351 68% 32%!important;--destructive:29 100% 27%}" +
+    ".dark{--brand:#a32a3c!important;--primary:351 59% 40%!important;--destructive:29 100% 30%}" +
+    "header.bg-brand{background-color:#6d1122}" +
+    ".dark .text-brand,.dark .text-primary{color:#f2a0aa}" +
+    // Nút chính đã đỏ nên nút xóa và chữ báo lỗi chuyển sang cam nâu.
+    ".text-red-600{color:#8a4300}.bg-red-600{background-color:#8a4300}.bg-red-600:hover{background-color:#6f3600}.dark .text-red-400,.dark .text-destructive{color:#f0a860}";
   return {
     noel: {
       nut: ["Thả sao băng", "Send shooting stars"],
       garland: false, orn: globe, scene: observatory, fall: "none",
+      // Áo đỏ rượu trong mùa Noel: chỉ đổi biến màu, tắt trang trí hoặc hết dịp là về màu gốc. --brand và --primary do trang ghi thẳng vào thẻ html nên cần !important.
+      trang: DO,
+      logo: "header img:not([alt=Avatar]),img[width='64'][height='64']",
+      tuyet: { o: "dau", vao: "header.bg-brand", h: 9, hNho: 10, hat: 37 },
       // Chỗ đặt chòm sao do trang chủ và trang trò chuyện trống dành sẵn (components/holiday-spot.tsx).
       lop: [
         { kieu: "gan", vao: "[data-holiday-spot]", w: 160, h: 176, theo: 1, ay: 0, by: 0, svg: constellation },
         bay(190, 0.1, 0.3, 3.4, 4), bay(120, 0.34, 0.24, 3, 8)
       ],
       css: ".sao{animation:sao-sang 1s ease-out backwards}.noi{animation:sao-noi 1s ease-out backwards}@keyframes sao-sang{from{opacity:.3}60%{opacity:1}}@keyframes sao-noi{from{opacity:0}}",
-      card: ["#0b2450", "#c9dbf4"], nutMau: ["#ffd86b", "#0b2450"],
+      card: ["#5f0f1f", "#f6d5d2"], nutMau: ["#ffd86b", "#4a0a16"],
       vi: { h: "Giáng sinh an lành", p: "Chúc bạn một mùa lễ ấm áp và một năm mới có thêm nhiều phát hiện hay." },
       en: { h: "Merry Christmas", p: "Wishing you a warm holiday and a new year full of good discoveries." }
     }
