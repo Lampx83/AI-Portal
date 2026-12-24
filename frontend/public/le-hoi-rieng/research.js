@@ -6,27 +6,6 @@ window.LE_HOI_RIENG = function (L) {
     var q = r * 0.16;
     return "<path d='M" + f(x) + " " + f(y - r) + "Q" + f(x + q) + " " + f(y - q) + " " + f(x + r) + " " + f(y) + "Q" + f(x + q) + " " + f(y + q) + " " + f(x) + " " + f(y + r) + "Q" + f(x - q) + " " + f(y + q) + " " + f(x - r) + " " + f(y) + "Q" + f(x - q) + " " + f(y - q) + " " + f(x) + " " + f(y - r) + "z' fill='" + c + "'/>";
   }
-  // Mỗi chòm: các điểm [x, y, cỡ] trong khung rộng 100, và các cặp nối. Sao sáng nhất là sao thứ hai của mỗi chòm.
-  var SKY = [
-    { p: [[0, 9, 2], [21, 14, 3.4], [39, 11, 2.2], [57, 19, 2.6], [61, 31, 2.2], [92, 33, 2.4], [96, 17, 3]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] }, // Bắc Đẩu
-    { p: [[2, 13, 2.6], [25, 30, 3.4], [47, 15, 3], [71, 32, 2.4], [96, 11, 2.8]], e: [[0, 1], [1, 2], [2, 3], [3, 4]] }, // Thiên Hậu
-    { p: [[8, 24, 2.4], [30, 11, 3.4], [55, 9, 2.2], [78, 18, 2.8], [60, 31, 2.2], [35, 33, 2.4], [98, 29, 2]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [3, 6], [1, 4]] } // mạng nút
-  ];
-  function garland(g) {
-    var w = g.small ? 104 : 150, gap = g.small ? 24 : 62, n = Math.max(2, Math.floor((g.w + gap) / (w + gap))), step = g.w / n, s = "", glow = "", k = 0, total = n * 6;
-    for (var i = 0; i < n; i++) {
-      var c = SKY[i % SKY.length], x0 = i * step + (step - w) / 2, sy = g.small ? 0.72 : 0.68, at = function (q) { return [x0 + q[0] * w / 100, 1 + q[1] * sy]; }, d = "";
-      c.e.forEach(function (e) { d += "M" + at(c.p[e[0]]).map(f) + "L" + at(c.p[e[1]]).map(f); });
-      s += "<path d='" + d + "' fill='none' stroke='#5e93d6' stroke-width='1.2' stroke-linecap='round'/>";
-      c.p.forEach(function (q, j) {
-        var a = at(q), r = q[2] * (g.small ? 0.9 : 1.1);
-        if (j === 1) glow += L.lit(a[0], a[1], r * 4.2, k++, total, spark(a[0], a[1], r * 2.3, "#f6b93b") + "<circle cx='" + f(a[0]) + "' cy='" + f(a[1]) + "' r='" + f(r * 0.5) + "' fill='#fff8e1'/>");
-        else if (j % 3 === 0) glow += L.lit(a[0], a[1], r * 3, k++, total, "<circle cx='" + f(a[0]) + "' cy='" + f(a[1]) + "' r='" + f(r) + "' fill='#ffd86b' stroke='#d9962a' stroke-width='.8'/>");
-        else s += "<circle cx='" + f(a[0]) + "' cy='" + f(a[1]) + "' r='" + f(r) + "' fill='#2f7fe0' stroke='#e8f2ff' stroke-width='.9'/>";
-      });
-    }
-    return "<g class='n'>" + s + "</g>" + glow;
-  }
   // Cây thông ghép từ các nút mạng, khung rộng 100 cao 100, gốc ở đỉnh cây.
   var TREE = [[0, 0], [-15, 24], [14, 25], [-27, 49], [1, 45], [27, 50], [-40, 76], [-13, 73], [15, 74], [41, 77], [0, 100]];
   var LINK = [[0, 1], [0, 2], [1, 2], [1, 3], [1, 4], [2, 4], [2, 5], [3, 4], [4, 5], [3, 6], [3, 7], [4, 7], [4, 8], [5, 8], [5, 9], [6, 7], [7, 8], [8, 9], [7, 10], [8, 10]];
@@ -63,15 +42,36 @@ window.LE_HOI_RIENG = function (L) {
     s += person(236, 304, "#1f5fae", "#d8323c") + person(258, 309, "#c9563f", "#f0c05c") + "<path d='M241 310l15-13' stroke='#1f5fae' stroke-width='4.500' stroke-linecap='round'/>";
     return L.pic("Đài thiên văn trong đêm Giáng sinh, kính nhìn lên chòm sao hình cây thông", s);
   }
-  function node(c, color, i) { // sao bốn cánh, xen cặp nút nối nhau
-    if (i % 3 === 2) { c.lineWidth = 2; c.beginPath(); c.moveTo(-9, 6); c.lineTo(9, -6); c.stroke(); c.beginPath(); c.arc(-9, 6, 5, 0, 6.3); c.fill(); c.beginPath(); c.arc(9, -6, 3.6, 0, 6.3); c.fill(); return; }
-    c.beginPath(); c.moveTo(0, -17); c.quadraticCurveTo(2.6, -2.6, 17, 0); c.quadraticCurveTo(2.6, 2.6, 0, 17); c.quadraticCurveTo(-2.6, 2.6, -17, 0); c.quadraticCurveTo(-2.6, -2.6, 0, -17); c.fill();
+  // Chòm sao hình cây thông ở khoảng trống góc trên phải; các nút lần lượt sáng từ gốc lên ngọn rồi giữ sáng.
+  function constellation() {
+    var X = 80, Y = 24, k = 1.36, lines = "", nodes = "", n = TREE.length, at = function (q) { return [f(X + q[0] * k), f(Y + q[1] * k)]; };
+    var delay = function (i) { return "style='animation-delay:" + ((n - i) * 150) + "ms'"; };
+    LINK.forEach(function (e) { lines += "<path class='noi' " + delay(e[1]) + " d='M" + at(TREE[e[0]]) + "L" + at(TREE[e[1]]) + "'/>"; });
+    TREE.forEach(function (q, i) {
+      if (!i) return;
+      var a = at(q), gold = i % 3 === 0, r = gold ? 4.6 : 3.4;
+      nodes += "<g class='sao' " + delay(i) + ">" + (gold ? "<circle cx='" + a[0] + "' cy='" + a[1] + "' r='10' fill='#ffc94d' opacity='.22'/>" : "") + "<circle cx='" + a[0] + "' cy='" + a[1] + "' r='" + r + "' fill='" + (gold ? "#f6b93b" : "#3f8fe8") + "' stroke='#fff' stroke-width='1'/></g>";
+    });
+    return "<svg viewBox='0 0 160 176'><g fill='none' stroke='#6ea3e2' stroke-width='1.4' stroke-linecap='round'>" + lines + "</g>" + nodes + "<g class='sao' " + delay(0) + "><circle cx='" + X + "' cy='" + Y + "' r='20' fill='#ffc94d' opacity='.18'/>" + spark(X, Y, 17, "#f6b93b") + "<circle cx='" + X + "' cy='" + Y + "' r='3' fill='#fff8e1'/></g></svg>";
   }
+  // Sao băng: đuôi nằm đúng hướng bay, tính theo cỡ màn hình.
+  function meteor(o) {
+    return function (g) {
+      var a = Math.atan2(innerHeight * o.doc, innerWidth + g.w), len = g.w - 14, x = len * Math.cos(a), y = len * Math.sin(a), hx = 8 + x, hy = 8 + y;
+      return "<svg viewBox='0 0 " + g.w + " " + g.h + "'><defs><linearGradient id='bg' gradientUnits='userSpaceOnUse' x1='8' y1='8' x2='" + f(hx) + "' y2='" + f(hy) + "'><stop offset='0' stop-color='#6ea3e2' stop-opacity='0'/><stop offset='.7' stop-color='#6ea3e2' stop-opacity='.55'/><stop offset='1' stop-color='#ffc94d'/></linearGradient></defs><path d='M8 8L" + f(hx) + " " + f(hy) + "' stroke='url(#bg)' stroke-width='2.600' stroke-linecap='round'/>" + spark(hx, hy, 8, "#f6b93b") + "</svg>";
+    };
+  }
+  function bay(w, y, doc, giay, sau) { return { kieu: "bay", w: w, h: Math.round(w * 0.75), wNho: Math.round(w * 0.7), y: y, doc: doc, giay: giay, sau: sau, nhun: 0, svg: meteor({ doc: doc }) }; }
   return {
     noel: {
-      nut: ["Thả sao", "Release stars"],
-      garland: garland, orn: globe, scene: observatory,
-      fall: { draw: node, size: [9, 16], spin: 1 }, colors: ["#5b9be6", "#f0b840", "#8db9ee", "#f3cd73"],
+      nut: ["Thả sao băng", "Send shooting stars"],
+      garland: false, orn: globe, scene: observatory, fall: "none",
+      // Chỗ đặt chòm sao do trang chủ và trang trò chuyện trống dành sẵn (components/holiday-spot.tsx).
+      lop: [
+        { kieu: "gan", vao: "[data-holiday-spot]", w: 160, h: 176, theo: 1, ay: 0, by: 0, svg: constellation },
+        bay(190, 0.1, 0.3, 3.4, 4), bay(120, 0.34, 0.24, 3, 8)
+      ],
+      css: ".sao{animation:sao-sang 1s ease-out backwards}.noi{animation:sao-noi 1s ease-out backwards}@keyframes sao-sang{from{opacity:.3}60%{opacity:1}}@keyframes sao-noi{from{opacity:0}}",
       card: ["#0b2450", "#c9dbf4"], nutMau: ["#ffd86b", "#0b2450"],
       vi: { h: "Giáng sinh an lành", p: "Chúc bạn một mùa lễ ấm áp và một năm mới có thêm nhiều phát hiện hay." },
       en: { h: "Merry Christmas", p: "Wishing you a warm holiday and a new year full of good discoveries." }
