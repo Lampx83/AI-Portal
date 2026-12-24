@@ -66,7 +66,9 @@ export function ToolsSidebar() {
   const categoryLabels = useMemo(() => {
     const out: Record<string, string> = {}
     for (const c of categories) {
-      out[c.slug.toLowerCase()] = c.name
+      const slug = c.slug.toLowerCase()
+      if (slug === DEFAULT_CATEGORY_SLUG && c.name === "General") continue // tên gốc tiếng Anh: dùng nhãn theo ngôn ngữ giao diện
+      out[slug] = c.name
     }
     out[DEFAULT_CATEGORY_SLUG] = out[DEFAULT_CATEGORY_SLUG] ?? t("tools.store.categoryGeneral")
     return out

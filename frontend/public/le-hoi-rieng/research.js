@@ -79,7 +79,7 @@ window.LE_HOI_RIENG = function (L) {
       // Chỗ đặt chòm sao do trang chủ và trang trò chuyện trống dành sẵn (components/holiday-spot.tsx).
       lop: [
         { kieu: "gan", vao: "[data-holiday-spot]", w: 160, h: 176, theo: 1, ay: 0, by: 0, svg: constellation },
-        bay(190, 0.1, 0.3, 3.4, 4), bay(120, 0.34, 0.24, 3, 8)
+        bay(190, 0.08, 0.05, 3.4, 4), bay(120, 0.09, 0.04, 3, 8)
       ],
       css: ".sao{animation:sao-sang 1s ease-out backwards}.noi{animation:sao-noi 1s ease-out backwards}@keyframes sao-sang{from{opacity:.3}60%{opacity:1}}@keyframes sao-noi{from{opacity:0}}",
       card: ["#5f0f1f", "#f6d5d2"], nutMau: ["#ffd86b", "#4a0a16"],
