@@ -360,3 +360,8 @@ body {
 .chat-md th, .chat-md td { border: 1px solid hsl(var(--border)); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
 .chat-md th { background: hsl(var(--muted)); font-weight: 600; }
 .chat-md code:not(pre code) { background: hsl(var(--muted)); border-radius: 4px; padding: 0.1rem 0.3rem; font-size: 0.9em; }
+
+/* iPhone tự phóng to khi chạm ô nhập có chữ dưới 16px. Ứng dụng nhúng có quy tắc tương tự ở backend/src/lib/embed-mobile.ts. */
+@media (max-width: 767px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+}

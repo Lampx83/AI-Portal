@@ -603,6 +603,7 @@ export const zh: Record<string, string> = {
   "chat.errorCannotConnectBackend": "无法连接到后端 {url}，请检查后端是否在运行。",
   "chat.errorCentralLlmConfig": "请在 Admin → Central（主助手）中配置 LLM：选择 OpenAI 或兼容 OpenAI 的提供商，输入模型和 API key。",
   "chat.attachFile": "附加文件",
+  "chat.removeFile": "移除文件",
   "chat.micOff": "关闭麦克风",
   "chat.micOn": "打开麦克风",
   "chat.send": "发送",

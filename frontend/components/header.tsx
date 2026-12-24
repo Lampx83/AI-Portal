@@ -331,7 +331,7 @@ export function Header({ onOpenMenu }: { onOpenMenu?: () => void }) {
                         ) : !branding?.hideLoginButtonOnHeader ? (
                             <Button
                                 size="sm"
-                                className="h-9 px-3 rounded-full bg-brand hover:bg-brand/90 text-white font-medium"
+                                className="h-11 px-2 rounded-full bg-brand hover:bg-brand/90 text-white font-medium sm:h-9 sm:px-3"
                                 onClick={() => router.push("/login")}
                                 title={t("header.login")}
                             >

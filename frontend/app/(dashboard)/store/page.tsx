@@ -39,18 +39,25 @@ function groupToolsByCategory(tools: Assistant[], categoryOrder: string[]): Grou
   return groups
 }
 
-function getCategoryLabel(slug: string, categories: ToolCategory[]): string {
+/** Danh mục mặc định có tên gốc tiếng Anh "General": hiện theo ngôn ngữ giao diện, trừ khi quản trị đã đổi tên. */
+function localizeCategoryName(slug: string, name: string | undefined, generalLabel: string): string {
+  const isDefault = slug.toLowerCase() === DEFAULT_CATEGORY_SLUG
+  if (isDefault && (!name || name === "General")) return generalLabel
+  return name ?? slug
+}
+
+function getCategoryLabel(slug: string, categories: ToolCategory[], generalLabel: string): string {
   const cat = categories.find((c) => c.slug.toLowerCase() === slug.toLowerCase())
-  return cat?.name ?? slug
+  return localizeCategoryName(slug, cat?.name, generalLabel)
 }
 
 /** Map category slug to display label (from API or fallback). */
-function buildCategoryLabels(categories: ToolCategory[]): Record<string, string> {
+function buildCategoryLabels(categories: ToolCategory[], generalLabel: string): Record<string, string> {
   const out: Record<string, string> = {}
   for (const c of categories) {
-    out[c.slug.toLowerCase()] = c.name
+    out[c.slug.toLowerCase()] = localizeCategoryName(c.slug, c.name, generalLabel)
   }
-  out[DEFAULT_CATEGORY_SLUG] = out[DEFAULT_CATEGORY_SLUG] ?? "General"
+  out[DEFAULT_CATEGORY_SLUG] = out[DEFAULT_CATEGORY_SLUG] ?? generalLabel
   return out
 }
 
@@ -449,7 +456,7 @@ export default function ToolsStorePage() {
     () => (categories.length > 0 ? categories.map((c) => c.slug.toLowerCase()) : [DEFAULT_CATEGORY_SLUG]),
     [categories]
   )
-  const categoryLabels = useMemo(() => buildCategoryLabels(categories), [categories])
+  const categoryLabels = useMemo(() => buildCategoryLabels(categories, t("tools.store.categoryGeneral")), [categories, t])
 
   const pinnedSet = useMemo(() => new Set(pinnedTools.map((p) => p.alias.toLowerCase())), [pinnedTools])
   const userPinnedSet = useMemo(() => new Set(userPinnedAliases.map((a) => a.toLowerCase())), [userPinnedAliases])
@@ -816,7 +823,7 @@ export default function ToolsStorePage() {
             {selectedTool && (
               <AppDetailDialog
                 tool={selectedTool}
-                categoryLabel={getCategoryLabel(selectedTool.category_slug ?? DEFAULT_CATEGORY_SLUG, categories)}
+                categoryLabel={getCategoryLabel(selectedTool.category_slug ?? DEFAULT_CATEGORY_SLUG, categories, t("tools.store.categoryGeneral"))}
                 onOpen={() => handleOpenTool(selectedTool.alias)}
                 onClose={() => setSelectedTool(null)}
                 t={t}
