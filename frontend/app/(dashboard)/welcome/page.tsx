@@ -261,7 +261,7 @@ export default function WelcomePage() {
         )}
 
         <div className="flex flex-col items-center gap-3">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-center items-center gap-3">
             {!authUiReady ? (
               <div
                 className="h-11 w-full max-w-xs sm:max-w-none sm:min-w-[200px] rounded-md bg-muted/50 animate-pulse"
@@ -285,13 +285,13 @@ export default function WelcomePage() {
               </p>
             )}
             {authUiReady && !session?.user && guestEnabled && (
-              <Button size="lg" variant="outline" className="w-full max-w-xs sm:max-w-none sm:min-w-[200px]" onClick={handleTryAsGuest}>
+              <Button size="lg" variant="outline" className="w-full max-w-xs sm:w-auto sm:max-w-none sm:min-w-[200px]" onClick={handleTryAsGuest}>
                 <UserRound className="h-4 w-4" />
                 {t("welcome.tryAsGuest")}
               </Button>
             )}
             {!branding.hideUserGuide && (
-            <Button size="lg" variant="outline" className="w-full max-w-xs sm:max-w-none sm:min-w-[200px]" asChild>
+            <Button size="lg" variant="outline" className="w-full max-w-xs sm:w-auto sm:max-w-none sm:min-w-[200px]" asChild>
               <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/huong-dan.html`} target="_blank" rel="noopener noreferrer">
                 <BookOpen className="h-4 w-4" />
                 {t("welcome.guideButton")}
