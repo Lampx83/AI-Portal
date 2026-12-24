@@ -1,5 +1,5 @@
 /*
- * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 4. Một tệp, không phụ thuộc, không gọi mạng ngoài.
+ * Trang trí ngày lễ dùng chung, bản 24/12/2026 lần 5. Một tệp, không phụ thuộc, không gọi mạng ngoài.
  * Sáu dịp: Tết Nguyên đán, 8/3, Quốc khánh 2/9, Trung thu, 20/11, Noel (đến hết 01/01). Tự bật, tự tắt theo giờ Việt Nam.
  * Gắn: <script src="/le-hoi.js" defer></script>. Tuỳ chọn trên thẻ script:
  *   data-events="noel,tet"      chỉ dùng các dịp này (noel, tet, 8-3, 2-9, trung-thu, 20-11)
@@ -69,6 +69,9 @@
     "@keyframes lit{0%{opacity:.25}60%{opacity:1}100%{opacity:.95}}",
     "@keyframes breathe{0%,100%{opacity:.95}50%{opacity:.55}}",
     ".s{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;-webkit-mask-image:linear-gradient(#000 0,#000 40%,transparent 88%);mask-image:linear-gradient(#000 0,#000 40%,transparent 88%)}",
+    ".s.len{-webkit-mask-image:linear-gradient(transparent 20%,#000 70%);mask-image:linear-gradient(transparent 20%,#000 70%)}",
+    ".l{position:fixed;left:0;top:0;padding:0;border:0;background:none;pointer-events:none;opacity:0;transition:opacity 1s}.l.on{opacity:1}.l.tan{opacity:0}.l-bay{opacity:1}.l svg{display:block;width:100%;height:100%;overflow:visible}",
+    "button.l{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}button.l:focus-visible{outline:3px solid #f4c868;outline-offset:2px;border-radius:6px}",
     ".o{position:fixed;bottom:14px;width:46px;height:58px;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 0;-webkit-tap-highlight-color:transparent}",
     ".o{transition:transform .45s cubic-bezier(.3,.9,.3,1)}.o.left.nep{transform:translateX(-68%)}.o.right.nep{transform:translateX(68%)}.o.nep:hover,.o.nep:focus-visible{transform:none;animation:none}",
     ".o.left{left:14px}.o.right{right:14px}",
@@ -93,8 +96,8 @@
     ".w{animation:glow 4s ease-in-out infinite;animation-delay:var(--p)}",
     "@keyframes glow{0%,100%{opacity:1}50%{opacity:.62}}",
     "@media (max-width:640px){.o{width:38px;height:48px;bottom:10px}.o.left{left:10px}.o.right{right:10px}}",
-    "@media (prefers-reduced-motion:reduce){.on .b{animation:none;opacity:.95}.w,.v,.c,.o:hover{animation:none}}",
-    "@media print{.g,.s,.o,.v{display:none}}"
+    "@media (prefers-reduced-motion:reduce){.on .b{animation:none;opacity:.95}.w,.v,.c,.o:hover,.l *{animation:none!important}}",
+    "@media print{.g,.s,.o,.v,.l{display:none}}"
   ].join("\n");
 
   /* ---------- Hình vẽ dùng chung ---------- */
@@ -250,7 +253,7 @@
     var c = window.LE_HOI_RIENG; if (!c) return;
     try {
       if (typeof c === "function") c = c(L);
-      EVENTS.forEach(function (e) { [c.chung, c[e.id]].forEach(function (o) { for (var k in o || {}) if (k !== "id" && k !== "when") e[k] = o[k]; }); });
+      EVENTS.forEach(function (e) { [c.chung, c[e.id]].forEach(function (o) { for (var k in o || {}) if (k !== "id" && k !== "when") { if (k === "orn") e.orn0 = e.orn; e[k] = o[k]; } }); });
     } catch (x) { if (window.console) console.warn("le-hoi: bộ hình riêng bị lỗi", x); }
   }
   function txt(en) { var t = en ? ev.en : ev.vi; t = typeof t === "function" ? t(today()) : t; return { h: t.h, p: t.p }; }
@@ -320,8 +323,67 @@
   }
   function f(v) { return Math.round(v * 10) / 10; }
 
+  /* ---------- Lớp trang trí riêng: chân trang, góc, gắn vào phần tử, bay ngang, mép bên ---------- */
+  var lops = [];
+  function buildLops() {
+    lops = [];
+    (ev.lop || []).forEach(function (o) {
+      var small = innerWidth < 640; if (small && o.dienThoai === false) return;
+      var n = el(o.mo ? "button" : "div", { "class": "l l-" + o.kieu + (o.lop ? " " + o.lop : "") }, null);
+      if (o.mo) { n.type = "button"; n.title = "Mở thiệp: " + txt(0).h; n.setAttribute("aria-label", n.title); n.onclick = openCard; } else n.setAttribute("aria-hidden", "true");
+      root.insertBefore(n, orn || null);
+      lops.push({ o: o, n: n, key: "" });
+      if (o.kieu === "bay") bay(lops[lops.length - 1], o.sau === undefined ? 1200 : o.sau * 1000);
+    });
+    placeLops();
+  }
+  function vuong(m) { return !!m && m !== host && !!m.closest("a,button,input,textarea,select,img,p,h1,h2,h3,h4,li,td,label,aside,nav,[role=button]"); }
+  function draw(q, w, h) { var k = w + "x" + h; if (q.key === k) return; q.key = k; q.n.style.width = w + "px"; q.n.style.height = h + "px"; q.n.innerHTML = q.o.svg({ w: w, h: h, small: innerWidth < 640, rand: rng(q.o.hat || 2412) }, L); }
+  function bay(q, sau) { // bay ngang màn hình một lượt
+    var o = q.o, small = innerWidth < 640, w = small ? o.wNho || o.w * 0.7 : o.w, h = w * o.h / o.w; draw(q, Math.round(w), Math.round(h)); q.n.style.visibility = "hidden";
+    if (reduce || !q.n.animate) return;
+    var tr = o.chieu === "trai", y = innerHeight * (o.y === undefined ? 0.2 : o.y), dy = innerHeight * (o.doc || 0), W = innerWidth, a = tr ? W + 20 : -w - 20, b = tr ? -w - 20 : W + 20, fr = [];
+    for (var i = 0; i <= 24; i++) { var t = i / 24; fr.push({ transform: "translate(" + f(a + (b - a) * t) + "px," + f(y + dy * t + Math.sin(t * 6.283 * (o.song || 1)) * (o.nhun === undefined ? 14 : o.nhun)) + "px)" }); }
+    setTimeout(function () { if (!q.n.isConnected) return; q.n.style.visibility = ""; q.n.animate(fr, { duration: (o.giay || 12) * 1000 * (small ? 0.7 : 1), easing: "linear" }).onfinish = function () { q.n.style.visibility = "hidden"; }; }, sau);
+  }
+  function placeLops() {
+    if (!host || !lops.length) return;
+    var W = document.documentElement.clientWidth, H = innerHeight, small = W < 640, doc = document.documentElement.scrollHeight, shell = doc <= H + 2, old = Date.now() - born, moOK = false;
+    if (!headerEl || !headerEl.isConnected || !headerEl.offsetHeight) headerEl = findHeader();
+    lops.forEach(function (q) {
+      var o = q.o, n = q.n, x = 0, y = 0, show = true, w = small ? o.wNho || Math.round(o.w * 0.62) : o.w, h = Math.round(w * o.h / o.w);
+      if (o.kieu === "bay") return;
+      if (o.kieu === "chan") { // cảnh chạy hết bề ngang, đứng trên footer hoặc ở cuối trang; vướng chữ hay nút thì ẩn
+        w = W; h = small ? o.hNho || Math.round(o.h * 0.6) : o.h; var ft = document.querySelector(o.tren || "footer"), fr = ft && ft.getBoundingClientRect(); y = (fr && fr.height && fr.width > W * 0.6 ? fr.top : Math.max(H, doc - scrollY)) - h; show = y < H && y > -h;
+        if (show) for (var z = 1; z < 10 && show; z++) for (var u = 0; u < 2 && show; u++) { var py = y + h * (u ? 0.85 : 0.3); if (py > 0 && py < H && vuong(document.elementFromPoint(W * z / 10, py))) show = false; }
+      } else if (o.kieu === "goc") {
+        var v = o.vi || "tren-phai", hb = headerEl ? headerEl.getBoundingClientRect().bottom : 0;
+        x = /trai/.test(v) ? 0 : W - w; x += (o.dx || 0) * (/trai/.test(v) ? 1 : -1);
+        if (/tren/.test(v)) { y = (o.dinh ? 0 : Math.max(0, hb)) + (o.dy || 0) - (hb > 0 && !o.dinh && getComputedStyle(headerEl).position !== "static" ? Math.min(scrollY, H) : o.dinh ? scrollY : 0); show = y > -h; }
+        else { y = H - h - (o.dy || 0); if (!o.mo && (old > (o.giu || 14) * 1000)) n.classList.add("tan"); }
+      } else if (o.kieu === "gan") { // gắn vào một phần tử của trang, ví dụ đội mũ cho logo
+        var t = null; try { t = [].slice.call(document.querySelectorAll(o.vao)).filter(function (e) { var b = e.getBoundingClientRect(); return b.width > 8 && b.height > 8; })[0]; } catch (e) {}
+        if (!t) show = false; else {
+          var b = t.getBoundingClientRect(); if (o.theo) { w = Math.round(b.width * o.theo); h = Math.round(w * o.h / o.w); }
+          x = b.left + b.width * (o.ax === undefined ? 0.5 : o.ax) - w * (o.bx === undefined ? 0.5 : o.bx) + (o.dx || 0); y = b.top + b.height * (o.ay || 0) - h * (o.by === undefined ? 1 : o.by) + (o.dy || 0);
+          show = b.bottom > 0 && b.top < H && getComputedStyle(t).visibility !== "hidden"; if (show) { var c = document.elementFromPoint(Math.min(W - 1, Math.max(0, b.left + b.width / 2)), Math.min(H - 1, Math.max(0, b.top + b.height / 2))); show = !!c && (c === host || t.contains(c) || c.contains(t)); }
+        }
+      } else if (o.kieu === "mep") { // dải dọc mép màn hình, chỉ khi còn lề trống
+        h = H; w = o.w; x = o.ben === "phai" ? W - w : 0; show = W >= (o.tu || 1360);
+        if (show) for (var i = 1; i < 6 && show; i++) { var m = document.elementFromPoint(x + w / 2, H * i / 6); if (vuong(m)) show = false; }
+      }
+      if (show) { draw(q, Math.round(w), Math.round(h)); n.style.transform = "translate(" + f(x) + "px," + f(y) + "px)"; }
+      n.style.display = show ? "" : "none"; if (show && !n.classList.contains("on")) setTimeout(function () { n.classList.add("on"); }, 60);
+      if (o.mo && show) moOK = true;
+    });
+    // Có vật mở thiệp riêng thì ẩn vật treo ở góc; vật đó khuất thì hiện lại để luôn tắt được trang trí.
+    if (orn && ev.orn === false) orn.style.visibility = moOK ? "hidden" : "";
+  }
+
   function placeGarland() {
     if (!host) return;
+    placeLops();
+    if (ev.garland === false) return;
     if (!headerEl || !headerEl.isConnected || !headerEl.offsetHeight) headerEl = findHeader();
     var r = headerEl ? headerEl.getBoundingClientRect() : { left: 0, bottom: 0, width: document.documentElement.clientWidth };
     var w = Math.round(r.width), key = String(w);
@@ -371,6 +433,7 @@
     return c;
   }
   function Snow(cv, o) {
+    var len = o.shape && o.shape.len ? -1 : 1;
     var ctx = cv.getContext("2d"), W, H, flakes = [], raf = 0, last = 0, t = 0, until = 0, wind = 0;
     var shapes = o.shape && (o.colors || ["#ffd15c"]).map(function (c, i) { return shape(o.shape, c, i); });
     var dots = [2, 3.4, 5.6].map(function (s) { return sprite(s, o.light); }), crys = sprite(8, o.light, true);
@@ -392,8 +455,8 @@
       wind = Math.sin(t * 0.21) * 13 + Math.sin(t * 0.083) * 9;
       ctx.clearRect(0, 0, W, H);
       flakes = flakes.filter(function (q) {
-        q.y += q.v * dt; q.x += wind * q.k * dt;
-        if (q.y > H + 20) { if (stop) return false; var nw = make(-20); for (var k in nw) q[k] = nw[k]; }
+        q.y += q.v * dt * len; q.x += wind * q.k * dt;
+        if (len > 0 ? q.y > H + 20 : q.y < -20) { if (stop) return false; var nw = make(len > 0 ? -20 : H + 20); for (var k in nw) q[k] = nw[k]; }
         var x = q.x + Math.sin(t * 0.7 + q.ph) * q.sw;
         ctx.globalAlpha = q.a;
         if (q.rot) { ctx.save(); ctx.translate(x, q.y); ctx.rotate(q.ph + t * q.rot); if (q.flip) ctx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(t * 1.3 + q.ph))); ctx.drawImage(q.img, -q.s / 2, -q.s / 2, q.s, q.s); ctx.restore(); }
@@ -405,7 +468,7 @@
     this.start = function (ms) {
       if (reduce) return;
       size(); until = ms ? performance.now() + ms : 0; last = 0;
-      while (flakes.length < o.count()) flakes.push(make(o.fill ? Math.random() * H : Math.random() * H * 0.8 - H * 0.45));
+      while (flakes.length < o.count()) flakes.push(make(o.fill ? Math.random() * H : len > 0 ? Math.random() * H * 0.8 - H * 0.45 : H * 0.65 + Math.random() * H * 0.8));
       if (!raf) raf = requestAnimationFrame(frame);
     };
     this.size = size;
@@ -501,7 +564,7 @@
     var cv = q("canvas"), pic = q("svg"), fall = makeFall(cv, { light: false, crystals: false, fill: true, count: function () { return 46; }, w: function () { return pic.clientWidth || 380; }, h: function () { return pic.clientHeight || 360; } });
     cv.style.height = (pic.getBoundingClientRect().height || 360) + "px";
     fall.start(0);
-    if (T.a) q(".p").onclick = function () { closeCard(); snow.start(innerWidth < 640 ? 20000 : 45000); };
+    if (T.a) q(".p").onclick = function () { closeCard(); snow.start(innerWidth < 640 ? 20000 : 45000); lops.forEach(function (q) { if (q.o.kieu === "bay") bay(q, 300); }); };
     q(".q").onclick = function () { store.set(OFF_KEY, seasonId()); closeCard(); unmount(); };
     q(".x").onclick = closeCard;
     card.onclick = function (e) { if (e.target === card) closeCard(); };
@@ -569,7 +632,7 @@
   /* ---------- Gắn và gỡ ---------- */
   var ticking = false;
   function onMove() { if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; if (host) placeGarland(); }); } }
-  function onResize() { if (!host) return; if (snow) snow.size(); if (orn) { orn.style.display = orn.style.bottom = ""; orn.className = "o " + (opt.corner === "right" ? "right" : "left"); } onMove(); }
+  function onResize() { if (!host) return; if (snow) snow.size(); lops.forEach(function (q) { if (q.o.kieu !== "bay") q.key = ""; }); if (orn) { orn.style.display = orn.style.bottom = ""; orn.className = "o " + (opt.corner === "right" ? "right" : "left"); } onMove(); }
 
   function mount() {
     if (host) return;
@@ -578,20 +641,20 @@
     root = host.attachShadow({ mode: "open" });
     // adoptedStyleSheets không bị CSP style-src chặn.
     try { var sh = new CSSStyleSheet(); sh.replaceSync(CSS + (ev.css || "")); root.adoptedStyleSheets = [sh]; } catch (e) { el("style", {}, root).textContent = CSS + (ev.css || ""); }
-    snowCv = el("canvas", { "class": "s", "aria-hidden": "true" }, root);
+    snowCv = el("canvas", { "class": ev.fall && ev.fall.len ? "s len" : "s", "aria-hidden": "true" }, root);
     if (opt.corner !== "none") {
       orn = el("button", { "class": "o " + (opt.corner === "right" ? "right" : "left"), type: "button" }, root);
-      orn.innerHTML = ev.orn(L);
+      orn.innerHTML = (ev.orn || ev.orn0 || bauble)(L);
       var en = /^en/i.test(document.documentElement.lang || ""), name = (en ? "Open card: " + txt(1).h : "Mở thiệp: " + txt(0).h);
       orn.setAttribute("aria-label", name); orn.title = name;
       orn.onclick = openCard; born = Date.now();
     }
     document.body.appendChild(host);
-    lastKey = ""; headerEl = null; placeGarland();
+    lastKey = ""; headerEl = null; if (!born) born = Date.now(); buildLops(); placeGarland();
     snow = makeFall(snowCv, { light: lightPage(), crystals: true, count: function () { return innerWidth < 640 ? 20 : Math.min(58, Math.round(innerWidth / 25)); } });
     snow.start(innerWidth < 640 ? 9000 : 22000);
   }
-  function unmount() { if (!host) return; closeCard(); if (snow) snow.stop(); host.remove(); host = root = garland = orn = snow = null; }
+  function unmount() { if (!host) return; closeCard(); if (snow) snow.stop(); host.remove(); host = root = garland = orn = snow = null; lops = []; born = 0; }
   function sync() {
     var now = pick(); if (now !== ev) { unmount(); ev = now; }
     if (!ev) return;
