@@ -144,29 +144,36 @@ window.LE_HOI_RIENG = function (L) {
     return l.concat(rong ? [ke(THE, 0, 1, 0, false), meo(THE, 0.885, 0, 1)] : [ke(CHAO, 1, 0, 36, true), meo(CHAO, 0.79, 1, 24 + Math.round(innerWidth * 0.1))]);
   }
 
-  function dip(o, vi, en) {
-    return { garland: false, fall: "none", lop: bay(o), orn: false, scene: room(o), card: o.the, nutMau: ["#ffd66b", "#22324f"], vi: vi, en: en };
+  // Logo lớn ở trang chào và trang đăng nhập cũng đội mũ như logo trên thanh đầu trang (khóa "logo").
+  var LOGO = CHAO + " .mb-8 img, img[width='64'][height='64']";
+  function doi(id) { return L.mu ? [{ kieu: "gan", vao: LOGO, theo: 0.62, w: 64, h: 52, ax: 0.36, ay: 0.02, bx: 0.5, by: 0.62, svg: function () { return L.mu(id); } }] : []; }
+  // Áo đỏ gạch như bìa vải của sách cũ. Màu báo lỗi và nút xóa đổi sang cam nâu để không lẫn với nút chính.
+  var DO = ":root{--brand:#9c3226!important;--primary:6 61% 38%!important;--destructive:29 100% 27%}.dark{--brand:#8f2f25!important;--primary:10 53% 48%!important}" +
+    ".bg-red-600,.bg-red-700{background-color:#8a4300!important}:root:not(.dark) .text-red-500,:root:not(.dark) .text-red-600{color:#8a4300!important}.dark .text-red-400,.dark .text-red-500{color:#f0a45d!important}";
+  function dip(o, vi, en, id) {
+    return { trang: id === "noel" ? DO : "", tuyet: id === "noel" ? { o: "dau", hat: 23 } : null, garland: false, fall: "none", lop: bay(o).concat(doi(id)), orn: false, scene: room(o), card: o.the, nutMau: ["#ffd66b", "#22324f"], vi: vi, en: en };
   }
   var X = ["#2f66b3", "#c4463f", "#e0a63c", "#6b4a86", "#2f8a7d", "#d9793f"];
   return {
     chung: {
+      logo: { vao: "header img", by: 0.5 },
       orn: function () { return L.orna("<path d='M9 13h25q4 0 4 4v31q0 4-4 4H9z' fill='#c4463f'/><path d='M9 13h5v39H9z' fill='#97302c'/><path d='M12 47h26v1q0 4-4 4H12z' fill='#fdf6e4'/>" + L.star(25, 29, 8, "#ffd66b") + "<path d='M29 13h5v17l-2.500-3-2.500 3z' fill='#2f8a5f'/>"); },
       css: ".duoi{transform-box:fill-box;transform-origin:10% 20%;animation:duoi 6s ease-in-out infinite}@keyframes duoi{0%,62%,100%{transform:rotate(0)}72%{transform:rotate(-13deg)}84%{transform:rotate(7deg)}}" +
         ".tho{transform-box:fill-box;transform-origin:50% 100%;animation:tho 4.2s ease-in-out infinite}@keyframes tho{50%{transform:scaleY(1.035)}}" +
         ".zz{transform-box:fill-box;opacity:0;animation:zz 4.2s ease-in-out infinite}.z2{animation-delay:.9s}@keyframes zz{0%{opacity:0;transform:translate(6px,8px) scale(.7)}35%,60%{opacity:.95}100%{opacity:0;transform:translate(-4px,-8px)}}" +
         ".roi{animation:roi 9s linear infinite}@keyframes roi{from{transform:translateY(-90px)}to{transform:translateY(110px)}}"
     },
-    noel: dip({ vat: tree, sach: X, mu: true, the: ["#22324f", "#d4def0"], troi: ["#0c1c3d", "#40629c"], ngoai: function () { return NHA + tuyet(); }, ta: "Phòng đọc thư viện đêm Giáng sinh, mèo ngủ trên chồng sách" },
-      { h: "Giáng sinh ở phòng đọc", p: "Chúc bạn một mùa lễ ấm áp, có sách hay và một góc ngồi thật yên." }, { h: "Christmas in the reading room", p: "Wishing you a warm holiday, a good book and a quiet corner." }),
+    noel: dip({ vat: tree, sach: X, mu: true, the: ["#6b211b", "#f7ddd0"], troi: ["#0c1c3d", "#40629c"], ngoai: function () { return NHA + tuyet(); }, ta: "Phòng đọc thư viện đêm Giáng sinh, mèo ngủ trên chồng sách" },
+      { h: "Giáng sinh ở phòng đọc", p: "Chúc bạn một mùa lễ ấm áp, có sách hay và một góc ngồi thật yên." }, { h: "Christmas in the reading room", p: "Wishing you a warm holiday, a good book and a quiet corner." }, "noel"),
     tet: dip({ vat: dao, sach: ["#b3262e", "#e0a63c", "#d9793f", "#8f1f2b", "#2f8a5f"], the: ["#6e1a22", "#f6dcc4"], troi: ["#1a1440", "#7a3560"], ngoai: NHA + L.burst(160, 84, 24, "#ffd66b") + L.burst(222, 72, 20, "#ff9aa8") + L.burst(206, 124, 14, "#ffe9b8"), ta: "Phòng đọc thư viện đêm giao thừa, cành đào bên cửa sổ" },
-      { h: "Đầu xuân mở sách", p: "Chúc bạn năm mới bình an, đọc được nhiều điều hay và học thêm nhiều điều mới." }, { h: "Happy Lunar New Year", p: "Wishing you a peaceful year full of good reading." }),
+      { h: "Đầu xuân mở sách", p: "Chúc bạn năm mới bình an, đọc được nhiều điều hay và học thêm nhiều điều mới." }, { h: "Happy Lunar New Year", p: "Wishing you a peaceful year full of good reading." }, "tet"),
     "8-3": dip({ vat: tulip, sach: ["#d9466d", "#f0a3b5", "#6b4a86", "#e0a63c", "#4f86c6"], the: ["#5b2a49", "#f5dbe4"], troi: ["#3a3f7c", "#eba7a5"], ngoai: NHA, ta: "Phòng đọc thư viện, bình hoa tulip trên bàn" },
-      { h: "Mừng ngày 8/3", p: "Chúc các cô, các chị và các bạn nữ một ngày vui, có hoa và có thời gian cho riêng mình." }, { h: "Happy Women's Day", p: "Wishing you flowers, joy and time for yourself." }),
+      { h: "Mừng ngày 8/3", p: "Chúc các cô, các chị và các bạn nữ một ngày vui, có hoa và có thời gian cho riêng mình." }, { h: "Happy Women's Day", p: "Wishing you flowers, joy and time for yourself." }, "8-3"),
     "2-9": dip({ vat: co, sach: ["#c9303a", "#e0a63c", "#8f1f2b", "#d9793f", "#2f66b3"], the: ["#7a1a20", "#fbe0b8"], troi: ["#16244d", "#b4574e"], ngoai: NHA + L.burst(166, 82, 22, "#ffdd3c") + L.burst(222, 100, 17, "#ff8f7a"), ta: "Phòng đọc thư viện ngày Quốc khánh, lá cờ đỏ sao vàng trên bàn" },
-      { h: "Mừng Quốc khánh 2/9", p: "Chúc bạn ngày lễ vui vẻ và một năm học mới nhiều hứng khởi." }, { h: "Happy National Day", p: "Wishing you a joyful holiday and a great new school year." }),
+      { h: "Mừng Quốc khánh 2/9", p: "Chúc bạn ngày lễ vui vẻ và một năm học mới nhiều hứng khởi." }, { h: "Happy National Day", p: "Wishing you a joyful holiday and a great new school year." }, "2-9"),
     "trung-thu": dip({ vat: sao, sach: ["#e0a63c", "#6b4a86", "#d9793f", "#2f66b3", "#c4463f"], the: ["#2b2454", "#e6dcf2"], troi: ["#15123c", "#4b4688"], ngoai: trang(24) + NHA, ta: "Phòng đọc thư viện đêm rằm, đèn ông sao trên bàn" },
-      { h: "Trung thu ở phòng đọc", p: "Chúc bạn một đêm rằm đủ đầy, có trăng sáng và có chuyện hay để kể." }, { h: "Happy Mid-Autumn", p: "Wishing you a bright full moon and good stories to share." }),
+      { h: "Trung thu ở phòng đọc", p: "Chúc bạn một đêm rằm đủ đầy, có trăng sáng và có chuyện hay để kể." }, { h: "Happy Mid-Autumn", p: "Wishing you a bright full moon and good stories to share." }, "trung-thu"),
     "20-11": dip({ vat: hoa, sach: ["#2f66b3", "#e0a63c", "#2f8a5f", "#c4463f", "#6b4a86"], the: ["#27406b", "#dfe8f6"], troi: ["#30386f", "#e3a06c"], ngoai: NHA, ta: "Phòng đọc thư viện, bình hoa tặng thầy cô" },
-      { h: "Tri ân thầy cô", p: "Cảm ơn các thầy cô đã mở ra những trang sách đầu tiên cho bao thế hệ học trò." }, { h: "Thank you, teachers", p: "Thank you for opening the first pages for every generation of students." })
+      { h: "Tri ân thầy cô", p: "Cảm ơn các thầy cô đã mở ra những trang sách đầu tiên cho bao thế hệ học trò." }, { h: "Thank you, teachers", p: "Thank you for opening the first pages for every generation of students." }, "20-11")
   };
 };
