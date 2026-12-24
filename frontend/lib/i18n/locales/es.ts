@@ -603,6 +603,7 @@ export const es: Record<string, string> = {
   "chat.errorCannotConnectBackend": "No se puede conectar al backend en {url}. Compruebe que el backend esté en ejecución.",
   "chat.errorCentralLlmConfig": "Configure el LLM en Admin → Central (Asistente principal): seleccione el proveedor OpenAI o compatible, introduzca el modelo y la API key.",
   "chat.attachFile": "Adjuntar archivo",
+  "chat.removeFile": "Quitar archivo",
   "chat.micOff": "Desactivar micrófono",
   "chat.micOn": "Activar micrófono",
   "chat.send": "Enviar",

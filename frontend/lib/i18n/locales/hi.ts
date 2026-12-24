@@ -603,6 +603,7 @@ export const hi: Record<string, string> = {
   "chat.errorCannotConnectBackend": "{url} पर बैकएंड से कनेक्ट नहीं हो सका। जाँचें कि बैकएंड चल रहा है।",
   "chat.errorCentralLlmConfig": "Admin → Central (मुख्य सहायक) में LLM कॉन्फ़िगर करें: OpenAI या OpenAI-संगत प्रदाता चुनें, मॉडल और API key दर्ज करें।",
   "chat.attachFile": "फ़ाइल संलग्न करें",
+  "chat.removeFile": "फ़ाइल हटाएँ",
   "chat.micOff": "माइक्रोफ़ोन बंद करें",
   "chat.micOn": "माइक्रोफ़ोन चालू करें",
   "chat.send": "भेजें",

@@ -824,6 +824,7 @@ export const en: Record<string, string> = {
   "chat.errorCannotConnectBackend": "Cannot connect to backend at {url}. Check that the backend is running.",
   "chat.errorCentralLlmConfig": "Configure LLM in Admin → Central (Main Assistant): select OpenAI or OpenAI-compatible provider, enter model and API key.",
   "chat.attachFile": "Attach file",
+  "chat.removeFile": "Remove file",
   "chat.micOff": "Turn off microphone",
   "chat.micOn": "Turn on microphone",
   "chat.send": "Send",

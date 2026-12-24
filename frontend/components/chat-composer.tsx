@@ -366,7 +366,8 @@ export default function ChatComposer({
                       return next;
                     });
                   }}
-                  className="h-4 w-4 p-0 hover:bg-red-100 dark:hover:bg-red-900 shrink-0"
+                  className="-my-1.5 -mr-2 h-8 w-8 p-0 hover:bg-red-100 dark:hover:bg-red-900 shrink-0 md:my-0 md:mr-0 md:h-4 md:w-4"
+                  aria-label={t("chat.removeFile")}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -398,7 +399,7 @@ export default function ChatComposer({
                       ? ""
                       : t("chat.placeholderMessage").replace("{name}", assistantName)
                   }
-                  className={`pr-20 text-sm ${
+                  className={`h-11 pr-24 text-base md:h-10 md:pr-20 md:text-sm ${
                     showInterim ? "placeholder-transparent" : ""
                   }`}
                   disabled={isLoading}
@@ -406,7 +407,7 @@ export default function ChatComposer({
                 {showInterim && (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center px-3 pr-20 py-2 text-sm text-gray-400/70 select-none"
+                    className="pointer-events-none absolute inset-0 flex items-center px-3 pr-24 py-2 text-base text-gray-400/70 select-none md:pr-20 md:text-sm"
                   >
                     <span className="invisible whitespace-pre-wrap">
                       {inputValue ? inputValue + " " : ""}
@@ -414,13 +415,13 @@ export default function ChatComposer({
                     <span className="whitespace-pre-wrap">{partialText}</span>
                   </div>
                 )}
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
+                <div className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0 md:right-2 md:gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-8 w-8 p-0"
+                    className="h-11 w-11 p-0 md:h-8 md:w-8"
                     aria-label={t("chat.attachFile")}
                   >
                     <Paperclip className="h-4 w-4" />
@@ -430,7 +431,7 @@ export default function ChatComposer({
                     variant="ghost"
                     size="sm"
                     onClick={toggleListening}
-                    className="h-8 w-8 p-0"
+                    className="h-11 w-11 p-0 md:h-8 md:w-8"
                     aria-label={isListening ? t("chat.micOff") : t("chat.micOn")}
                   >
                     {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -476,7 +477,7 @@ export default function ChatComposer({
                       ? ""
                       : t("chat.placeholderMessage").replace("{name}", assistantName)
                   }
-                  className={`pr-20 text-sm ${
+                  className={`h-11 pr-24 text-base md:h-10 md:pr-20 md:text-sm ${
                     showInterim ? "placeholder-transparent" : ""
                   }`}
                   disabled={isLoading}
@@ -484,7 +485,7 @@ export default function ChatComposer({
                 {showInterim && (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center px-3 pr-20 py-2 text-sm text-gray-400/70 select-none"
+                    className="pointer-events-none absolute inset-0 flex items-center px-3 pr-24 py-2 text-base text-gray-400/70 select-none md:pr-20 md:text-sm"
                   >
                     <span className="invisible whitespace-pre-wrap">
                       {inputValue ? inputValue + " " : ""}
@@ -492,13 +493,13 @@ export default function ChatComposer({
                     <span className="whitespace-pre-wrap">{partialText}</span>
                   </div>
                 )}
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
+                <div className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0 md:right-2 md:gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-9 w-9 p-0 sm:h-8 sm:w-8"
+                    className="h-11 w-11 p-0 md:h-8 md:w-8"
                     aria-label={t("chat.attachFile")}
                   >
                     <Paperclip className="h-4 w-4" />
@@ -509,7 +510,7 @@ export default function ChatComposer({
                       variant="ghost"
                       size="sm"
                       onClick={toggleListening}
-                      className="h-9 w-9 p-0 sm:h-8 sm:w-8"
+                      className="h-11 w-11 p-0 md:h-8 md:w-8"
                       aria-label={isListening ? t("chat.micOff") : t("chat.micOn")}
                     >
                       {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -525,7 +526,7 @@ export default function ChatComposer({
                 <Button
                   type="button"
                   onClick={toggleListening}
-                  className="h-10 w-10 p-0"
+                  className="h-11 w-11 shrink-0 p-0 md:h-10 md:w-10"
                   aria-label={isListening ? t("chat.micOff") : t("chat.micOn")}
                   title={isListening ? t("chat.micOff") : t("chat.micOn")}
                 >
@@ -535,14 +536,14 @@ export default function ChatComposer({
                 <Button
                   type="submit"
                   disabled={!canSubmit}
-                  className="h-10 w-10 p-0"
+                  className="h-11 w-11 shrink-0 p-0 md:h-10 md:w-10"
                   aria-label={t("chat.send")}
                   title={t("chat.send")}
                 >
                   {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
               ) : (
-                <Button type="submit" disabled={!canSubmit} className="h-10 shrink-0 px-3 sm:px-4" aria-label={t("chat.send")} title={t("chat.send")}>
+                <Button type="submit" disabled={!canSubmit} className="h-11 shrink-0 px-3.5 sm:px-4 md:h-10" aria-label={t("chat.send")} title={t("chat.send")}>
                   {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {/* Điện thoại: chỉ hiện biểu tượng để ô nhập đủ rộng */}
                   <span className="hidden sm:inline">{t("chat.send")}</span>

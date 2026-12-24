@@ -824,6 +824,7 @@ export const vi: Record<string, string> = {
   "chat.errorCannotConnectBackend": "Không thể kết nối đến backend tại {url}. Kiểm tra backend có đang chạy không.",
   "chat.errorCentralLlmConfig": "Cấu hình LLM tại Admin → Central (Trợ lý chính): chọn provider OpenAI hoặc OpenAI-compatible, nhập model và API key.",
   "chat.attachFile": "Đính kèm tệp",
+  "chat.removeFile": "Bỏ tệp",
   "chat.micOff": "Tắt micro",
   "chat.micOn": "Bật micro",
   "chat.send": "Gửi",

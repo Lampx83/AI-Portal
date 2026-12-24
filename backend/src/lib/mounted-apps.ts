@@ -16,6 +16,7 @@ import { getToken } from "next-auth/jwt"
 import { parseCookies } from "./parse-cookies"
 import { getToolConfigJsonByAlias, getToolRowByAlias } from "./tools"
 import { enforceSandboxForApp, getRequestSandbox, renderSandboxBootstrap, SANDBOX_HEADER_NAME, type SandboxIdentity } from "./sandbox"
+import { injectMobileFieldStyle } from "./embed-mobile"
 
 import { getDataDir } from "./paths"
 import { notePaperStoreApp } from "./literature/local-store"
@@ -612,7 +613,7 @@ export function createEmbedStaticRouter(): express.Router {
     const sandboxScript = sandbox ? renderSandboxBootstrap(sandbox) : ""
     const inject = `<head>${sandboxScript}${baseTag}${scriptTag}${themeScript}${localeScript}${portalUserScript}`
     const out = html.includes("<head>") ? html.replace("<head>", inject) : inject + html
-    return out
+    return injectMobileFieldStyle(out)
   }
 
   const getEmbedBasePathGlobal = (): string => (getBootstrapEnv("BASE_PATH") || getSetting("PORTAL_PUBLIC_BASE_PATH") || "").replace(/\/+$/, "")
