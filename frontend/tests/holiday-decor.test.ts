@@ -22,10 +22,10 @@ test("bỏ qua trang quản trị, trang nhúng, trang cần tập trung, kể c
 
 test("mọi bộ hình riêng nạp được và khai đúng tên dịp lễ", () => {
   const ids = ["chung", "noel", "tet", "8-3", "2-9", "trung-thu", "20-11"]
-  const draw = new Proxy({ f: (v: number) => Math.round(v * 10) / 10 } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => "") })
+  const draw = new Proxy({ f: (v: number) => Math.round(v * 10) / 10, rng: () => () => 0.5 } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => "") })
   for (const file of fs.readdirSync(path.join(pub, "le-hoi-rieng")).filter((n) => n.endsWith(".js"))) {
     const window: { LE_HOI_RIENG?: (l: unknown) => Record<string, unknown> } = {}
-    vm.runInNewContext(fs.readFileSync(path.join(pub, "le-hoi-rieng", file), "utf8"), { window, Math })
+    vm.runInNewContext(fs.readFileSync(path.join(pub, "le-hoi-rieng", file), "utf8"), { window, Math, document: { querySelector: () => null }, innerWidth: 1440, innerHeight: 900, location: { pathname: "/welcome" } })
     const sets = window.LE_HOI_RIENG?.(draw) ?? {}
     assert.ok(Object.keys(sets).length > 0, file)
     for (const k of Object.keys(sets)) assert.ok(ids.includes(k), `${file}: ${k}`)

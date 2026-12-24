@@ -80,7 +80,7 @@ const nextConfig = {
     const apiPrefixes = [
       'chat', 'orchestrator', 'agents', 'upload', 'central_agent',
       'users', 'admin', 'assistants', 'tools', 'storage',
-      'projects', 'feedback', 'feedback-hub', 'site-strings', 'setup', 'survey', 'track', 'short', 'desktop'
+      'projects', 'feedback', 'feedback-hub', 'site-strings', 'setup', 'survey', 'track', 'short', 'desktop', 'categories'
     ]
     const out = []
     for (const p of apiPrefixes) {

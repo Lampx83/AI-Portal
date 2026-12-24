@@ -373,6 +373,7 @@ export function Sidebar({
                   userToggledRef.current = true
                   setIsCollapsed((v) => !v)
                 }}
+                aria-label={t("common.collapse")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -450,6 +451,7 @@ export function Sidebar({
                 userToggledRef.current = true
                 setIsCollapsed((v) => !v)
               }}
+              aria-label={t("common.expand")}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

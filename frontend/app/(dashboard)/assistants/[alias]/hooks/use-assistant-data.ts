@@ -37,7 +37,8 @@ export function useAssistantData(
   }, [assistant?.alias, dataTypes, initialActiveType]);
 
   useEffect(() => {
-    if (!assistant || !activeType) {
+    // Trợ lý chính không có khung dữ liệu, gọi /data chỉ nhận 404.
+    if (!assistant || !activeType || assistant.alias === "central") {
       setIsLoading(false);
       return;
     }
