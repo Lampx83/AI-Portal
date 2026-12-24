@@ -18,16 +18,11 @@ window.LE_HOI_RIENG = function (L) {
 
   // Máy bay lớn: bay từ trái sang phải, nét đứt phía sau có một vòng nhào lộn.
   function bigPlane() {
-    var p = "M4 118C70 122 96 70 140 76C188 82 190 138 150 136C112 134 122 78 176 68C236 57 300 66 366 36";
-    return "<svg viewBox='0 0 470 150'>" +
+    var p = "M4 70C70 74 96 40 140 44C178 48 180 86 150 86C122 86 128 50 170 42C232 30 300 40 366 30";
+    return "<svg viewBox='0 0 470 96'>" +
       "<path class='vet' d='" + p + "' fill='none' stroke='" + NAVY + "' stroke-opacity='.5' stroke-width='2.400' stroke-dasharray='7 8' stroke-linecap='round'/>" +
-      sparkle(150, 136, 4.5, 0) + sparkle(176, 68, 3.5, 2) + sparkle(96, 92, 3, 4) +
-      plane(366, 18, 1.4, false, true) + "</svg>";
-  }
-  // Máy bay nhỏ bay ngược lại (chỉ trên màn hình rộng).
-  function smallPlane() {
-    return "<svg viewBox='0 0 230 64'><path class='vet' d='M226 44C182 50 150 22 104 26C90 27 76 24 64 20' fill='none' stroke='" + NAVY + "' stroke-opacity='.4' stroke-width='2' stroke-dasharray='6 7' stroke-linecap='round'/>" +
-      plane(64, 8, 0.8, true, false) + "</svg>";
+      sparkle(150, 86, 4.5, 0) + sparkle(170, 42, 3.5, 2) + sparkle(96, 56, 3, 4) +
+      plane(366, 10, 1.4, false, true) + "</svg>";
   }
 
   // Quả châu treo ở góc: nền xanh, máy bay giấy trắng.
@@ -82,8 +77,8 @@ window.LE_HOI_RIENG = function (L) {
 
   var CSS = ".ts-bay .vet{animation:tsv 1.6s linear infinite}@keyframes tsv{to{stroke-dashoffset:-30}}@media (prefers-reduced-motion:reduce){.ts-bay .vet{animation:none}}";
   var LOP = [
-    { kieu: "bay", lop: "ts-bay", w: 470, h: 150, wNho: 270, y: 0.14, doc: 0.1, giay: 15, sau: 1.5, song: 1, nhun: 18, svg: bigPlane },
-    { kieu: "bay", lop: "ts-bay", w: 230, h: 64, y: 0.58, doc: -0.14, giay: 17, sau: 10, chieu: "trai", song: 1.5, nhun: 10, dienThoai: false, svg: smallPlane }
+    // Bay sát dưới thanh đầu trang, vệt gọn, để không lướt qua tiêu đề và thẻ ở giữa trang.
+    { kieu: "bay", lop: "ts-bay", w: 470, h: 96, wNho: 260, y: 0.075, doc: 0.01, giay: 14, sau: 1.5, song: 1, nhun: 6, svg: bigPlane }
   ];
 
   var DO = ":root{--brand:#bb1e2d!important;--primary:354 72% 43%!important;--destructive:29 100% 27%}" +
