@@ -32,7 +32,7 @@ window.LE_HOI_RIENG = function (L) {
 
   // Quả châu treo ở góc: nền xanh, máy bay giấy trắng.
   function orn() {
-    return L.orna("<path d='M19 12h8v6h-8z' fill='#d6a33a'/><circle cx='23' cy='35' r='18' fill='" + NAVY + "'/><path d='M12 28q4-9 13-10' fill='none' stroke='#fff' stroke-opacity='.35' stroke-width='3' stroke-linecap='round'/>" +
+    return L.orna("<path d='M19 12h8v6h-8z' fill='#d6a33a'/><circle cx='23' cy='35' r='18' fill='#c3202f'/><path d='M12 28q4-9 13-10' fill='none' stroke='#fff' stroke-opacity='.35' stroke-width='3' stroke-linecap='round'/>" +
       "<g transform='translate(9.500 29) scale(.42)'><path d='M0 6L64 14L18 18Z' fill='#fff'/><path d='M18 18L64 14L20 25Z' fill='#9db6d9'/><path d='M18 18L64 14L26 34Z' fill='#dbe7f7'/></g>" +
       "<path d='M8 44q8 6 15 6' fill='none' stroke='#fff' stroke-opacity='.6' stroke-width='1.300' stroke-dasharray='2 2.500'/>");
   }
@@ -86,14 +86,24 @@ window.LE_HOI_RIENG = function (L) {
     { kieu: "bay", lop: "ts-bay", w: 230, h: 64, y: 0.58, doc: -0.14, giay: 17, sau: 10, chieu: "trai", song: 1.5, nhun: 10, dienThoai: false, svg: smallPlane }
   ];
 
+  var DO = ":root{--brand:#bb1e2d!important;--primary:354 72% 43%!important;--destructive:29 100% 27%}" +
+    ".dark{--brand:#b8323f!important;--primary:354 57% 46%!important;--destructive:29 100% 30%}" +
+    ".dark .text-brand,.dark .text-primary{color:#f5a3a8}" +
+    // Nút chính đã đỏ nên nút xóa và chữ báo lỗi chuyển sang cam nâu.
+    ".text-red-600{color:#8a4300}.bg-red-600{background-color:#8a4300}.bg-red-600:hover{background-color:#6f3600}.dark .text-red-400,.dark .text-destructive{color:#f0a860}";
+
   return {
     chung: { garland: false, lop: LOP, css: CSS },
     noel: {
       garland: false, lop: LOP, css: CSS,
+      // Áo đỏ thắm trong mùa Noel; tắt trang trí hoặc hết dịp là về màu gốc. --brand và --primary do trang ghi thẳng vào thẻ html nên cần !important.
+      trang: DO,
+      logo: "header img:not([alt=Avatar]),img[width='64'][height='64']",
+      tuyet: { o: "dau", vao: "header.bg-brand", bang: true, h: 20, hNho: 16, hat: 58 },
       orn: orn, scene: gate, fall: "none",
       nut: ["Phóng máy bay giấy", "Launch a paper plane"],
       colors: ["#ffd66b", "#dbe7f7", "#ff8f7a", "#9fe0b8"],
-      card: ["#13306a", "#d5e2f7"], nutMau: ["#ffd66b", "#13306a"],
+      card: ["#7a1420", "#fbdedb"], nutMau: ["#ffd66b", "#5a0e17"],
       vi: { h: "Giáng sinh an lành", p: "Chúc các bạn thí sinh và quý phụ huynh một mùa Giáng sinh ấm áp, ôn tập vững vàng để tự tin bước qua cổng trường đại học mơ ước." },
       en: { h: "Merry Christmas", p: "Wishing every applicant and family a warm Christmas, and steady study on the way to the university of your dreams." }
     }
