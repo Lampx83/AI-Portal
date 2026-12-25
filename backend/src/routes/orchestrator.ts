@@ -686,12 +686,14 @@ function looksEnglish(text: string): boolean {
 /**
  * Công cụ Quy đổi (quy_doi_diem) tính theo quy tắc mùa 2026: ghép HSA/SAT với IELTS thành một điểm. Phương án 2027
  * đã đổi (HSA, SAT, điểm thi THPT là 3 phương thức riêng; IELTS chỉ quy đổi thay môn tiếng Anh ở phương thức THPT
- * hoặc được cộng 0,25/0,5). Gắn lưu ý vào kết quả để mô hình không trình bày điểm 2026 như cách tính năm 2027.
+ * hoặc được cộng 0,25/0,5 ở cả 3 phương thức). Gắn lưu ý vào kết quả để mô hình không trình bày điểm 2026 như cách tính năm 2027.
  */
 const QUY_DOI_SEASON_NOTE =
   "Các điểm quy đổi trên tính theo quy tắc MÙA 2026. Năm 2027 (phương án đã thông qua 30/11/2026): HSA (từ 85), SAT (từ 1.300) và " +
   "điểm thi tốt nghiệp THPT là 3 phương thức RIÊNG, không ghép HSA/SAT với IELTS thành một điểm; IELTS chỉ quy đổi thay môn tiếng Anh " +
-  "ở phương thức THPT (5.5=8,0; 6.0=8,5; 6.5=9,0; 7.0=9,5; từ 7.5=10) hoặc được cộng 0,25 (IELTS 5.5–6.5) / 0,5 (từ 7.0), không vừa quy đổi vừa cộng; " +
+  "ở phương thức THPT (5.5=8,0; 6.0=8,5; 6.5=9,0; 7.0=9,5; từ 7.5=10). ĐIỂM CỘNG chứng chỉ tiếng Anh áp dụng cho CẢ 3 phương thức HSA, SAT và THPT: " +
+  "IELTS 5.5–6.5 cộng 0,25, từ 7.0 cộng 0,5 vào điểm xét tuyển (thang 30), tổng điểm cộng không quá 0,5; ví dụ HSA 100 + IELTS 7.5 thì xét theo phương thức HSA và được cộng 0,5. " +
+  "Riêng phương thức THPT, đã dùng IELTS quy đổi thay môn tiếng Anh thì không được cộng thêm. Không được nói HSA/SAT không có điểm cộng IELTS; " +
   "cách quy đổi điểm HSA/SAT sang thang 30 năm 2027 công bố theo kế hoạch của Bộ GDĐT. Khi thí sinh hỏi cho năm 2027 hoặc không nói năm: " +
   "nêu rõ con số là theo cách tính 2026 để tham khảo và nói ngắn các điểm khác của 2027 ở trên. Điểm quy đổi THPT thuần + ưu tiên vẫn đúng cho 2027."
 
