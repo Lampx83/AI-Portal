@@ -230,9 +230,6 @@ function LoginInner() {
                     <CardTitle className="text-2xl font-bold">{t("login.heading")}</CardTitle>
                     <CardDescription className="text-center">
                         {brandingLoaded ? (branding.systemName || "AI Portal") : "\u00A0"}
-                        <p className="mt-2 text-sm text-orange-600 dark:text-orange-400 font-medium">
-                            {t("login.testBanner")}
-                        </p>
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
