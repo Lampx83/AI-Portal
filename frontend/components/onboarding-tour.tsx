@@ -6,17 +6,33 @@ import { FolderKanban, LayoutGrid, Bot, History, ChevronLeft, ChevronRight } fro
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
+import { useBranding } from "@/contexts/branding-context"
 import { GUEST_USER_ID } from "@/lib/chat"
 
 const STORAGE_PREFIX = "neu-onboarding-v1:"
 const OPEN_EVENT = "open-onboarding"
 
-const STEPS = [
+type Step = { key: string; Icon: typeof Bot }
+
+/** Bản có Dự án (Research): 4 bước như cũ. */
+const STEPS_WITH_PROJECTS: Step[] = [
   { key: "project", Icon: FolderKanban },
   { key: "tools", Icon: LayoutGrid },
   { key: "assistants", Icon: Bot },
   { key: "history", Icon: History },
-] as const
+]
+
+/**
+ * Bản tắt Dự án (vd. Tuyển sinh): bỏ bước Dự án, lời công cụ trung tính (không nói "giai đoạn nghiên cứu"),
+ * và chỉ giữ bước nào mà thanh bên thật sự hiện.
+ */
+function simpleSteps(hideTools: boolean, hideHistory: boolean): Step[] {
+  const s: Step[] = []
+  if (!hideTools) s.push({ key: "toolsSimple", Icon: LayoutGrid })
+  s.push({ key: "assistants", Icon: Bot })
+  if (!hideHistory) s.push({ key: "history", Icon: History })
+  return s
+}
 
 function readFlag(key: string): boolean {
   try {
@@ -38,6 +54,11 @@ function writeFlag(key: string) {
 export function OnboardingTour() {
   const { data: session, status } = useSession()
   const { t } = useLanguage()
+  const { branding, loaded: brandingLoaded } = useBranding()
+  const projectsEnabled = branding.projectsEnabled !== false
+  const STEPS = projectsEnabled
+    ? STEPS_WITH_PROJECTS
+    : simpleSteps(branding.hideToolsOnAdmin === true, branding.hideChatHistoryOnAdmin === true)
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState(0)
 
@@ -46,9 +67,9 @@ export function OnboardingTour() {
   const flagKey = `${STORAGE_PREFIX}${userId ?? ""}`
 
   useEffect(() => {
-    if (!loggedIn) return
+    if (!loggedIn || !brandingLoaded) return
     if (!readFlag(flagKey)) setOpen(true)
-  }, [loggedIn, flagKey])
+  }, [loggedIn, brandingLoaded, flagKey])
 
   useEffect(() => {
     const onOpen = () => {
@@ -64,7 +85,7 @@ export function OnboardingTour() {
     setOpen(false)
   }
 
-  const current = STEPS[step]
+  const current = STEPS[Math.min(step, STEPS.length - 1)]
   const last = step === STEPS.length - 1
 
   return (
@@ -73,7 +94,7 @@ export function OnboardingTour() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <current.Icon className="h-5 w-5 text-primary" />
-            {t(`onboarding.${current.key}.title`)}
+            {t("onboarding.step").replace("{n}", String(STEPS.indexOf(current) + 1))} — {t(`onboarding.${current.key}.title`)}
           </DialogTitle>
           <DialogDescription className="text-sm leading-relaxed pt-1">
             {t(`onboarding.${current.key}.body`)}
@@ -105,10 +126,10 @@ export function OnboardingTour() {
                 size="sm"
                 onClick={() => {
                   close()
-                  window.dispatchEvent(new CustomEvent("open-add-project"))
+                  if (projectsEnabled) window.dispatchEvent(new CustomEvent("open-add-project"))
                 }}
               >
-                {t("onboarding.createProject")}
+                {projectsEnabled ? t("onboarding.createProject") : t("onboarding.start")}
               </Button>
             )}
           </div>
