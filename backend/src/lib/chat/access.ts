@@ -15,7 +15,7 @@ import type { Request, Response } from "express"
 import { query } from "../db"
 import { getSetting } from "../settings"
 import { parseCookies } from "../parse-cookies"
-import { isAlwaysAdmin } from "../admin-utils"
+import { adminRoleOf } from "../admin-role"
 import { UUID_RE, SYSTEM_USER_ID, GUEST_USER_ID } from "./constants"
 import { canReadAsProjectMember } from "./project-read"
 
@@ -31,19 +31,10 @@ export async function getCaller(req: Request): Promise<Caller> {
     const secret = getSetting("NEXTAUTH_SECRET")
     if (!secret) return { id: null, email: null, isAdmin: false }
     const token = (await getToken({ req: { cookies: parseCookies(req.headers.cookie), headers: req.headers } as any, secret })) as
-      | { id?: string; email?: string; is_admin?: boolean }
+      | { id?: string; email?: string }
       | null
     if (!token?.id) return { id: null, email: null, isAdmin: false }
-    let isAdmin = token.is_admin === true || isAlwaysAdmin(token.email)
-    if (!isAdmin) {
-      try {
-        const r = await query<{ role?: string; is_admin?: boolean }>(`SELECT COALESCE(role,'user') AS role, is_admin FROM ai_portal.users WHERE id = $1::uuid LIMIT 1`, [token.id])
-        const row = r.rows[0]
-        isAdmin = !!row && (row.role === "admin" || row.role === "developer" || !!row.is_admin)
-      } catch {
-        /* fail-closed */
-      }
-    }
+    const isAdmin = await adminRoleOf(token).then((r) => r === "admin", () => false)
     return { id: token.id, email: token.email ?? null, isAdmin }
   } catch {
     return { id: null, email: null, isAdmin: false }

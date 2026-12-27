@@ -108,7 +108,7 @@ export function Header({ onOpenMenu }: { onOpenMenu?: () => void }) {
         if (!isNotificationsDialogOpen) refreshUnread()
     }, [isNotificationsDialogOpen, refreshUnread])
 
-    // Admin: only show Admin link when API admin-check returns is_admin: true
+    // Admin: only show Admin link when API admin-check allows entering the admin page (admin or view-only)
     useEffect(() => {
         if (!session?.user) {
             setIsAdminFromApi(null)
@@ -121,7 +121,7 @@ export function Header({ onOpenMenu }: { onOpenMenu?: () => void }) {
             timeoutMs: 8000,
         })
             .then((res) => res.json())
-            .then((data) => setIsAdminFromApi(!!data?.is_admin))
+            .then((data) => setIsAdminFromApi(!!data?.is_admin || !!data?.can_view_admin))
             .catch(() => setIsAdminFromApi(false))
     }, [session?.user])
     // Only show Admin/Dev link when API confirms (avoid normal users seeing link)

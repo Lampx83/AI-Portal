@@ -71,8 +71,10 @@ export async function middleware(req: NextRequest) {
     // OPTIONS (CORS preflight) is handled below and must not be blocked here.
     const isAdminApi = routePath === "/api/admin" || routePath.startsWith("/api/admin/")
     if (isAdminApi && req.method !== "OPTIONS") {
-        const isAdmin = !!token && (token as { is_admin?: boolean }).is_admin === true
-        if (!isAdmin) {
+        const claims = (token ?? {}) as { is_admin?: boolean; admin_view?: boolean }
+        // Người chỉ xem: cho phương thức đọc đi tiếp, backend quyết định đường nào được xem.
+        const canRead = claims.admin_view === true && (req.method === "GET" || req.method === "HEAD")
+        if (claims.is_admin !== true && !canRead) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
     }

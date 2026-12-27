@@ -216,7 +216,7 @@ router.get("/recommend", async (req: Request, res: Response) => {
     if (queries.length === 0) return res.json({ items: [], arm, reason: "no_signal", basedOn: [] })
 
     // Khoá cache theo chính bộ truy vấn: tìm hay sửa dự án làm đổi tín hiệu thì gợi ý đổi theo ngay.
-    const cacheKey = makeCacheKey("recommend", { v: 8, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}:${s.pinned ? 1 : 0}:${s.context ?? ""}`) })
+    const cacheKey = makeCacheKey("recommend", { v: 9, user: user.id, project: projectId ?? null, queries: queries.map((s) => `${s.kind}:${s.ref}:${s.text}:${s.pinned ? 1 : 0}:${s.context ?? ""}`) })
     const hit = await pgCache.get<{ items: Recommended[]; basedOn: Because[] }>(cacheKey)
     if (hit && Array.isArray(hit.items)) {
       const dropped = new Set(exclude.keys)

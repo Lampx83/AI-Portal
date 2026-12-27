@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useSession } from "next-auth/react"
 import { useLanguage } from "@/contexts/language-context"
+import { useAdminReadOnly } from "@/contexts/admin-read-only-context"
 import { getAppSettings } from "@/lib/api/admin"
 import { OverviewTab } from "@/components/admin/OverviewTab"
 import { UsersTab } from "@/components/admin/UsersTab"
@@ -62,7 +63,11 @@ const baseTabs = [
   { value: "settings", labelKey: "admin.tabs.settings", icon: "⚙️" },
 ] as const
 
+/** Tab có khoá, dữ liệu thô hoặc bản sao lưu: người chỉ xem không vào. */
+const ADMIN_ONLY_TABS = new Set<string>(["database", "storage", "plugins", "qdrant", "settings"])
+
 export default function AdminPage() {
+  const readOnly = useAdminReadOnly()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
@@ -86,9 +91,7 @@ export default function AdminPage() {
     return () => window.removeEventListener("plugin-qdrant-updated", onUpdate)
   }, [])
 
-  const tabs = pluginQdrantEnabled
-    ? baseTabs
-    : baseTabs.filter((tab) => tab.value !== "qdrant")
+  const tabs = baseTabs.filter((tab) => (pluginQdrantEnabled || tab.value !== "qdrant") && !(readOnly && ADMIN_ONLY_TABS.has(tab.value)))
 
   const validTabValues = tabs.map((tab) => tab.value)
   const tabFromUrl = searchParams.get("tab")
@@ -200,6 +203,11 @@ export default function AdminPage() {
           id={`admin-tab-panel-${tabsValue}`}
           aria-busy={showPanelLoader}
         >
+          {readOnly && (
+            <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              {t("admin.page.readOnly")}
+            </p>
+          )}
           {showPanelLoader ? (
             <div className="flex flex-col items-center justify-center gap-3 min-h-[280px] text-muted-foreground">
               <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
