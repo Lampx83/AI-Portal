@@ -26,8 +26,10 @@ export interface Signal {
   ref: string
   /** Người dùng ghim: luôn được dùng và được ưu tiên. */
   pinned?: boolean
-  /** Chỉ ở dự án có câu hỏi nghiên cứu: mô tả dự án để loại bài lạc bối cảnh (project-filter.ts). */
+  /** Dự án có câu hỏi nghiên cứu, hoặc câu tìm nằm trong chủ đề dự án đó: mô tả dự án để loại bài lạc bối cảnh (project-filter.ts). */
   context?: string
+  /** Câu tìm ghép hai mục ghim: bài phải nói về cả hai. */
+  parts?: [Signal, Signal]
 }
 
 export interface ProjectSignal {
@@ -59,6 +61,8 @@ export interface Because {
   kind: SignalKind
   ref: string
   label: string
+  /** Mục ghim thứ hai, khi bài nói về cả hai mục. */
+  with?: Because
 }
 
 export type Recommended = RankedPaper & { because: Because; match?: Match }
@@ -73,6 +77,11 @@ const MAX_PER_KIND = 2
 export const MAX_PINNED = 2
 /** Cộng vào trọng số của nguồn ghim, đủ để đứng trên mọi nguồn không ghim. */
 const PIN_BOOST = 1
+/** Số bài tối đa nói về cả hai mục ghim, để còn chỗ cho bài riêng từng mục. */
+const MAX_COMBINED = 6
+const PART_WORDS = 7
+/** Hai câu trùng chữ từ mức này coi là một chủ đề. */
+const SAME_TOPIC = 0.75
 
 const PLACEHOLDERS = new Set(["test", "testing", "thu", "demo", "abc", "abcd", "asdf", "qwerty", "new project", "untitled", "untitled document", "du an moi", "bai viet moi", "bai chua dat ten", "chua dat ten", "khong ten"])
 /** Tên của bài mẫu/khung soạn thảo, không phải chủ đề của người dùng. */
@@ -182,12 +191,28 @@ function overlap(a: string, b: string): number {
   return both / Math.min(x.size, y.size)
 }
 
-export function pickQueries(signals: Signal[], max = 4): Signal[] {
+/**
+ * Chủ đề tiếng Việt chỉ là mảnh của một chủ đề cụ thể hơn: «cá nhân» khi đã có «cá nhân hóa» khớp cả «nhà đầu tư cá nhân».
+ * Tiêu đề bài viết, bài đã lưu dài và chứa đủ thứ nên không xét.
+ */
+function isFragment(s: Signal, signals: Signal[]): boolean {
+  const part = syllables(s.text)
+  if (!isVietnamese(s.text) || part.length > 2) return false
+  return signals.some((x) => {
+    if (x === s || !["project", "search", "interest"].includes(x.kind)) return false
+    const whole = syllables(x.text)
+    return whole.length > part.length && whole.length <= PART_WORDS && ` ${whole.join(" ")} `.includes(` ${part.join(" ")} `)
+  })
+}
+
+/** Ghim hai mục thì còn một câu ghép cả hai (combinePinned), nên bớt một câu để không thêm lượt gọi nguồn ngoài. */
+export function pickQueries(signals: Signal[], max = signals.filter((s) => s.pinned).length >= 2 ? 3 : 4): Signal[] {
   const out: Signal[] = []
   for (const s of signals) {
     if (out.length >= max) break
+    if (!s.pinned && isFragment(s, signals)) continue
     if (!s.pinned && out.filter((x) => x.kind === s.kind).length >= MAX_PER_KIND) continue
-    if (!s.pinned && out.some((x) => overlap(x.text, s.text) >= 0.75)) continue
+    if (!s.pinned && out.some((x) => overlap(x.text, s.text) >= SAME_TOPIC)) continue
     out.push(s)
   }
   // Dự án đang làm luôn có một chỗ: nó nhẹ hơn tìm kiếm và sở thích nên nếu chỉ xét trọng số thì không bao giờ được dùng.
@@ -247,6 +272,75 @@ export function matchesTopic(paper: RankedPaper, query: string): boolean {
   return wanted.filter((t) => have.has(t)).length >= need && sharesVietnamesePhrase(paper, query)
 }
 
+/** Từ chung chung thêm ở phép so chặt: «AI research» không đủ để coi là cùng chủ đề. */
+const BROAD_WORDS = new Set([...GENERIC_WORDS, ...stemmedTokens("research study")])
+/** personalization, personalised, personalize là một. */
+const family = (stem: string) => stem.replace(/i[sz](ation|ed?|er|ing)$/, "iz")
+const coreWords = (text: string) => {
+  const all = [...new Set(stemmedTokens(text).filter((t) => !YEAR.test(t)).map(family))]
+  const core = all.filter((t) => !BROAD_WORDS.has(t))
+  return core.length ? core : all
+}
+
+/** So chặt hơn matchesTopic: chỉ tính từ nói lên chủ đề, bỏ từ chung chung. Dùng khi bài phải thuộc cả hai chủ đề. */
+function matchesCore(paper: RankedPaper, query: string): boolean {
+  if (isVietnamese(query)) return matchesTopic(paper, query)
+  const wanted = coreWords(query)
+  if (!wanted.length) return false
+  const have = new Set(stemmedTokens(`${paper.title} ${paper.abstract ?? ""}`).map(family))
+  const need = wanted.length === 1 ? 1 : Math.max(2, Math.ceil(wanted.length * 0.35))
+  return wanted.filter((t) => have.has(t)).length >= need
+}
+
+export interface QueryResult {
+  signal: Signal
+  translated?: string
+  items: RankedPaper[]
+}
+
+const sameSource = (a: Signal, b: Signal) => a.kind === b.kind && a.ref === b.ref
+
+/** Câu tìm ghép hai mục ghim; null khi không đủ hai mục hoặc hai mục gần như trùng nhau. */
+export function combinePinned(queries: Signal[]): Signal | null {
+  const [a, b] = queries.filter((s) => s.pinned && !s.parts)
+  if (!a || !b || overlap(a.text, b.text) >= SAME_TOPIC) return null
+  const text = [a, b].map((s) => s.text.split(" ").slice(0, PART_WORDS).join(" ")).join(" ")
+  return { kind: a.kind, ref: a.ref, label: a.label, text, weight: a.weight + b.weight, pinned: true, parts: [a, b] }
+}
+
+/** Bài nói về cả hai mục ghim cũng có thể nằm trong kết quả của từng mục: dồn về câu ghép, chỉ giữ bài thật sự khớp cả hai. */
+export function poolCombined<T extends QueryResult>(results: T[]): T[] {
+  return results.map((r) => {
+    if (!r.signal.parts) return r
+    const own = r.signal.parts.map((p) => results.find((x) => !x.signal.parts && sameSource(x.signal, p)))
+    const seen = new Set<string>()
+    const items = [r, ...own].flatMap((x) => x?.items ?? []).filter((p) => {
+      if (seen.has(p.key)) return false
+      seen.add(p.key)
+      return r.signal.parts!.every((part, i) => matchesCore(p, part.text) || (!!own[i]?.translated && matchesCore(p, own[i]!.translated!)))
+    })
+    return { ...r, items }
+  })
+}
+
+/**
+ * Câu tìm ngắn nằm trọn trong chủ đề dự án («personalization» của dự án cá nhân hoá học tập) thì lọc theo bối cảnh dự án,
+ * nếu không sẽ kéo về bài ngành khác (bán lẻ, du lịch).
+ */
+export function adoptProjectContext<T extends QueryResult>(results: T[]): T[] {
+  const project = results.find((r) => r.signal.kind === "project" && r.signal.context && !r.signal.parts)
+  if (!project) return results
+  const topic = new Set(coreWords(`${project.signal.text} ${project.translated ?? ""} ${project.signal.context}`))
+  return results.map((r) => {
+    if (r.signal.context || r.signal.parts) return r
+    const inside = [r.signal.text, r.translated ?? ""].some((t) => {
+      const words = coreWords(t)
+      return words.length > 0 && words.length <= 3 && words.every((w) => topic.has(w)) && sharesVietnamesePhrase({ title: project.signal.context } as RankedPaper, t)
+    })
+    return inside ? { ...r, signal: { ...r.signal, context: project.signal.context } } : r
+  })
+}
+
 export interface Match {
   /** Cụm từ của truy vấn có trong bài, giữ nguyên cách viết; chỉ gộp thành cụm khi bài cũng viết liền như vậy. */
   terms: string[]
@@ -284,7 +378,7 @@ export function explainMatch(paper: RankedPaper, query: string): Match | undefin
 }
 
 export function mergeRecommendations(
-  results: { signal: Signal; translated?: string; items: RankedPaper[] }[],
+  results: QueryResult[],
   exclude: { keys?: string[]; titles?: string[] },
   limit = 10,
   /** Mọi chủ đề đang có của người dùng, kể cả chủ đề không được chọn làm truy vấn. */
@@ -301,22 +395,32 @@ export function mergeRecommendations(
       signal,
       translated,
       items: items
-        .filter((p) => p.nearMeaning || ((matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))) && anchored(p, signal.text)))
+        // Câu ghép đã được lọc ở poolCombined.
+        .filter((p) => signal.parts || p.nearMeaning || ((matchesTopic(p, signal.text) || (!!translated && matchesTopic(p, translated))) && anchored(p, signal.text)))
         // Có thứ tự theo nghĩa (semantic.ts) thì xếp theo đó, không thì theo điểm của máy tìm.
         .sort((a, b) => (b.meaningOrder ?? 0) - (a.meaningOrder ?? 0) || b.score - a.score),
     }))
   const out: Recommended[] = []
-  while (out.length < limit && queues.some((q) => q.items.length)) {
-    // Chủ đề ghim được hai bài mỗi lượt.
-    for (const q of queues.flatMap((x) => (x.signal.pinned ? [x, x] : [x]))) {
-      if (out.length >= limit) break
-      let next = q.items.shift()
-      while (next && (keys.has(next.key) || titles.has(foldText(next.title)))) next = q.items.shift()
-      if (!next) continue
-      keys.add(next.key)
-      titles.add(foldText(next.title))
-      const match = explainMatch(next, q.signal.text) ?? (q.translated ? explainMatch(next, q.translated) : undefined)
-      out.push({ ...next, because: { kind: q.signal.kind, ref: q.signal.ref, label: q.signal.label }, ...(match ? { match } : {}) })
+  // Bài khớp cả hai mục ghim trước, rồi bài của từng mục ghim; nguồn không ghim chỉ lấp chỗ còn trống.
+  const phases = [
+    { queues: queues.filter((q) => q.signal.parts), upTo: Math.min(limit, MAX_COMBINED) },
+    { queues: queues.filter((q) => q.signal.pinned && !q.signal.parts), upTo: limit },
+    { queues: queues.filter((q) => !q.signal.pinned), upTo: limit },
+  ]
+  for (const phase of phases) {
+    while (out.length < phase.upTo && phase.queues.some((q) => q.items.length)) {
+      for (const q of phase.queues) {
+        if (out.length >= phase.upTo) break
+        let next = q.items.shift()
+        while (next && (keys.has(next.key) || titles.has(foldText(next.title)))) next = q.items.shift()
+        if (!next) continue
+        keys.add(next.key)
+        titles.add(foldText(next.title))
+        const match = explainMatch(next, q.signal.text) ?? (q.translated ? explainMatch(next, q.translated) : undefined)
+        const second = q.signal.parts?.[1]
+        const because: Because = { kind: q.signal.kind, ref: q.signal.ref, label: q.signal.label, ...(second ? { with: { kind: second.kind, ref: second.ref, label: second.label } } : {}) }
+        out.push({ ...next, because, ...(match ? { match } : {}) })
+      }
     }
   }
   return out
@@ -375,6 +479,8 @@ export interface SignalRow {
   pinned: boolean
   /** Đang nằm trong số câu được dùng để gợi ý. */
   used: boolean
+  /** Đã ghim nhưng không còn dữ liệu (mức dữ liệu đang tắt, hoặc lượt tìm quá cũ) nên không tạo gợi ý. */
+  inactive?: boolean
 }
 
 /** Bảng «Nguồn gợi ý»: mọi nguồn đang có, kèm nguồn đã tắt để bật lại. */
@@ -393,7 +499,7 @@ export function listSignals(input: RecommendInput, muted: MutedSignal[], pinned:
   for (const p of pinned) {
     if (rows.some((r) => r.id === p.id)) continue
     const at = p.id.indexOf(":")
-    rows.push({ id: p.id, kind: p.id.slice(0, at) as SignalKind, ref: p.id.slice(at + 1), label: p.label, muted: false, pinned: true, used: false })
+    rows.push({ id: p.id, kind: p.id.slice(0, at) as SignalKind, ref: p.id.slice(at + 1), label: p.label, muted: false, pinned: true, used: false, inactive: true })
   }
   return rows
 }

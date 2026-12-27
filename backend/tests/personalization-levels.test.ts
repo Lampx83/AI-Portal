@@ -98,9 +98,10 @@ test("gợi ý chỉ lấy tín hiệu của mức đang bật; bài đã lưu v
   const on = { identity: true, profile: true, behaviour: true, project: true }
   assert.deepEqual(applyLevelsToRecommendInput(input, on), input)
   const noProject = applyLevelsToRecommendInput(input, { ...on, project: false })
-  assert.deepEqual([noProject.projects, noProject.writings, noProject.maps], [[], [], []])
+  assert.deepEqual([noProject.projects, noProject.writings, noProject.maps.length], [[], [], 1])
   const noBehaviour = applyLevelsToRecommendInput(input, { ...on, behaviour: false })
-  assert.deepEqual([noBehaviour.searches, noBehaviour.saved, noBehaviour.works.length], [[], [], 1])
+  // Chủ đề bản đồ trắc lượng do chính câu tìm sinh ra nên thuộc mức hành vi.
+  assert.deepEqual([noBehaviour.searches, noBehaviour.saved, noBehaviour.maps, noBehaviour.works.length], [[], [], [], 1])
   assert.deepEqual(applyLevelsToRecommendInput(input, { ...on, identity: false }).works, [])
 })
 

@@ -30,7 +30,7 @@ test("hai nguồn ghim gần trùng chữ vẫn được dùng cả hai", () => 
   assert.deepEqual(pickQueries(signals).slice(0, 2).map((s) => s.text).sort(), ["green finance", "green finance banks"])
 })
 
-test("chủ đề ghim được hai bài mỗi lượt", () => {
+test("chủ đề ghim được dùng hết trước, chủ đề khác chỉ lấp chỗ trống", () => {
   const paper = (key: string, title: string) => ({ key, title, abstract: "", score: 1 }) as unknown as RankedPaper
   const sig = (text: string, weight: number, pinned?: boolean): Signal => ({ kind: "search", ref: text, text, label: text, weight, ...(pinned ? { pinned } : {}) })
   const out = mergeRecommendations(
@@ -41,7 +41,7 @@ test("chủ đề ghim được hai bài mỗi lượt", () => {
     {},
     4
   )
-  assert.deepEqual(out.map((p) => p.key), ["l1", "l2", "g1", "l3"])
+  assert.deepEqual(out.map((p) => p.key), ["l1", "l2", "l3", "g1"])
 })
 
 test("ghim tối đa hai nguồn, bỏ ghim thì có chỗ", () => {

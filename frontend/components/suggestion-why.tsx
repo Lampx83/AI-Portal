@@ -136,7 +136,7 @@ export function RecommendationWhy({ because, match, actions, onSearch }: { becau
     <div className="space-y-1 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-xs">
       <p>
         <span className="font-semibold">{t("lit.why")}: </span>
-        {put(t(`lit.because.${because.kind}`), "label", short(because.label))}
+        {because.with ? put(put(t("lit.because.both"), "a", short(because.label)), "b", short(because.with.label)) : put(t(`lit.because.${because.kind}`), "label", short(because.label))}
         {match && (
           <span className="text-muted-foreground">
             {" · "}
@@ -144,12 +144,15 @@ export function RecommendationWhy({ because, match, actions, onSearch }: { becau
           </span>
         )}
       </p>
-      <p className="flex flex-wrap gap-x-3 gap-y-1">
-        <SourceLink kind={because.kind} sourceRef={because.ref} label={because.label} onSearch={onSearch} />
-        <button type="button" className={actionClass} disabled={actions.busy === id} onClick={() => void actions.setMuted(id, because.label, true)}>
-          {t("lit.src.mute")}
-        </button>
-      </p>
+      {/* Bài khớp cả hai mục ghim: bỏ ghim ở bảng «Nguồn gợi ý», không tắt lẻ từng mục ở đây. */}
+      {!because.with && (
+        <p className="flex flex-wrap gap-x-3 gap-y-1">
+          <SourceLink kind={because.kind} sourceRef={because.ref} label={because.label} onSearch={onSearch} />
+          <button type="button" className={actionClass} disabled={actions.busy === id} onClick={() => void actions.setMuted(id, because.label, true)}>
+            {t("lit.src.mute")}
+          </button>
+        </p>
+      )}
     </div>
   )
 }
@@ -192,7 +195,7 @@ export function SuggestionSources({ projectId, refreshKey, actions, onSearch }: 
             <span className={s.muted ? "min-w-0 text-muted-foreground line-through" : "min-w-0"}>
               {put(t(`lit.because.${s.kind}`), "label", short(s.label))}
               {(s.muted || s.pinned || s.used) && (
-                <span className="ml-2 inline-block rounded-full border px-1.5 text-[11px] text-muted-foreground">{t(s.muted ? "lit.src.muted" : s.pinned ? "lit.src.pinned" : "lit.src.used")}</span>
+                <span className="ml-2 inline-block rounded-full border px-1.5 text-[11px] text-muted-foreground">{t(s.muted ? "lit.src.muted" : s.inactive ? "lit.src.pinnedInactive" : s.pinned ? "lit.src.pinned" : "lit.src.used")}</span>
               )}
             </span>
             <span className="flex flex-wrap gap-x-3 text-xs">

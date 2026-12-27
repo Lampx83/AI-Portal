@@ -2,8 +2,8 @@
  * Bốn mức dữ liệu cá nhân dùng để cá nhân hoá (hàm THUẦN):
  *   1 identity  — vai trò, đơn vị, ngành học từ tài khoản/nguồn của tổ chức (không gồm mã số, điểm, giấy tờ)
  *   2 profile   — sở thích, định hướng và năng lực nghiên cứu người dùng tự khai
- *   3 behaviour — hành vi sử dụng (tìm, xem, mở, lưu, phản hồi, thời gian đọc, công cụ đã dùng)
- *   4 project   — ngữ cảnh dự án, giai đoạn và hạn
+ *   3 behaviour — hành vi sử dụng (tìm, xem, mở, lưu, phản hồi, thời gian đọc, công cụ đã dùng, chủ đề bản đồ trắc lượng)
+ *   4 project   — ngữ cảnh dự án, giai đoạn và hạn, bài đang viết
  * Mỗi mức tắt riêng được. Mức 3 dùng chung công tắc theo dõi hành vi (tắt là không ghi và không dùng).
  */
 import type { RecommendInput } from "../literature/recommend"
@@ -49,8 +49,8 @@ export function applyLevelsToRecommendInput(input: RecommendInput, s: LevelSwitc
   return {
     ...input,
     ...(s.identity ? {} : { works: [] }),
-    ...(s.behaviour ? {} : { searches: [], saved: [] }),
-    ...(s.project ? {} : { projects: [], writings: [], maps: [] }),
+    ...(s.behaviour ? {} : { searches: [], saved: [], maps: [] }),
+    ...(s.project ? {} : { projects: [], writings: [] }),
   }
 }
 
