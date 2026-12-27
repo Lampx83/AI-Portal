@@ -10,6 +10,7 @@ import GoogleProvider from "next-auth/providers/google"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { query as dbQuery } from "../lib/db"
 import { isAlwaysAdmin } from "../lib/admin-utils"
+import { roleFromRow } from "../lib/admin-role"
 import { getSetting, getBootstrapEnv } from "../lib/settings"
 import { GUEST_USER_ID } from "../lib/chat/constants"
 import { parseCookies } from "../lib/parse-cookies"
@@ -206,9 +207,11 @@ function getNextAuthOptions() {
               [token.id]
             )
             const row = r.rows[0]
-            token.is_admin = !!row && (row.role === "admin" || row.role === "developer" || !!row.is_admin)
+            token.is_admin = roleFromRow(row) === "admin"
+            token.admin_view = roleFromRow(row) === "viewer"
           } catch {
             token.is_admin = false
+            token.admin_view = false
           }
         }
       }
@@ -329,7 +332,7 @@ async function handleNextAuth(req: ExpressRequest, res: ExpressResponse): Promis
   const nextauth = pathAfterAuth ? pathAfterAuth.split("/").filter(Boolean) : []
   const cookies = parseCookies(req.headers.cookie)
 
-  // GET /api/auth/admin-check — return is_admin from session (admin or developer)
+  // GET /api/auth/admin-check — is_admin: quản trị viên; can_view_admin: vào được trang quản trị (kể cả chỉ xem)
   if (req.method === "GET" && nextauth[0] === "admin-check") {
     try {
       const token = await getToken({
@@ -339,26 +342,14 @@ async function handleNextAuth(req: ExpressRequest, res: ExpressResponse): Promis
       const userId = (token as { id?: string })?.id
       const userEmail = (token as { email?: string })?.email as string | undefined
       let is_admin = isAlwaysAdmin(userEmail)
-      let roleFromDb: string | undefined
-      if (!is_admin && userId) {
-        const r = await dbQuery<{ role?: string; is_admin?: boolean }>(
-          `SELECT COALESCE(role, 'user') AS role, is_admin FROM ai_portal.users WHERE id = $1::uuid LIMIT 1`,
-          [userId]
-        )
-        const row = r.rows[0]
-        roleFromDb = row?.role
-        is_admin = !!row && (row.role === "admin" || row.role === "developer" || !!row.is_admin)
+      let role = is_admin ? "admin" : null as ReturnType<typeof roleFromRow>
+      for (const [where, value] of [["id = $1::uuid", userId], ["email = $1", userEmail]] as const) {
+        if (role || !value) continue
+        const r = await dbQuery<{ role?: string; is_admin?: boolean }>(`SELECT COALESCE(role, 'user') AS role, is_admin FROM ai_portal.users WHERE ${where} LIMIT 1`, [value])
+        role = roleFromRow(r.rows[0])
       }
-      if (!is_admin && userEmail) {
-        const r2 = await dbQuery<{ role?: string; is_admin?: boolean }>(
-          `SELECT COALESCE(role, 'user') AS role, is_admin FROM ai_portal.users WHERE email = $1 LIMIT 1`,
-          [userEmail]
-        )
-        const row = r2.rows[0]
-        roleFromDb = row?.role
-        is_admin = !!row && (row.role === "admin" || row.role === "developer" || !!row.is_admin)
-      }
-      res.status(200).json({ is_admin })
+      is_admin = role === "admin"
+      res.status(200).json({ is_admin, can_view_admin: role !== null })
       return
     } catch (err: any) {
       console.error("[auth] admin-check error:", err?.message ?? err)

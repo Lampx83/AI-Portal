@@ -28,7 +28,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { getUsers, getOnlineUsers, patchUser, postUser, deleteUser, type UserRow } from "@/lib/api/admin"
+import { getUsers, getOnlineUsers, patchUser, postUser, deleteUser, type UserRole, type UserRow } from "@/lib/api/admin"
 import { API_CONFIG } from "@/lib/config"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -48,16 +48,16 @@ export function UsersTab() {
   const [modalOpen, setModalOpen] = useState(false)
   const [modalMode, setModalMode] = useState<"add" | "edit">("add")
   const [editingUser, setEditingUser] = useState<UserRow | null>(null)
-  const [form, setForm] = useState({ email: "", display_name: "", full_name: "", password: "", role: "user" as "user" | "admin" | "developer" })
+  const [form, setForm] = useState({ email: "", display_name: "", full_name: "", password: "", role: "user" as UserRole })
   const [saving, setSaving] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<"all" | "online" | "offline">("all")
 
   const [searchText, setSearchText] = useState("")
-  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "developer" | "user">("all")
-  const roleOf = (u: UserRow): "admin" | "developer" | "user" => {
+  const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all")
+  const roleOf = (u: UserRow): UserRole => {
     const r = u.role ?? (u.is_admin ? "admin" : "user")
-    return r === "admin" || r === "developer" ? r : "user"
+    return r === "admin" || r === "developer" || r === "viewer" ? r : "user"
   }
 
   /** Chuẩn hoá để tìm không phân biệt hoa/thường và dấu tiếng Việt. */
@@ -103,13 +103,14 @@ export function UsersTab() {
     load()
   }, [])
 
-  const ROLE_OPTIONS: { value: "user" | "admin" | "developer"; key: string }[] = [
+  const ROLE_OPTIONS: { value: UserRole; key: string }[] = [
     { value: "user", key: "admin.users.roleUser" },
+    { value: "viewer", key: "admin.users.roleViewer" },
     { value: "admin", key: "admin.users.roleAdmin" },
     { value: "developer", key: "admin.users.roleDeveloper" },
   ]
 
-  const onRoleChange = async (userId: string, role: "user" | "admin" | "developer") => {
+  const onRoleChange = async (userId: string, role: UserRole) => {
     const prev = users.find((u) => u.id === userId)?.role ?? "user"
     try {
       await patchUser(userId, { role })
@@ -134,7 +135,7 @@ export function UsersTab() {
   const openEdit = (u: UserRow) => {
     setModalMode("edit")
     setEditingUser(u)
-    const role = (u.role ?? (u.is_admin ? "admin" : "user")) as "user" | "admin" | "developer"
+    const role = (u.role ?? (u.is_admin ? "admin" : "user")) as UserRole
     setForm({ email: u.email, display_name: u.display_name ?? "", full_name: u.full_name ?? "", password: "", role })
     setModalOpen(true)
   }
@@ -169,7 +170,7 @@ export function UsersTab() {
     } else if (editingUser) {
       setSaving(true)
       try {
-        const body: { display_name?: string; full_name?: string; role?: "user" | "admin" | "developer"; password?: string } = {
+        const body: { display_name?: string; full_name?: string; role?: UserRole; password?: string } = {
           display_name: form.display_name.trim() || undefined,
           full_name: form.full_name.trim() || undefined,
           role: form.role,
@@ -256,13 +257,14 @@ export function UsersTab() {
         </div>
         <div className="flex items-center gap-2">
           <Label>{t("admin.users.role")}:</Label>
-          <Select value={roleFilter} onValueChange={(v: "all" | "admin" | "developer" | "user") => setRoleFilter(v)}>
+          <Select value={roleFilter} onValueChange={(v: "all" | UserRole) => setRoleFilter(v)}>
             <SelectTrigger className="w-[190px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("admin.users.statusAll")}</SelectItem>
               <SelectItem value="admin">{t("admin.users.roleAdmin")} ({users.filter((u) => roleOf(u) === "admin").length})</SelectItem>
+              <SelectItem value="viewer">{t("admin.users.roleViewer")} ({users.filter((u) => roleOf(u) === "viewer").length})</SelectItem>
               <SelectItem value="developer">{t("admin.users.roleDeveloper")} ({users.filter((u) => roleOf(u) === "developer").length})</SelectItem>
               <SelectItem value="user">{t("admin.users.roleUser")} ({users.filter((u) => roleOf(u) === "user").length})</SelectItem>
             </SelectContent>
@@ -360,7 +362,7 @@ export function UsersTab() {
                       ) : (
                         <Select
                           value={(u.role ?? (u.is_admin ? "admin" : "user")) as string}
-                          onValueChange={(v) => onRoleChange(u.id, v as "user" | "admin" | "developer")}
+                          onValueChange={(v) => onRoleChange(u.id, v as UserRole)}
                         >
                           <SelectTrigger className="h-8 w-[160px]">
                             <SelectValue />
@@ -456,7 +458,7 @@ export function UsersTab() {
             {modalMode === "edit" && editingUser && editingUser.id !== SYSTEM_USER_ID && (
               <div>
                 <Label>{t("admin.users.role")}</Label>
-                <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as "user" | "admin" | "developer" }))}>
+                <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as UserRole }))}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

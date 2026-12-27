@@ -39,7 +39,7 @@ CREATE TABLE ai_portal.users (
   email_verified_at    TIMESTAMPTZ,
   last_login_at        TIMESTAMPTZ,
   is_admin             BOOLEAN NOT NULL DEFAULT false,
-  role                 TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin', 'developer')),
+  role                 TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'viewer', 'admin', 'developer')),
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   full_name            TEXT,

@@ -993,6 +993,7 @@ export function OverviewTab() {
                           {(() => {
                             const role = u.role ?? (u.is_admin ? "admin" : "user")
                             if (role === "admin") return <span className="inline-block w-2.5 h-2.5 rounded-full bg-sky-600 shrink-0" title={t("admin.overview.roleAdmin")} aria-label={t("admin.overview.roleAdmin")} />
+                            if (role === "viewer") return <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" title={t("admin.users.roleViewer")} aria-label={t("admin.users.roleViewer")} />
                             if (role === "developer") return <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" title={t("admin.overview.roleDeveloper")} aria-label={t("admin.overview.roleDeveloper")} />
                             return <span className="inline-block w-2.5 h-2.5 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" title={t("admin.overview.roleUser")} aria-label={t("admin.overview.roleUser")} />
                           })()}

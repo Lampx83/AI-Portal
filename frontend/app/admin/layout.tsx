@@ -6,6 +6,7 @@ import { useEffect, useState, useRef } from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { AdminReadOnlyContext } from "@/contexts/admin-read-only-context"
 import { useLanguage } from "@/contexts/language-context"
 import { useBranding } from "@/contexts/branding-context"
 import { API_CONFIG } from "@/lib/config"
@@ -18,8 +19,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { branding, loaded: brandingLoaded } = useBranding()
   const [adminCheckDone, setAdminCheckDone] = useState(false)
   const [isAdminFromApi, setIsAdminFromApi] = useState<boolean | null>(null)
+  const [readOnly, setReadOnly] = useState(false)
   const sessionRefetchDone = useRef(false)
-  // Only treat as admin when API admin-check returns is_admin: true (do not trust session so SSO/normal user cannot access admin)
+  // Vào được khi admin-check trả is_admin hoặc can_view_admin (chỉ xem); backend vẫn chặn từng thao tác (do not trust session so SSO/normal user cannot access admin)
   const isAdmin = adminCheckDone && isAdminFromApi === true
 
   const basePath = (typeof process.env.NEXT_PUBLIC_BASE_PATH === "string" ? process.env.NEXT_PUBLIC_BASE_PATH : "") || ""
@@ -51,7 +53,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         clearTimeout(timeoutId)
         const data = res.ok ? await res.json() : { is_admin: false }
         if (cancelled) return
-        const apiSaysAdmin = !!data?.is_admin
+        const apiSaysAdmin = !!data?.is_admin || !!data?.can_view_admin
+        setReadOnly(!data?.is_admin && !!data?.can_view_admin)
         if (apiSaysAdmin) {
           setAdminCheckDone(true)
           setIsAdminFromApi(true)
@@ -121,7 +124,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <main className="w-full p-0">{children}</main>
+      <main className="w-full p-0"><AdminReadOnlyContext.Provider value={readOnly}>{children}</AdminReadOnlyContext.Provider></main>
     </div>
   )
 }

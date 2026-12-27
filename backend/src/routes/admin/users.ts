@@ -112,7 +112,7 @@ router.patch("/:id", adminOnly, async (req: Request, res: Response) => {
     const updates: string[] = ["updated_at = now()"]
     const values: unknown[] = []
     let idx = 1
-    if (role === "user" || role === "admin" || role === "developer") {
+    if (role === "user" || role === "viewer" || role === "admin" || role === "developer") {
       updates.push(`role = $${idx++}`)
       values.push(role)
       updates.push(`is_admin = $${idx++}`)
