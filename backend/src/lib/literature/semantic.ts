@@ -53,7 +53,7 @@ async function rankOne<T extends Result>(r: T, profile: string, byQuestion: bool
     return r
   }
   if (!scores || scores.length !== docs.length || !scores.every(Number.isFinite)) return r
-  const words = items.map((p) => matchesTopic(p, r.signal.text) || (!!r.translated && matchesTopic(p, r.translated)))
+  const words = items.map((p) => !!r.signal.parts || matchesTopic(p, r.signal.text) || (!!r.translated && matchesTopic(p, r.translated)))
   const anchors = scores.filter((_, i) => words[i]).sort((a, b) => a - b)
   const bar = anchors.length >= MIN_ANCHORS ? anchors[Math.floor(NEAR_QUANTILE * (anchors.length - 1))] : Infinity
   const near = scores.map((s, i) => !words[i] && s > bar)

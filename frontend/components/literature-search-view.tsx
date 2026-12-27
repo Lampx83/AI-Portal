@@ -217,7 +217,7 @@ export function LiteratureSearchView({
   }, [])
 
   const signalActions = useSignalActions((id, hidden) => {
-    if (hidden) setRec((r) => r && { ...r, items: r.items.filter((p) => !p.because || `${p.because.kind}:${p.because.ref}` !== id) })
+    if (hidden) setRec((r) => r && { ...r, items: r.items.filter((p) => ![p.because, p.because?.with].some((b) => b && `${b.kind}:${b.ref}` === id)) })
     setRecVersion((v) => v + 1)
   })
 

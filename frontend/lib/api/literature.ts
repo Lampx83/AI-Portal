@@ -111,14 +111,14 @@ export const getStageReading = (projectId: string, stage?: StageId) =>
 
 export type SignalKind = "project" | "writing" | "search" | "saved" | "interest" | "map" | "work"
 /** Nguồn khiến một bài được gợi ý. ref = mã dự án, hoặc câu chữ của nguồn. */
-export type RecBecause = { kind: SignalKind; ref: string; label: string }
+export type RecBecause = { kind: SignalKind; ref: string; label: string; /** Mục ghim thứ hai, khi bài nói về cả hai. */ with?: RecBecause }
 /** Cụm từ của câu truy vấn thấy được trong bài. */
 export type PaperMatch = { terms: string[]; inTitle: boolean }
 export type Recommendation = { items: (LitPaper & { because?: RecBecause; match?: PaperMatch })[]; arm: "control" | "personalized"; basedOn?: RecBecause[]; reason?: string }
 export const getRecommendations = (projectId?: string) => call<Recommendation>(projectId ? `/recommend?projectId=${encodeURIComponent(projectId)}` : "/recommend")
 
 /** Một nguồn đang tạo gợi ý, hoặc đã bị người dùng tắt. used = đang được dùng để tìm bài. */
-export type SignalEntry = { id: string; kind: SignalKind; ref: string; label: string; muted: boolean; pinned: boolean; used: boolean }
+export type SignalEntry = { id: string; kind: SignalKind; ref: string; label: string; muted: boolean; pinned: boolean; used: boolean; /** Đã ghim nhưng không còn dữ liệu nên không tạo gợi ý. */ inactive?: boolean }
 export const getSignals = (projectId?: string) => call<{ signals: SignalEntry[] }>(projectId ? `/signals?projectId=${encodeURIComponent(projectId)}` : "/signals")
 export const setSignalMuted = (body: { id: string; label: string; muted: boolean }) => call<{ muted: unknown }>("/signals", { method: "PUT", body: JSON.stringify(body) })
 export const setSignalPinned = (body: { id: string; label: string; pinned: boolean }) => call<{ pinned: unknown }>("/signals", { method: "PUT", body: JSON.stringify(body) })
