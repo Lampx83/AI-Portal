@@ -88,30 +88,79 @@ function matchRows(rows: Row[], nganh: string[]): Row[] {
   })
 }
 
+/** Tên các chuyên ngành con của một mã (CLC2 → "Kinh tế Đầu tư, Quản trị nhân lực, …"). */
+function subNames(rows: Row[], code: string): string {
+  return rows.filter((r) => r.sub && r.code === code).map((r) => r.name.replace(/^\(\d+\)\s*/, "")).join(", ")
+}
+
+export type CutoffHit = { code: string; cut: number }
+
 /**
  * Ghi chú chèn trước kết quả hàm dự báo. `score` có thì ghi đạt/chưa đạt so với từng mã.
- * Trả "" khi không có dữ liệu hoặc không mã nào khớp.
+ * Trả note "" khi không có dữ liệu hoặc không mã nào khớp; `hits` dùng để soát số sau khi trả lời.
  */
-export function cutoffTableNote(nganh: string[], score?: number | null): string {
-  if (!nganh?.length) return ""
+export function cutoffTable(nganh: string[], score?: number | null): { note: string; hits: CutoffHit[] } {
+  const empty = { note: "", hits: [] as CutoffHit[] }
+  if (!nganh?.length) return empty
   const rows = loadRows()
-  if (!rows.length) return ""
-  const hits = matchRows(rows, nganh)
-    .sort((a, b) => b.cut - a.cut)
-    .slice(0, 14)
-  if (!hits.length) return ""
-  const lines = hits.map((r) => {
+  if (!rows.length) return empty
+  const matched = matchRows(rows, nganh)
+  // Mỗi mã một dòng (chuyên ngành con gộp vào mã chung).
+  const byCode = new Map<string, Row>()
+  for (const r of matched) {
+    const k = r.code || r.name
+    if (!byCode.has(k)) byCode.set(k, r)
+  }
+  const hits = [...byCode.values()].sort((a, b) => b.cut - a.cut).slice(0, 14)
+  if (!hits.length) return empty
+  const cmp = (cut: number) =>
+    score != null ? (score >= cut ? ` → ${fmt(score)} ĐẠT mức này` : ` → ${fmt(score)} CHƯA ĐẠT (thiếu ${fmt(cut - score)})`) : ""
+  const std = hits.filter((r) => /^7\d{6}/.test(r.code) && !r.sub)
+  const others = hits.filter((r) => !std.includes(r))
+  const head = std.map((r) => `- MÃ CHUẨN ${r.code} — ${r.name}: điểm chuẩn năm 2026 = ${fmt(r.cut)}${cmp(r.cut)}`)
+  const rest = others.map((r) => {
     const label = r.sub
-      ? `${r.code} — chuyên ngành ${r.name.replace(/^\(\d+\)\s*/, "")} (điểm chuẩn chung của cả mã ${r.code})`
-      : `${r.code || "(không có mã riêng)"} — ${r.name}`
-    const prev = r.cut25 != null ? `; năm 2025: ${fmt(r.cut25)}` : ""
-    const cmp =
-      score != null ? (score >= r.cut ? ` → ${fmt(score)} ĐẠT mức này` : ` → ${fmt(score)} CHƯA ĐẠT (thiếu ${fmt(r.cut - score)})`) : ""
-    return `- ${label}: điểm chuẩn năm 2026 = ${fmt(r.cut)}${prev}${cmp}`
+      ? `mã ${r.code} (chương trình chung, gồm các chuyên ngành: ${subNames(rows, r.code)})`
+      : `mã ${r.code || "(không có mã riêng)"} — ${r.name}`
+    return `- ${label}: điểm chuẩn năm 2026 = ${fmt(r.cut)}${cmp(r.cut)}`
   })
-  return [
-    "BẢNG ĐIỂM CHUẨN NĂM 2026 (chính thức, Hội đồng tuyển sinh kết luận 08/8/2026) của MỌI mã có tên khớp câu hỏi, lấy thẳng từ dữ liệu Thông tin tuyển sinh:",
-    ...lines,
-    "QUY TẮC: mỗi con số chỉ thuộc đúng mã ghi cạnh nó; mã chuẩn (dạng 7xxxxxx) và mã EP/CLC/TT/POHE là chương trình khác nhau. KHÔNG gán số của mã này cho mã khác, KHÔNG thêm mã hay số ngoài bảng. Nêu mã chuẩn trước; mã tiếng Anh/Tiên tiến cần thêm điều kiện tiếng Anh. Đây là số năm 2026, điểm chuẩn 2027 chưa có.",
+  const note = [
+    "BẢNG ĐIỂM CHUẨN NĂM 2026 (chính thức, Hội đồng tuyển sinh kết luận 08/8/2026), lấy thẳng từ dữ liệu Thông tin tuyển sinh.",
+    ...(head.length ? ["Mã chuẩn của ngành (trả lời câu hỏi chính bằng dòng này):", ...head] : []),
+    ...(rest.length ? ["Chương trình KHÁC có cùng ngành (mã riêng, điểm riêng; KHÔNG phải mã chuẩn ở trên):", ...rest] : []),
+    "QUY TẮC: mỗi con số chỉ thuộc đúng mã ghi cạnh nó. KHÔNG gán số của mã này cho mã khác, KHÔNG thêm mã hay số ngoài bảng. Kết luận đạt/chưa đạt của ngành theo MÃ CHUẨN; chương trình khác chỉ nêu thêm là lựa chọn khác, nói rõ tên mã (mã tiếng Anh, Tiên tiến, CLC cần thêm điều kiện tiếng Anh). Đây là số năm 2026, điểm chuẩn 2027 chưa có.",
   ].join("\n")
+  return { note, hits: hits.map((r) => ({ code: r.code, cut: r.cut })) }
 }
+
+/** Giữ tên cũ cho chỗ gọi khác. */
+export function cutoffTableNote(nganh: string[], score?: number | null): string {
+  return cutoffTable(nganh, score).note
+}
+
+/**
+ * Soát số sau khi trả lời: ngay sau một mã trong bảng mà mô hình ghi số điểm chuẩn của MÃ KHÁC
+ * trong bảng (lỗi ghép nhầm hay gặp), thay bằng đúng số của mã đó. Chỉ sửa khi số sai trùng
+ * đúng số của mã khác, để không đụng các số khác (năm 2025, chênh lệch…).
+ */
+export function fixSwappedCutoffs(answer: string, hits: CutoffHit[]): { text: string; fixed: number } {
+  if (!answer || !hits?.length) return { text: answer, fixed: 0 }
+  const byCode = new Map(hits.filter((h) => h.code).map((h) => [h.code.toUpperCase(), h.cut]))
+  const allCuts = new Set(hits.map((h) => fmt(h.cut)))
+  let fixed = 0
+  const re = /\b(7\d{6}|EP\d{1,2}|EBBA|EPMP|CLC\d|TT\d|POHE\d{1,2})\b([^\n]{0,90}?)(?<![\d,.])(\d{2}[,.]\d{1,2})(?![\d])/gi
+  const text = answer.replace(re, (m, code: string, mid: string, numStr: string) => {
+    const want = byCode.get(code.toUpperCase())
+    if (want == null) return m
+    // Giữa mã và số có một mã khác → số thuộc mã kia, bỏ qua.
+    if (/\b(7\d{6}|EP\d{1,2}|CLC\d|TT\d|POHE\d)\b/i.test(mid)) return m
+    const got = parseFloat(numStr.replace(",", "."))
+    const gotFmt = fmt(got)
+    if (Math.abs(got - want) < 0.005 || !allCuts.has(gotFmt)) return m
+    fixed++
+    const sep = numStr.includes(",") ? "," : "."
+    return `${code}${mid}${want.toFixed(2).replace(".", sep)}`
+  })
+  return { text, fixed }
+}
+

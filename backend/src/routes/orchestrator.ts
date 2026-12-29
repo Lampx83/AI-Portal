@@ -23,7 +23,7 @@ import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
-import { cutoffTableNote } from "../lib/orchestrator/cutoff-table"
+import { cutoffTable, fixSwappedCutoffs, type CutoffHit } from "../lib/orchestrator/cutoff-table"
 
 const router = Router()
 
@@ -1614,7 +1614,13 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   }
   const answerLang: "vi" | "en" = looksEnglish(typeof prompt === "string" ? prompt : "") ? "en" : "vi"
   /** Hoàn thiện câu trả lời: mục «Nguồn» dựng bằng mã + gợi ý Quantis cho tệp lớn. Câu từ chối (lộ prompt) giữ nguyên. */
+  let cutoffHitsForFix: CutoffHit[] = []
   const finalize = (answer: string): { content: string; toolsUsed: string[] } => {
+    if (cutoffHitsForFix.length && answer && answer !== LEAK_REFUSAL) {
+      const f = fixSwappedCutoffs(answer, cutoffHitsForFix)
+      if (f.fixed) console.log(`[orchestrator] fixed ${f.fixed} swapped cutoff number(s)`)
+      answer = f.text
+    }
     const results = collectToolResults()
     const toolsUsed = Array.from(new Set(results.map((r) => r.alias)))
     if (!answer || answer === LEAK_REFUSAL) return { content: answer, toolsUsed }
@@ -1730,8 +1736,9 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       console.log(`[orchestrator] forced quy_doi ${JSON.stringify(quyDoiArgs)}`)
     } else if (forcedArgs && duBaoEntry) {
       const nganhArg = Array.isArray(forcedArgs.nganh) ? (forcedArgs.nganh as string[]) : []
-      const tableNote = cutoffTableNote(nganhArg, typeof forcedArgs.score === "number" ? forcedArgs.score : null)
-      await injectForced(duBaoEntry, duBaoKey, forcedArgs, tableNote || undefined)
+      const table = cutoffTable(nganhArg, typeof forcedArgs.score === "number" ? forcedArgs.score : null)
+      cutoffHitsForFix = table.hits
+      await injectForced(duBaoEntry, duBaoKey, forcedArgs, table.note || undefined)
       console.log(`[orchestrator] forced du_bao ${JSON.stringify(forcedArgs)}`)
     } else if (mbtiType && findEntry("goi_y_nganh_theo_mbti")) {
       const f = findEntry("goi_y_nganh_theo_mbti")!
