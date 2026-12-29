@@ -285,6 +285,21 @@ function extractScoreFromPrompt(prompt: string): number | null {
  */
 const VAGUE_PROGRAM = /^(này|đó|đấy|ấy|nào|gì|em|con|mình)$/iu
 
+/** "ngành đó/này/ấy…": đại từ, không phải tên ngành — phải lấy tên ngành từ lượt hỏi trước. */
+const PRONOUN_NGANH = /^(?:đó|này|kia|ấy|trên|nói trên|vừa rồi|vừa nói)(?:\s|$)/iu
+
+/** Tên ngành nhắc gần nhất trong các lượt hỏi trước của thí sinh (mới nhất trước). */
+function nganhFromHistory(history: HistTurn[]): string[] {
+  if (!Array.isArray(history)) return []
+  for (let i = history.length - 1; i >= 0; i--) {
+    const t = history[i]
+    if (t?.role !== "user") continue
+    const found = extractNganhFromPrompt(String(t.content || "")).filter((x) => !PRONOUN_NGANH.test(x))
+    if (found.length) return found
+  }
+  return []
+}
+
 function programLookupTarget(prompt: string, maXT: string | undefined, nganh: string[], intent: RegExp): string | null {
   if (maXT && /\d/.test(maXT)) return maXT
   const m = prompt.match(intent)
@@ -297,9 +312,9 @@ function programLookupTarget(prompt: string, maXT: string | undefined, nganh: st
       .replace(/(?:\s+(?:thì|sẽ|được|phải|cần|có|là))+\s*$/iu, "")
       .replace(/[\s,.:;!?]+$/u, "")
       .trim()
-    if (/\p{L}{2,}/u.test(before) && before.length <= 80 && !VAGUE_PROGRAM.test(before)) return before
+    if (/\p{L}{2,}/u.test(before) && before.length <= 80 && !VAGUE_PROGRAM.test(before) && !PRONOUN_NGANH.test(before)) return before
   }
-  const n = nganh.find((x) => !/^(những|các|môn|gì|nào)(\s|$)/iu.test(x) && !VAGUE_PROGRAM.test(x))
+  const n = nganh.find((x) => !/^(những|các|môn|gì|nào)(\s|$)/iu.test(x) && !VAGUE_PROGRAM.test(x) && !PRONOUN_NGANH.test(x))
   return n || maXT || null
 }
 
@@ -1605,7 +1620,11 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     // Hỏi "điểm chuẩn / điểm trúng tuyển ngành X" mà KHÔNG có điểm thí sinh →
     // tra ĐIỂM CHUẨN 2026 CHÍNH THỨC của ngành (đã công bố 08/8/2026).
     const CUTOFF_INTENT = /điểm chuẩn|điểm trúng tuyển|điểm đầu vào|dự (?:báo|đoán) điểm|lấy bao nhiêu điểm/iu
-    const nganh = extractNganhFromPrompt(promptText)
+    let nganh = extractNganhFromPrompt(promptText)
+    if (nganh.some((x) => PRONOUN_NGANH.test(x)) || /(?:^|\s)ngành\s+(?:đó|này|kia|ấy)(?=$|[\s?.,!])/iu.test(promptText)) {
+      const prev = nganhFromHistory(contextHistory)
+      nganh = prev.length ? prev : nganh.filter((x) => !PRONOUN_NGANH.test(x))
+    }
     // Mã xét tuyển nhắc trong câu (EP17, CLC1, TT2, POHE3, 7480201…) — dùng cho cả
     // khoảng điểm ("điểm chuẩn EP12") lẫn tra CTĐT ("mã EP17 là ngành gì").
     const maXTearly = promptText.match(/\b(EP\s?\d{1,2}|POHE\s?\d{0,2}|CLC\s?\d|TT\s?\d|\d{7}(?:[A-Z]\d?)?)\b/i)?.[1]?.replace(/\s+/g, "")
