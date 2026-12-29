@@ -321,13 +321,41 @@ function programLookupTarget(prompt: string, maXT: string | undefined, nganh: st
 /** Hỏi học những môn gì → xin thêm danh sách học phần (tra_cuu_chuong_trinh_dao_tao, monHoc=true). */
 const COURSE_LIST_INTENT = /(học (?:những |các )?(?:gì|môn)|môn học|học phần|những môn|môn gì|môn nào)/iu
 
+/**
+ * Câu hỏi tiếng Anh: đổi vài cụm hay gặp sang tiếng Việt CHỈ để nhận ý định và tra cứu
+ * (dữ liệu tuyển sinh viết bằng tiếng Việt). Câu trả lời vẫn theo ngôn ngữ người hỏi.
+ * Đo 29/12: "difference between Marketing and Business Administration" tra không ra
+ * Quản trị kinh doanh nên trợ lý khẳng định sai là NEU không có ngành này.
+ */
+const EN_MAJORS: Array<[RegExp, string]> = [
+  [/\bbusiness administration\b/gi, "Quản trị kinh doanh"],
+  [/\binternational business\b/gi, "Kinh doanh quốc tế"],
+  [/\bfinance(?: and banking)?\b/gi, "Tài chính – Ngân hàng"],
+  [/\baccounting\b/gi, "Kế toán"],
+  [/\bauditing\b/gi, "Kiểm toán"],
+  [/\binformation technology\b/gi, "Công nghệ thông tin"],
+  [/\blogistics(?: and supply chain management)?\b/gi, "Logistics và quản lý chuỗi cung ứng"],
+]
+function enToViForLookup(prompt: string): string {
+  const t = String(prompt || "")
+  if (/[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(t) || !/\b(what|which|how|is|are|does|the|of)\b/i.test(t)) return t
+  // "the Marketing cutoff score" / "cutoff score(s) for/of (the) Accounting" → "điểm chuẩn ngành …"
+  // (tên ngành = chuỗi từ viết hoa liền nhau, đổi trước khi dịch tên ngành sang tiếng Việt)
+  const NAME = "([A-Z][a-z]+(?:\\s+(?:and\\s+)?[A-Z][a-z]+)*)"
+  let out = t
+    .replace(new RegExp(`\\b${NAME}\\s+(?:cut-?off|admission|entry)\\s+scores?\\b`, "g"), "điểm chuẩn ngành $1")
+    .replace(new RegExp(`\\b(?:cut-?off|admission|entry)\\s+scores?\\s+(?:for|of)\\s+(?:the\\s+)?${NAME}`, "g"), "điểm chuẩn ngành $1")
+  for (const [re, vi] of EN_MAJORS) out = out.replace(re, vi)
+  return out
+}
+
 function extractNganhFromPrompt(prompt: string): string[] {
   const text = String(prompt || "").trim()
   if (!text) return []
   // "điểm chuẩn Marketing 2026…" (không có chữ "ngành") cũng nhận tên ngành; từ đứng sau mà là từ nối
   // ("điểm chuẩn là gì", "điểm chuẩn các ngành") thì bị loại ở bộ lọc dưới.
   const TRIGGER = /(?:ngành|chuyên ngành|vào|đỗ|đậu|trúng tuyển vào|xét vào|học|điểm chuẩn|điểm trúng tuyển)\s+([\p{L}][\p{L}0-9 ]*)/giu
-  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|(?:19|20)\d{2}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu)\b.*$/iu
+  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|(?:19|20)\d{2}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu|at neu|at the|in (?:19|20)\d{2})\b.*$/iu
   const out: string[] = []
   let m: RegExpExecArray | null
   while ((m = TRIGGER.exec(text)) !== null) {
@@ -339,7 +367,7 @@ function extractNganhFromPrompt(prompt: string): string[] {
       cand.length >= 2 &&
       !/^(ngành|trường|neu|điểm|em|tôi|mình|này|đó)$/i.test(cand) &&
       !/^(nào|gì|mấy|bao nhiêu|nào đó|đâu|sao)$/i.test(cand) &&
-      !/^(?:là|các|những|mọi|tất cả|thế|như|năm|so|mỗi|trung bình|dự|tăng|giảm|cao|thấp|thường|có|được|và|hay|hoặc|với|cho|của|ở|tại)(?:\s|$)/iu.test(cand)
+      !/^(?:là|các|những|mọi|tất cả|thế|như|năm|so|mỗi|trung bình|dự|tăng|giảm|cao|thấp|thường|có|được|và|hay|hoặc|với|cho|của|ở|tại|khác|nghĩa|ra sao|hiểu|tính|xét|giữa)(?:\s|$)/iu.test(cand)
     ) {
       if (!out.some((x) => x.toLowerCase() === cand.toLowerCase())) out.push(cand)
     }
@@ -1623,7 +1651,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     // Hỏi "điểm chuẩn / điểm trúng tuyển ngành X" mà KHÔNG có điểm thí sinh →
     // tra ĐIỂM CHUẨN 2026 CHÍNH THỨC của ngành (đã công bố 08/8/2026).
     const CUTOFF_INTENT = /điểm chuẩn|điểm trúng tuyển|điểm đầu vào|dự (?:báo|đoán) điểm|lấy bao nhiêu điểm/iu
-    let nganh = extractNganhFromPrompt(promptText)
+    const lookupText = enToViForLookup(promptText)
+    let nganh = extractNganhFromPrompt(lookupText)
     if (nganh.some((x) => PRONOUN_NGANH.test(x)) || /(?:^|\s)ngành\s+(?:đó|này|kia|ấy)(?=$|[\s?.,!])/iu.test(promptText)) {
       const prev = nganhFromHistory(contextHistory)
       nganh = prev.length ? prev : nganh.filter((x) => !PRONOUN_NGANH.test(x))
@@ -1635,7 +1664,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     let forcedArgs: Record<string, unknown> | null = null
     if (effectiveScore != null && !mentionsOtherScale && ADMISSION_INTENT.test(promptText)) {
       forcedArgs = { score: effectiveScore, ...(nganhOrMa.length ? { nganh: nganhOrMa } : {}) }
-    } else if (!mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(promptText)) {
+    } else if (!mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(lookupText)) {
       // Kể cả khi câu có số nhưng không hỏi khả năng đỗ ("điểm chuẩn Marketing 2026 là 25 đúng không?"):
       // trước đây số 25 chặn nhánh này, mô hình không có điểm chuẩn thật để đính chính.
       forcedArgs = { nganh: nganhOrMa } // chỉ tra điểm chuẩn 2026 chính thức của ngành
@@ -1742,7 +1771,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         // (vd Kiểm toán: 73403, EP12, EP21, CLC3) không bị rơi mã. Không rõ / nhắc cả hai năm → không lọc.
         const mentions2027 = /\b2027\b|năm nay|năm tới|sắp tới|mùa tới/i.test(promptText)
         const mentions2026 = /\b2026\b|năm ngoái|năm trước|năm rồi/i.test(promptText)
-        const infoArgs: Record<string, unknown> = { q: promptText, limit: 8 }
+        const infoArgs: Record<string, unknown> = { q: lookupText, limit: 8 }
         if (mentions2027 !== mentions2026) infoArgs.season = mentions2027 ? "2027" : "2026"
         await injectForced(infoEntry, infoKey, infoArgs, note)
         console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}" season=${infoArgs.season ?? "-"}`)
