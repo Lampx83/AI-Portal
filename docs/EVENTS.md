@@ -70,8 +70,8 @@ trang «Quyền riêng tư và dữ liệu» đã ghi các mục này. Không gh
 
 | `type` | Khi nào | Payload |
 |---|---|---|
-| `tool_result_shown` | công cụ trả xong một lượt chạy (lệnh gọi POST tới các đường dẫn hỏi, phân tích, kiểm tra, tạo) | `{ op, ok, status, ms }`, `op` là đường dẫn đã thay mã bằng `:id` |
-| `tool_result_action` | xuất tệp, chép, in | `{ action: export \| copy \| print, format?, via? }` |
+| `tool_result_shown` | công cụ trả xong một lượt chạy (lệnh gọi POST tới các đường dẫn hỏi, phân tích, kiểm tra, tạo) | `{ rid, op, ok, status, ms }`, `rid` là mã ngẫu nhiên của lượt chạy, `op` là đường dẫn đã thay mã bằng `:id` |
+| `tool_result_action` | xuất tệp, chép, in | `{ action: export \| copy \| print, format?, via?, rid? }`, `rid` là lượt chạy thành công gần nhất trước đó |
 | `tool_active` | thời gian thật sự dùng | `{ seconds }`, chỉ tính khi trang đang hiện và có thao tác trong 60 giây gần nhất |
 
 «Chạy lại» và «bỏ kết quả» không ghi riêng mà suy ra khi phân tích: cùng `op` lặp lại, hoặc lượt chạy không có

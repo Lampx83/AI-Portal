@@ -6,7 +6,7 @@ import { Router, Request, Response } from "express"
 import { sanitizeExternalAskBody } from "../lib/chat/access"
 import OpenAI from "openai"
 import { GUARD_SUFFIX, LEAK_REFUSAL, neutralizeInjectedInstructions, sanitizeAnswer } from "../lib/llm-guard"
-import { isResearchTools, refusesAsExtraction, RESEARCH_PROMPT_VERSION, scopeRules } from "../lib/orchestrator/research-answering"
+import { isResearchTools, promptFingerprint, refusesAsExtraction, RESEARCH_PROMPT_VERSION, scopeRules } from "../lib/orchestrator/research-answering"
 import { LiveStreamGate } from "../lib/stream-gate"
 import { query } from "../lib/db"
 import { fetchAllDocuments } from "../lib/document-fetcher"
@@ -1419,7 +1419,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   const centralToolsForLinks = (await getToolsManifestsForCentral().catch(() => []))
     .map((t) => ({ alias: t.alias, name: t.name }))
   const researchRules = !agentProfile && isResearchTools(centralToolsForLinks)
-  const promptVersion = researchRules ? { prompt_version: RESEARCH_PROMPT_VERSION } : {}
+  // Bản không dùng luật nghiên cứu: phiên bản là mã băm của câu lệnh gốc, tự đổi khi câu lệnh đổi.
+  const promptVersion = { prompt_version: researchRules ? RESEARCH_PROMPT_VERSION : promptFingerprint(agentProfile ? "agent" : "central", agentProfile ? agentProfile.systemPrompt : customPrompt.trim() || DEFAULT_CENTRAL_SYSTEM_PROMPT, CENTRAL_STYLE_RULES) }
 
   const latestScore = extractLatestAdmissionScore(clippedHistory)
 
