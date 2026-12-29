@@ -88,6 +88,23 @@ function matchRows(rows: Row[], nganh: string[]): Row[] {
   })
 }
 
+/**
+ * Tên ngành nhắc trong câu khi không có chữ "ngành" ("có nên đăng ký Quản trị kinh doanh không").
+ * Chỉ nhận tên ngành (majorName) có trong dữ liệu, cụm dài nhất; bỏ tên trường "Kinh tế Quốc dân".
+ */
+export function findNganhInText(text: string): string[] {
+  const rows = loadRows()
+  if (!rows.length) return []
+  const q = ` ${normVi(text).replace(/\b(?:truong )?dai hoc kinh te quoc dan\b|\bdhktqd\b/g, " ").replace(/\s+/g, " ")} `
+  const names = new Map<string, string>()
+  for (const r of rows) {
+    const n = normVi(r.major)
+    if (n.length >= 5 && q.includes(` ${n} `) && !names.has(n)) names.set(n, r.major)
+  }
+  const keys = [...names.keys()]
+  return keys.filter((k) => !keys.some((o) => o.length > k.length && ` ${o} `.includes(` ${k} `))).map((k) => names.get(k)!)
+}
+
 /** Tên các chuyên ngành con của một mã (CLC2 → "Kinh tế Đầu tư, Quản trị nhân lực, …"). */
 function subNames(rows: Row[], code: string): string {
   return rows.filter((r) => r.sub && r.code === code).map((r) => r.name.replace(/^\(\d+\)\s*/, "")).join(", ")

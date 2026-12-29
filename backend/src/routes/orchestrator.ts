@@ -23,7 +23,7 @@ import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
-import { cutoffTable, fixSwappedCutoffs, type CutoffHit } from "../lib/orchestrator/cutoff-table"
+import { cutoffTable, findNganhInText, fixSwappedCutoffs, type CutoffHit } from "../lib/orchestrator/cutoff-table"
 
 const router = Router()
 
@@ -1667,6 +1667,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     // Mã xét tuyển nhắc trong câu (EP17, CLC1, TT2, POHE3, 7480201…) — dùng cho cả
     // khoảng điểm ("điểm chuẩn EP12") lẫn tra CTĐT ("mã EP17 là ngành gì").
     const maXTearly = promptText.match(/\b(EP\s?\d{1,2}|POHE\s?\d{0,2}|CLC\s?\d|TT\s?\d|\d{7}(?:[A-Z]\d?)?)\b/i)?.[1]?.replace(/\s+/g, "")
+    if (!nganh.length && !maXTearly && duBaoEntry) nganh = findNganhInText(lookupText)
     const nganhOrMa = nganh.length ? nganh : maXTearly ? [maXTearly] : []
     let forcedArgs: Record<string, unknown> | null = null
     // Có tên ngành → nhớ bảng điểm chuẩn của ngành để soát số sau khi trả lời (cả khi không ép hàm).
