@@ -23,6 +23,7 @@ import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
+import { cutoffTable, findNganhInText, fixSwappedCutoffs, fixLawInference, stripDeanMonth, type CutoffHit } from "../lib/orchestrator/cutoff-table"
 
 const router = Router()
 
@@ -285,6 +286,21 @@ function extractScoreFromPrompt(prompt: string): number | null {
  */
 const VAGUE_PROGRAM = /^(này|đó|đấy|ấy|nào|gì|em|con|mình)$/iu
 
+/** "ngành đó/này/ấy…": đại từ, không phải tên ngành — phải lấy tên ngành từ lượt hỏi trước. */
+const PRONOUN_NGANH = /^(?:đó|này|kia|ấy|trên|nói trên|vừa rồi|vừa nói)(?:\s|$)/iu
+
+/** Tên ngành nhắc gần nhất trong các lượt hỏi trước của thí sinh (mới nhất trước). */
+function nganhFromHistory(history: HistTurn[]): string[] {
+  if (!Array.isArray(history)) return []
+  for (let i = history.length - 1; i >= 0; i--) {
+    const t = history[i]
+    if (t?.role !== "user") continue
+    const found = extractNganhFromPrompt(String(t.content || "")).filter((x) => !PRONOUN_NGANH.test(x))
+    if (found.length) return found
+  }
+  return []
+}
+
 function programLookupTarget(prompt: string, maXT: string | undefined, nganh: string[], intent: RegExp): string | null {
   if (maXT && /\d/.test(maXT)) return maXT
   const m = prompt.match(intent)
@@ -297,20 +313,50 @@ function programLookupTarget(prompt: string, maXT: string | undefined, nganh: st
       .replace(/(?:\s+(?:thì|sẽ|được|phải|cần|có|là))+\s*$/iu, "")
       .replace(/[\s,.:;!?]+$/u, "")
       .trim()
-    if (/\p{L}{2,}/u.test(before) && before.length <= 80 && !VAGUE_PROGRAM.test(before)) return before
+    if (/\p{L}{2,}/u.test(before) && before.length <= 80 && !VAGUE_PROGRAM.test(before) && !PRONOUN_NGANH.test(before)) return before
   }
-  const n = nganh.find((x) => !/^(những|các|môn|gì|nào)(\s|$)/iu.test(x) && !VAGUE_PROGRAM.test(x))
+  const n = nganh.find((x) => !/^(những|các|môn|gì|nào)(\s|$)/iu.test(x) && !VAGUE_PROGRAM.test(x) && !PRONOUN_NGANH.test(x))
   return n || maXT || null
 }
 
 /** Hỏi học những môn gì → xin thêm danh sách học phần (tra_cuu_chuong_trinh_dao_tao, monHoc=true). */
 const COURSE_LIST_INTENT = /(học (?:những |các )?(?:gì|môn)|môn học|học phần|những môn|môn gì|môn nào)/iu
 
+/**
+ * Câu hỏi tiếng Anh: đổi vài cụm hay gặp sang tiếng Việt CHỈ để nhận ý định và tra cứu
+ * (dữ liệu tuyển sinh viết bằng tiếng Việt). Câu trả lời vẫn theo ngôn ngữ người hỏi.
+ * Đo 29/12: "difference between Marketing and Business Administration" tra không ra
+ * Quản trị kinh doanh nên trợ lý khẳng định sai là NEU không có ngành này.
+ */
+const EN_MAJORS: Array<[RegExp, string]> = [
+  [/\bbusiness administration\b/gi, "Quản trị kinh doanh"],
+  [/\binternational business\b/gi, "Kinh doanh quốc tế"],
+  [/\bfinance(?: and banking)?\b/gi, "Tài chính – Ngân hàng"],
+  [/\baccounting\b/gi, "Kế toán"],
+  [/\bauditing\b/gi, "Kiểm toán"],
+  [/\binformation technology\b/gi, "Công nghệ thông tin"],
+  [/\blogistics(?: and supply chain management)?\b/gi, "Logistics và quản lý chuỗi cung ứng"],
+]
+function enToViForLookup(prompt: string): string {
+  const t = String(prompt || "")
+  if (/[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(t) || !/\b(what|which|how|is|are|does|the|of)\b/i.test(t)) return t
+  // "the Marketing cutoff score" / "cutoff score(s) for/of (the) Accounting" → "điểm chuẩn ngành …"
+  // (tên ngành = chuỗi từ viết hoa liền nhau, đổi trước khi dịch tên ngành sang tiếng Việt)
+  const NAME = "([A-Z][a-z]+(?:\\s+(?:and\\s+)?[A-Z][a-z]+)*)"
+  let out = t
+    .replace(new RegExp(`\\b${NAME}\\s+(?:cut-?off|admission|entry)\\s+scores?\\b`, "g"), "điểm chuẩn ngành $1")
+    .replace(new RegExp(`\\b(?:cut-?off|admission|entry)\\s+scores?\\s+(?:for|of)\\s+(?:the\\s+)?${NAME}`, "g"), "điểm chuẩn ngành $1")
+  for (const [re, vi] of EN_MAJORS) out = out.replace(re, vi)
+  return out
+}
+
 function extractNganhFromPrompt(prompt: string): string[] {
   const text = String(prompt || "").trim()
   if (!text) return []
-  const TRIGGER = /(?:ngành|chuyên ngành|vào|đỗ|đậu|trúng tuyển vào|xét vào|học)\s+([\p{L}][\p{L}0-9 ]*)/giu
-  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu)\b.*$/iu
+  // "điểm chuẩn Marketing 2026…" (không có chữ "ngành") cũng nhận tên ngành; từ đứng sau mà là từ nối
+  // ("điểm chuẩn là gì", "điểm chuẩn các ngành") thì bị loại ở bộ lọc dưới.
+  const TRIGGER = /(?:ngành|chuyên ngành|vào|đỗ|đậu|trúng tuyển vào|xét vào|học|điểm chuẩn|điểm trúng tuyển)\s+([\p{L}][\p{L}0-9 ]*)/giu
+  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|(?:19|20)\d{2}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu|at neu|at the|in (?:19|20)\d{2})\b.*$/iu
   const out: string[] = []
   let m: RegExpExecArray | null
   while ((m = TRIGGER.exec(text)) !== null) {
@@ -321,7 +367,8 @@ function extractNganhFromPrompt(prompt: string): string[] {
     if (
       cand.length >= 2 &&
       !/^(ngành|trường|neu|điểm|em|tôi|mình|này|đó)$/i.test(cand) &&
-      !/^(nào|gì|mấy|bao nhiêu|nào đó|đâu|sao)$/i.test(cand)
+      !/^(nào|gì|mấy|bao nhiêu|nào đó|đâu|sao)$/i.test(cand) &&
+      !/^(?:là|các|những|mọi|tất cả|thế|như|năm|so|mỗi|trung bình|dự|tăng|giảm|cao|thấp|thường|có|được|và|hay|hoặc|với|cho|của|ở|tại|khác|nghĩa|ra sao|hiểu|tính|xét|giữa)(?:\s|$)/iu.test(cand)
     ) {
       if (!out.some((x) => x.toLowerCase() === cand.toLowerCase())) out.push(cand)
     }
@@ -1568,7 +1615,16 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   }
   const answerLang: "vi" | "en" = looksEnglish(typeof prompt === "string" ? prompt : "") ? "en" : "vi"
   /** Hoàn thiện câu trả lời: mục «Nguồn» dựng bằng mã + gợi ý Quantis cho tệp lớn. Câu từ chối (lộ prompt) giữ nguyên. */
+  let cutoffHitsForFix: CutoffHit[] = []
   const finalize = (answer: string): { content: string; toolsUsed: string[] } => {
+    if (cutoffHitsForFix.length && answer && answer !== LEAK_REFUSAL) {
+      const f = fixSwappedCutoffs(answer, cutoffHitsForFix)
+      if (f.fixed) console.log(`[orchestrator] fixed ${f.fixed} swapped cutoff number(s)`)
+      answer = f.text
+    }
+    if (answer && answer !== LEAK_REFUSAL && [...appRegistry.values()].some((e) => e.spec.name === "tra_cuu_thong_tin_tuyen_sinh")) {
+      answer = fixLawInference(stripDeanMonth(answer))
+    }
     const results = collectToolResults()
     const toolsUsed = Array.from(new Set(results.map((r) => r.alias)))
     if (!answer || answer === LEAK_REFUSAL) return { content: answer, toolsUsed }
@@ -1592,7 +1648,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     const mentionsOtherScale = /(?<![a-zA-Z])(sat|act|ielts|toefl|toeic|hsa|tsa|đgnl|apt|v-?act)\b/i.test(promptText)
     const promptScore = extractScoreFromPrompt(promptText)
     const effectiveScore = promptScore != null ? promptScore : latestScore
-    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có))/iu
+    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có)|nên (?:đăng ký|chọn|học|vào|cân nhắc|xét|nộp|thử) (?:vào )?(?:những |các )?ngành (?:nào|gì)|có nên (?:đăng ký|chọn|học|vào|nộp|xét|thử)|(?:những|các) ngành nào|ngành nào (?:hợp|phù hợp|vừa sức|an toàn|đỗ|đậu|vào được))/iu
     // Tìm theo spec.name (bền hơn hardcode: tên tool = alias đã sanitize "_" + spec.name).
     let duBaoKey = ""
     let duBaoEntry: AppToolEntry | undefined
@@ -1606,15 +1662,25 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     // Hỏi "điểm chuẩn / điểm trúng tuyển ngành X" mà KHÔNG có điểm thí sinh →
     // tra ĐIỂM CHUẨN 2026 CHÍNH THỨC của ngành (đã công bố 08/8/2026).
     const CUTOFF_INTENT = /điểm chuẩn|điểm trúng tuyển|điểm đầu vào|dự (?:báo|đoán) điểm|lấy bao nhiêu điểm/iu
-    const nganh = extractNganhFromPrompt(promptText)
+    const lookupText = enToViForLookup(promptText)
+    let nganh = extractNganhFromPrompt(lookupText)
+    if (nganh.some((x) => PRONOUN_NGANH.test(x)) || /(?:^|\s)ngành\s+(?:đó|này|kia|ấy)(?=$|[\s?.,!])/iu.test(promptText)) {
+      const prev = nganhFromHistory(contextHistory)
+      nganh = prev.length ? prev : nganh.filter((x) => !PRONOUN_NGANH.test(x))
+    }
     // Mã xét tuyển nhắc trong câu (EP17, CLC1, TT2, POHE3, 7480201…) — dùng cho cả
     // khoảng điểm ("điểm chuẩn EP12") lẫn tra CTĐT ("mã EP17 là ngành gì").
     const maXTearly = promptText.match(/\b(EP\s?\d{1,2}|POHE\s?\d{0,2}|CLC\s?\d|TT\s?\d|\d{7}(?:[A-Z]\d?)?)\b/i)?.[1]?.replace(/\s+/g, "")
+    if (!nganh.length && !maXTearly && duBaoEntry) nganh = findNganhInText(lookupText)
     const nganhOrMa = nganh.length ? nganh : maXTearly ? [maXTearly] : []
     let forcedArgs: Record<string, unknown> | null = null
+    // Có tên ngành → nhớ bảng điểm chuẩn của ngành để soát số sau khi trả lời (cả khi không ép hàm).
+    if (nganhOrMa.length && duBaoEntry) cutoffHitsForFix = cutoffTable(nganhOrMa).hits
     if (effectiveScore != null && !mentionsOtherScale && ADMISSION_INTENT.test(promptText)) {
       forcedArgs = { score: effectiveScore, ...(nganhOrMa.length ? { nganh: nganhOrMa } : {}) }
-    } else if (effectiveScore == null && !mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(promptText)) {
+    } else if (!mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(lookupText)) {
+      // Kể cả khi câu có số nhưng không hỏi khả năng đỗ ("điểm chuẩn Marketing 2026 là 25 đúng không?"):
+      // trước đây số 25 chặn nhánh này, mô hình không có điểm chuẩn thật để đính chính.
       forcedArgs = { nganh: nganhOrMa } // chỉ tra điểm chuẩn 2026 chính thức của ngành
     }
     // Bơm sẵn 1 lượt gọi hàm + kết quả vào messages: model coi như đã gọi, chỉ soạn đáp án.
@@ -1676,7 +1742,10 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       await injectForced(f.entry, f.key, quyDoiArgs, note)
       console.log(`[orchestrator] forced quy_doi ${JSON.stringify(quyDoiArgs)}`)
     } else if (forcedArgs && duBaoEntry) {
-      await injectForced(duBaoEntry, duBaoKey, forcedArgs)
+      const nganhArg = Array.isArray(forcedArgs.nganh) ? (forcedArgs.nganh as string[]) : []
+      const table = cutoffTable(nganhArg, typeof forcedArgs.score === "number" ? forcedArgs.score : null)
+      cutoffHitsForFix = table.hits
+      await injectForced(duBaoEntry, duBaoKey, forcedArgs, table.note || undefined)
       console.log(`[orchestrator] forced du_bao ${JSON.stringify(forcedArgs)}`)
     } else if (mbtiType && findEntry("goi_y_nganh_theo_mbti")) {
       const f = findEntry("goi_y_nganh_theo_mbti")!
@@ -1695,7 +1764,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         "khoa/viện, chỉ tiêu, mục tiêu, chuẩn đầu ra, cơ hội việc làm, học phần). KHÔNG bịa thông tin ngoài " +
         "kết quả; 'thieuNoiDung' nghĩa là chưa có mô tả chi tiết — nói thẳng, đừng lấy ngành khác thay. " +
         "Có 'danhSachHocPhan' thì kể học phần theo khối, chỉ dùng đúng tên trong danh sách. " +
-        "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào."
+        "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào. Chỉ tiêu trong kết quả này là chỉ tiêu " +
+        "NĂM 2026: chỉ nêu khi được hỏi và luôn ghi rõ \"năm 2026\" (chỉ tiêu 2027 chưa công bố)."
       await injectForced(f.entry, f.key, { nganh: target, ...(wantCourses ? { monHoc: true } : {}) }, note)
       console.log(`[orchestrator] forced program lookup nganh="${target}"`)
     } else {
@@ -1718,7 +1788,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         // (vd Kiểm toán: 73403, EP12, EP21, CLC3) không bị rơi mã. Không rõ / nhắc cả hai năm → không lọc.
         const mentions2027 = /\b2027\b|năm nay|năm tới|sắp tới|mùa tới/i.test(promptText)
         const mentions2026 = /\b2026\b|năm ngoái|năm trước|năm rồi/i.test(promptText)
-        const infoArgs: Record<string, unknown> = { q: promptText, limit: 8 }
+        const infoArgs: Record<string, unknown> = { q: lookupText, limit: 8 }
         if (mentions2027 !== mentions2026) infoArgs.season = mentions2027 ? "2027" : "2026"
         await injectForced(infoEntry, infoKey, infoArgs, note)
         console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}" season=${infoArgs.season ?? "-"}`)
@@ -1756,31 +1826,45 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   const EMPTY_TOOL_CHARS = 10_000
   const emptyFallbackText =
     answerLang === "en"
-      ? "Sorry, I could not compose an answer for this request (the lookup result may have been too long). Please try a shorter question, or use the paper search tool in the sidebar directly."
-      : "Xin lỗi, hệ thống chưa soạn được câu trả lời cho yêu cầu này (có thể do kết quả tra cứu quá dài). Bạn thử hỏi ngắn gọn hơn, hoặc dùng trực tiếp công cụ «Tra cứu bài báo» ở thanh bên."
+      ? "Sorry, I could not compose an answer for this request. Please ask again more briefly, or ask about one item at a time."
+      : "Xin lỗi, hệ thống chưa soạn được câu trả lời cho yêu cầu này. Bạn thử hỏi lại ngắn gọn hơn, hoặc hỏi từng ý một."
   const recoverEmptyAnswer = async (finishReason: string | null | undefined, usage: number): Promise<string> => {
     console.warn(`[orchestrator] empty answer after tool pass: finish_reason=${finishReason ?? "?"} tokens=${usage} messages=${messages.length}`)
+    // Thử lại một lần: bỏ cấu trúc tool_call, đưa kết quả tra cứu thành văn bản thường (đo 29/12: thử lại giữ cấu trúc tool vẫn rỗng 4/4 lần,
+    // dạng văn bản thường thì trả lời được 4/4).
     try {
-      const trimmed = messages.map((m: any) =>
-        m?.role === "tool" && typeof m.content === "string" && m.content.length > EMPTY_TOOL_CHARS
-          ? { ...m, content: m.content.slice(0, EMPTY_TOOL_CHARS) + "\n…[kết quả đã được rút gọn]" }
-          : m
-      )
-      const retry = await client.chat.completions.create({
+      const sys = messages.find((m: any) => m?.role === "system")
+      const turns = messages.filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
+      const lastUser = [...turns].reverse().find((m: any) => m.role === "user")
+      const toolText = messages
+        .filter((m: any) => m?.role === "tool" && typeof m.content === "string")
+        .map((m: any) => m.content.slice(0, Math.floor(EMPTY_TOOL_CHARS / 2)))
+        .join("\n\n---\n\n")
+      const flat = [
+        ...(sys ? [sys] : []),
+        ...turns.filter((m: any) => m !== lastUser).slice(-4),
+        {
+          role: "user",
+          content:
+            (lastUser ? String((lastUser as any).content) : "") +
+            "\n\n[KẾT QUẢ TRA CỨU — dùng để trả lời, không gọi thêm hàm]\n" + toolText,
+        },
+      ]
+      const retry2 = await client.chat.completions.create({
         model: calledModel,
-        messages: trimmed as any,
+        messages: flat as any,
         temperature: CENTRAL_TEMPERATURE,
         ...llmExtraBody(cred),
       } as any)
-      const raw = (retry.choices?.[0]?.message?.content ?? "").trim()
-      const cleaned = sanitizeAnswer(raw, typeof prompt === "string" ? prompt : "", baseSystemPrompt, CENTRAL_LEAK_MIN_WORDS)
-      if (cleaned.trim()) {
-        console.log(`[orchestrator] empty-answer retry ok (${cleaned.length} chars)`)
-        return cleaned
+      const raw2 = (retry2.choices?.[0]?.message?.content ?? "").trim()
+      const cleaned2 = sanitizeAnswer(raw2, typeof prompt === "string" ? prompt : "", baseSystemPrompt, CENTRAL_LEAK_MIN_WORDS)
+      if (cleaned2.trim()) {
+        console.log(`[orchestrator] empty-answer flat retry ok (${cleaned2.length} chars)`)
+        return cleaned2
       }
-      console.warn(`[orchestrator] empty-answer retry still empty: finish_reason=${retry.choices?.[0]?.finish_reason ?? "?"}`)
+      console.warn(`[orchestrator] empty-answer flat retry still empty: finish_reason=${retry2.choices?.[0]?.finish_reason ?? "?"}`)
     } catch (e: any) {
-      console.warn("[orchestrator] empty-answer retry failed:", e?.message ?? e)
+      console.warn("[orchestrator] empty-answer flat retry failed:", e?.message ?? e)
     }
     return emptyFallbackText
   }
