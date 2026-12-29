@@ -23,6 +23,7 @@ import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
+import { cutoffTableNote } from "../lib/orchestrator/cutoff-table"
 
 const router = Router()
 
@@ -1728,7 +1729,9 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       await injectForced(f.entry, f.key, quyDoiArgs, note)
       console.log(`[orchestrator] forced quy_doi ${JSON.stringify(quyDoiArgs)}`)
     } else if (forcedArgs && duBaoEntry) {
-      await injectForced(duBaoEntry, duBaoKey, forcedArgs)
+      const nganhArg = Array.isArray(forcedArgs.nganh) ? (forcedArgs.nganh as string[]) : []
+      const tableNote = cutoffTableNote(nganhArg, typeof forcedArgs.score === "number" ? forcedArgs.score : null)
+      await injectForced(duBaoEntry, duBaoKey, forcedArgs, tableNote || undefined)
       console.log(`[orchestrator] forced du_bao ${JSON.stringify(forcedArgs)}`)
     } else if (mbtiType && findEntry("goi_y_nganh_theo_mbti")) {
       const f = findEntry("goi_y_nganh_theo_mbti")!
