@@ -5,6 +5,7 @@
  * Đo 29/12/2026 bằng 40 câu: câu hỏi kiến thức/kỹ năng hay bị trả lời bằng danh sách công cụ ("run khi báo cáo hội đồng" →
  * mở Writium, Kiểm tra đạo văn), và câu nêu một cách làm sai được trả lời như thể cách đó hợp lệ.
  */
+import { createHash } from "crypto"
 import { isPromptExtraction } from "../llm-guard"
 
 /** Instance Research = có công cụ tra cứu học thuật; các instance khác (vd Tuyển sinh) giữ bộ quy tắc riêng. */
@@ -47,4 +48,9 @@ export const RESEARCH_PROMPT_VERSION = "research-2026.12.29"
 /** Dòng cuối của ngữ cảnh hệ thống: phạm vi trả lời. */
 export function scopeRules(research: boolean): string {
   return research ? RESEARCH_SCOPE : DEFAULT_SCOPE
+}
+
+/** Mã phiên bản của một câu lệnh: đổi một chữ là đổi mã. Là mã băm nên không lộ nội dung. */
+export function promptFingerprint(name: string, ...parts: string[]): string {
+  return `${name}-${createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 8)}`
 }

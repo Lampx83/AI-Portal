@@ -13,6 +13,7 @@ import { getCaller } from "../lib/chat/access"
 import { isEventType, recordEvents, type EventType, type RecordEventInput } from "../lib/events/record"
 import { allowRate } from "../lib/events/rate"
 import { getFrozenArm } from "../lib/experiments"
+import { cleanToolUsagePayload, TOOL_USAGE_TYPES } from "../lib/embed-usage"
 
 const router = Router()
 
@@ -33,7 +34,12 @@ export function normalizeIncomingEvent(raw: unknown): Omit<RecordEventInput, "us
   const e = raw as Record<string, unknown>
   if (!isEventType(e.type) || SERVER_ONLY.has(e.type)) return null
   const source = typeof e.source === "string" && SOURCE_RE.test(e.source.trim()) ? e.source.trim().toLowerCase() : "web"
-  const payload = e.payload && typeof e.payload === "object" && !Array.isArray(e.payload) ? (e.payload as Record<string, unknown>) : undefined
+  let payload = e.payload && typeof e.payload === "object" && !Array.isArray(e.payload) ? (e.payload as Record<string, unknown>) : undefined
+  if (TOOL_USAGE_TYPES.has(e.type)) {
+    const clean = cleanToolUsagePayload(e.type, payload)
+    if (!clean) return null
+    payload = clean
+  }
   return {
     type: e.type as EventType,
     objectType: str(e.objectType, 60),

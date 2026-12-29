@@ -18,6 +18,7 @@ import { parseCookies } from "./parse-cookies"
 import { getToolConfigJsonByAlias, getToolRowByAlias } from "./tools"
 import { enforceSandboxForApp, getRequestSandbox, renderSandboxBootstrap, SANDBOX_HEADER_NAME, type SandboxIdentity } from "./sandbox"
 import { injectMobileFieldStyle } from "./embed-mobile"
+import { injectToolUsage, isToolUsageOn } from "./embed-usage"
 
 import { getDataDir } from "./paths"
 import { notePaperStoreApp } from "./literature/local-store"
@@ -593,7 +594,9 @@ export function createEmbedStaticRouter(): express.Router {
     const sandboxScript = sandbox ? renderSandboxBootstrap(sandbox) : ""
     const inject = `<head>${sandboxScript}${baseTag}${scriptTag}${themeScript}${localeScript}${portalUserScript}`
     const out = html.includes("<head>") ? html.replace("<head>", inject) : inject + html
-    return injectMobileFieldStyle(out)
+    const styled = injectMobileFieldStyle(out)
+    // Phiên thực hành là dữ liệu thử: không ghi cách dùng.
+    return !sandbox && isToolUsageOn(getSetting("TOOL_USAGE_EVENTS")) ? injectToolUsage(styled, alias, portalBasePath ?? "") : styled
   }
 
   const getEmbedBasePathGlobal = (): string => (getBootstrapEnv("BASE_PATH") || getSetting("PORTAL_PUBLIC_BASE_PATH") || "").replace(/\/+$/, "")

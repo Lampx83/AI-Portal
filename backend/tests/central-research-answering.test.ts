@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { pickReplyExtra } from "../src/lib/chat/reply-meta"
-import { isResearchTools, isUserGuideRequest, refusesAsExtraction, RESEARCH_PROMPT_VERSION, scopeRules } from "../src/lib/orchestrator/research-answering"
+import { isResearchTools, promptFingerprint, isUserGuideRequest, refusesAsExtraction, RESEARCH_PROMPT_VERSION, scopeRules } from "../src/lib/orchestrator/research-answering"
 
 test("xin hướng dẫn sử dụng hệ thống không bị coi là moi chỉ dẫn", () => {
   for (const q of [
@@ -44,4 +44,11 @@ test("portal khác giữ nguyên câu phạm vi cũ; Research mở rộng nhưng
 
 test("phiên bản câu lệnh được lưu cùng câu trả lời", () => {
   assert.equal(pickReplyExtra({ prompt_version: RESEARCH_PROMPT_VERSION }).prompt_version, RESEARCH_PROMPT_VERSION)
+})
+
+test("phiên bản câu lệnh: cùng câu lệnh cùng mã, đổi một chữ thì đổi mã, vừa khuôn lưu trong refs", () => {
+  const a = promptFingerprint("central", "Bạn là trợ lý", "luật")
+  assert.equal(a, promptFingerprint("central", "Bạn là trợ lý", "luật"))
+  assert.notEqual(a, promptFingerprint("central", "Bạn là trợ lí", "luật"))
+  assert.match(a, /^central-[0-9a-f]{8}$/)
 })
