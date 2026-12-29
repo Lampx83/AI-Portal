@@ -43,7 +43,7 @@ test("trợ lý ngoài tự nhắc lại quy tắc trong câu trả lời thì t
 })
 test("mọi trợ lý đi qua Portal đều được chặn trước và lọc sau", () => {
   const src = readFileSync(path.join(__dirname, "../src/routes/chat.ts"), "utf8")
-  assert.match(src, /isPromptExtraction\(/)
+  assert.match(src, /refusesAsExtraction\(/)
   assert.match(src, /guardAgentAnswer\(/)
 })
 test("không lộ công nghệ máy chủ, trang giao diện có tiêu đề bảo mật", () => {

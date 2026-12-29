@@ -4,7 +4,8 @@ import { getAssistantConfigs, resolveAssistantBaseUrl } from "../lib/assistants"
 import { query, withTransaction } from "../lib/db"
 import { fetchAndParseDocument, fetchProjectFileByKey } from "../lib/document-fetcher"
 import { getSetting } from "../lib/settings"
-import { LEAK_REFUSAL, guardAgentAnswer, isPromptExtraction } from "../lib/llm-guard"
+import { LEAK_REFUSAL, guardAgentAnswer } from "../lib/llm-guard"
+import { refusesAsExtraction } from "../lib/orchestrator/research-answering"
 import { publicAppBaseFromNextAuthUrl } from "../lib/public-app-url"
 import {
   UUID_RE,
@@ -1107,7 +1108,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
     let aiText = ""
     try {
       // Moi chỉ dẫn hệ thống: từ chối ngay tại Portal cho mọi trợ lý, không chuyển câu hỏi đi.
-      aiRes = isPromptExtraction(String(prompt ?? ""))
+      aiRes = refusesAsExtraction(String(prompt ?? ""))
         ? new globalThis.Response(JSON.stringify({ status: "success", content_markdown: LEAK_REFUSAL, meta: { model: model_id } }), { status: 200 })
         : await fetch(`${agentBase}/ask`, {
             method: "POST",
