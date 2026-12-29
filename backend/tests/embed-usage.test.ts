@@ -77,6 +77,7 @@ test("ghi lượt chạy công cụ: chỉ đường dẫn đã bỏ mã, trạn
     ["projects/:id/analyze", true, 200],
     ["loi/ai/ask", false, 502],
   ])
+  assert.match(String(runs[0].payload.rid), /^[a-z0-9]{4,12}$/)
   assert.equal(runs[0].source, "embed:quantis")
   assert.equal(b.calls.length, 4, "vẫn gọi đủ bốn yêu cầu của công cụ")
   assert.doesNotMatch(JSON.stringify(b.sent), /NOIDUNG|bi-mat|3f2c0f7e/)
@@ -130,4 +131,18 @@ test("máy chủ chỉ giữ các khoá đã khai của ba loại mới", () => 
   assert.equal(normalizeIncomingEvent({ type: "tool_result_action", payload: { action: "la" } }), null)
   assert.deepEqual(normalizeIncomingEvent({ type: "tool_active", payload: { seconds: 99999 } })?.payload, { seconds: 600 })
   assert.deepEqual(normalizeIncomingEvent({ type: "search", payload: { query: "x", tuỳ: 1 } })?.payload, { query: "x", tuỳ: 1 }, "loại cũ giữ nguyên")
+})
+
+test("xuất kết quả nào thì gắn mã của lượt chạy thành công gần nhất", async () => {
+  const b = runInFakeBrowser("quantis")
+  b.fire("beforeprint")
+  await b.win.fetch("/api/apps/quantis/analyze", { method: "POST" })
+  await b.win.fetch("/api/apps/quantis/loi/analyze", { method: "POST" })
+  b.fire("beforeprint")
+  b.hide()
+  const run = b.sent.find((e) => e.type === "tool_result_shown" && e.payload.ok)
+  const [before, after] = b.sent.filter((e) => e.type === "tool_result_action")
+  assert.equal(before.payload.rid, undefined)
+  assert.equal(after.payload.rid, run?.payload.rid)
+  assert.deepEqual(normalizeIncomingEvent({ type: "tool_result_action", payload: after.payload })?.payload, after.payload)
 })

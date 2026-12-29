@@ -110,6 +110,13 @@ export function summarizeBehaviour(rows: { type: string; n: number; seconds: num
     item("readMinutes", "Phút đọc tóm tắt", "Minutes reading abstracts", String(Math.round(seconds / 60))),
     item("saved", "Bài đang lưu", "Saved papers", String(savedCount)),
     item("tools", "Lần mở công cụ", "Tools opened", count("tool_open")),
+    // Hai dòng dưới chỉ có số khi quản trị viên bật TOOL_USAGE_EVENTS
+    ...(rows.some((r) => r.type.startsWith("tool_result") || r.type === "tool_active")
+      ? [
+          item("toolRuns", "Lượt chạy công cụ", "Tool runs", count("tool_result_shown")),
+          item("toolResults", "Lần xuất, chép hoặc in kết quả", "Results exported, copied or printed", count("tool_result_action")),
+        ]
+      : []),
     item("feedback", "Lần đánh giá nội dung gợi ý", "Ratings given", count("paper_feedback", "suggestion_feedback")),
     item("interestEdits", "Lần sửa chủ đề quan tâm", "Interest edits", count("interest_edit")),
   ]

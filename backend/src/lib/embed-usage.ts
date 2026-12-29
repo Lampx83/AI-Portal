@@ -2,8 +2,8 @@
  * Người dùng làm gì với kết quả của công cụ: chèn một đoạn mã chung vào trang của mọi công cụ nhúng thay vì sửa từng công cụ.
  *
  * Ba loại sự kiện (ai_portal.user_events, gửi qua POST /api/events):
- *   tool_result_shown   công cụ trả xong một lượt chạy: { op, ok, status, ms }
- *   tool_result_action  { action: export | copy | print, format?, via? }
+ *   tool_result_shown   công cụ trả xong một lượt chạy: { rid, op, ok, status, ms }
+ *   tool_result_action  { action: export | copy | print, format?, via?, rid? }; rid là lượt chạy thành công gần nhất trước đó
  *   tool_active         thời gian thật sự dùng: { seconds }
  * «Chạy lại» và «bỏ» suy ra khi phân tích (cùng op lặp lại, hoặc lượt chạy không có hành động nào theo sau trong cùng sessionKey).
  *
@@ -25,9 +25,13 @@ const CLIENT = `function(alias, base) {
   var RUN = /(^|\\/)(ask|chat|ai|analy[sz]e|analysis|generate|check|scan|review|search|suggest|run|compute|cluster|auto-?assign|complete|import)(\\/|$|-)/i;
   var FORMATS = /^(docx?|xlsx?|csv|tsv|pdf|pptx?|png|svg|jpe?g|json|bib|ris|txt|md|html?|zip|sav|r|py)$/;
   var key = Math.random().toString(36).slice(2, 12) + w.Date.now().toString(36);
-  var queue = [], active = 0, lastInput = 0, lastExport = 0, rawFetch = w.fetch;
+  var queue = [], active = 0, lastInput = 0, lastExport = 0, lastRun = "", rawFetch = w.fetch;
   function push(type, payload) {
     if (queue.length < 100) queue.push({ type: type, objectType: "tool", objectId: alias, source: "embed:" + alias, sessionKey: key, payload: payload });
+  }
+  function act(payload) {
+    if (lastRun) payload.rid = lastRun;
+    push("tool_result_action", payload);
   }
   function flush() {
     if (active >= 1) { push("tool_active", { seconds: Math.round(active) }); active = 0; }
@@ -56,7 +60,11 @@ const CLIENT = `function(alias, base) {
         var op = method === "POST" ? opOf(typeof input === "string" ? input : (input && (input.url || input.href)) || "") : null;
         if (op) {
           var t0 = w.Date.now();
-          var done = function (ok, status) { push("tool_result_shown", { op: op, ok: ok, status: status, ms: w.Date.now() - t0 }); };
+          var done = function (ok, status) {
+            var rid = Math.random().toString(36).slice(2, 12);
+            if (ok) lastRun = rid;
+            push("tool_result_shown", { rid: rid, op: op, ok: ok, status: status, ms: w.Date.now() - t0 });
+          };
           result.then(function (r) { done(!!r.ok, r.status); }, function () { done(false, 0); });
         }
       } catch (e) {}
@@ -69,7 +77,7 @@ const CLIENT = `function(alias, base) {
     lastExport = now;
     var ext = (/\\.([a-z0-9]{1,5})$/i.exec(name || "") || [])[1];
     ext = ext ? ext.toLowerCase() : "";
-    push("tool_result_action", FORMATS.test(ext) ? { action: "export", format: ext } : { action: "export" });
+    act(FORMATS.test(ext) ? { action: "export", format: ext } : { action: "export" });
   }
   var anchor = w.HTMLAnchorElement && w.HTMLAnchorElement.prototype;
   if (anchor && anchor.click) {
@@ -86,19 +94,19 @@ const CLIENT = `function(alias, base) {
   d.addEventListener("copy", function (e) {
     var t = e.target || {};
     if (/^(INPUT|TEXTAREA)$/.test(t.tagName || "") || t.isContentEditable) return;
-    push("tool_result_action", { action: "copy", via: "select" });
+    act({ action: "copy", via: "select" });
   }, true);
   var clip = w.navigator && w.navigator.clipboard;
   if (clip && clip.writeText) {
     var write = clip.writeText;
     try {
       clip.writeText = function () {
-        push("tool_result_action", { action: "copy", via: "button" });
+        act({ action: "copy", via: "button" });
         return write.apply(clip, arguments);
       };
     } catch (e) {}
   }
-  w.addEventListener("beforeprint", function () { push("tool_result_action", { action: "print" }); });
+  w.addEventListener("beforeprint", function () { act({ action: "print" }); });
   ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (type) {
     d.addEventListener(type, function () { lastInput = w.Date.now(); }, { capture: true, passive: true });
   });
@@ -121,6 +129,7 @@ export function injectToolUsage(html: string, alias: string, basePath: string): 
   return html.replace("<head>", () => "<head>" + toolUsageScript(alias, basePath))
 }
 
+const rid = (v: unknown) => (typeof v === "string" && /^[a-z0-9]{4,12}$/.test(v) ? { rid: v } : {})
 const ACTIONS = new Set(["export", "copy", "print"])
 
 /** Chỉ giữ các khoá đã khai, đúng kiểu. null = không hợp lệ, bỏ sự kiện. */
@@ -133,13 +142,13 @@ export function cleanToolUsagePayload(type: string, p: Record<string, unknown> |
   }
   if (type === "tool_result_shown") {
     if (typeof src.op !== "string" || !/^[a-z0-9_:/-]{1,120}$/.test(src.op)) return null
-    return { op: src.op, ok: src.ok === true, status: int(src.status, 599), ms: int(src.ms, 3_600_000) }
+    return { ...rid(src.rid), op: src.op, ok: src.ok === true, status: int(src.status, 599), ms: int(src.ms, 3_600_000) }
   }
   if (typeof src.action !== "string" || !ACTIONS.has(src.action)) return null
   const out: Record<string, unknown> = { action: src.action }
   if (typeof src.format === "string" && /^[a-z0-9]{1,5}$/.test(src.format)) out.format = src.format
   if (src.via === "select" || src.via === "button") out.via = src.via
-  return out
+  return { ...out, ...rid(src.rid) }
 }
 
 export const TOOL_USAGE_TYPES = new Set<string>(["tool_result_shown", "tool_result_action", "tool_active"])
