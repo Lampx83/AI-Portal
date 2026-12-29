@@ -1778,30 +1778,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       : "Xin lỗi, hệ thống chưa soạn được câu trả lời cho yêu cầu này. Bạn thử hỏi lại ngắn gọn hơn, hoặc hỏi từng ý một."
   const recoverEmptyAnswer = async (finishReason: string | null | undefined, usage: number): Promise<string> => {
     console.warn(`[orchestrator] empty answer after tool pass: finish_reason=${finishReason ?? "?"} tokens=${usage} messages=${messages.length}`)
-    try {
-      const trimmed = messages.map((m: any) =>
-        m?.role === "tool" && typeof m.content === "string" && m.content.length > EMPTY_TOOL_CHARS
-          ? { ...m, content: m.content.slice(0, EMPTY_TOOL_CHARS) + "\n…[kết quả đã được rút gọn]" }
-          : m
-      )
-      const retry = await client.chat.completions.create({
-        model: calledModel,
-        messages: trimmed as any,
-        temperature: CENTRAL_TEMPERATURE,
-        ...llmExtraBody(cred),
-      } as any)
-      const raw = (retry.choices?.[0]?.message?.content ?? "").trim()
-      const cleaned = sanitizeAnswer(raw, typeof prompt === "string" ? prompt : "", baseSystemPrompt, CENTRAL_LEAK_MIN_WORDS)
-      if (cleaned.trim()) {
-        console.log(`[orchestrator] empty-answer retry ok (${cleaned.length} chars)`)
-        return cleaned
-      }
-      const retryToolCalls = (retry.choices?.[0]?.message as any)?.tool_calls?.length ?? 0
-      console.warn(`[orchestrator] empty-answer retry still empty: finish_reason=${retry.choices?.[0]?.finish_reason ?? "?"} raw_chars=${raw.length} tool_calls=${retryToolCalls}`)
-    } catch (e: any) {
-      console.warn("[orchestrator] empty-answer retry failed:", e?.message ?? e)
-    }
-    // Lần cuối: bỏ cấu trúc tool_call (mô hình có lúc muốn gọi tiếp hàm thay vì trả lời), đưa kết quả tra cứu thành văn bản thường.
+    // Thử lại một lần: bỏ cấu trúc tool_call, đưa kết quả tra cứu thành văn bản thường (đo 29/12: thử lại giữ cấu trúc tool vẫn rỗng 4/4 lần,
+    // dạng văn bản thường thì trả lời được 4/4).
     try {
       const sys = messages.find((m: any) => m?.role === "system")
       const turns = messages.filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
