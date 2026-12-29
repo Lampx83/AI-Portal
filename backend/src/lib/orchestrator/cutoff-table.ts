@@ -198,3 +198,20 @@ export function stripDeanMonth(answer: string): string {
     )
     .join("\n")
 }
+
+/**
+ * Điều kiện học lực ngành pháp luật (Quy chế sửa đổi QĐ 1962/QĐ-ĐHKTQD): chưa xác minh HSA/SAT có dùng điểm thi
+ * tốt nghiệp THPT hay không, nên không để câu trả lời tự gán HSA/SAT vào nhóm "không dùng điểm thi".
+ */
+const LAW_PAREN_RE = /\s*\((?:tức là|tức|như|ví dụ:?|vd:?|chẳng hạn)[^()]*?\b(?:HSA|SAT)\b[^()]*\)/giu
+const LAW_NOTE =
+  "Lưu ý: Trường chưa ghi rõ phương thức HSA, SAT có dùng điểm thi tốt nghiệp THPT hay không, nên chưa xác định được " +
+  "điều kiện học lực lớp 12 loại giỏi có áp dụng khi xét ngành thuộc lĩnh vực pháp luật bằng HSA, SAT; " +
+  "nên hỏi bộ phận tuyển sinh (hotline 0888.128.558)."
+export function fixLawInference(answer: string): string {
+  const a = String(answer || "")
+  if (!/học lực/u.test(a) || !/[Ll]uật|pháp luật/u.test(a)) return a
+  let out = a.replace(LAW_PAREN_RE, "")
+  if (/\b(HSA|SAT)\b/.test(out) && !out.includes("chưa ghi rõ")) out = out.trimEnd() + "\n\n" + LAW_NOTE
+  return out
+}
