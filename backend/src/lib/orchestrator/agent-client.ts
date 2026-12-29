@@ -9,8 +9,12 @@ export type AgentReply = {
     error?: string
 }
 
-const DEFAULT_TIMEOUT = 20_000
-async function fetchWithTimeout(url: string, init: RequestInit, ms = DEFAULT_TIMEOUT): Promise<Response> {
+/**
+ * Thời gian Trợ lý chính chờ một trợ lý con. Trợ lý con thường gọi mô hình 2–3 lần nên 20 giây là quá ngắn khi mô hình bận;
+ * giữ dưới 110 giây để vẫn còn thời gian trả lời thay trước khi giao diện hết hạn chờ (120 giây).
+ */
+export const AGENT_ASK_TIMEOUT_MS = 75_000
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
     const ctrl = new AbortController()
     const id = setTimeout(() => ctrl.abort(), ms)
     try {
@@ -20,7 +24,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms = DEFAULT_TIM
     }
 }
 
-export async function callAgentAsk(alias: string, baseUrl: string, payload: any, retry = 1): Promise<AgentReply> {
+export async function callAgentAsk(alias: string, baseUrl: string, payload: any, retry = 1, timeoutMs = AGENT_ASK_TIMEOUT_MS): Promise<AgentReply> {
     if (!baseUrl) return { alias, ok: false, timeMs: 0, error: "Agent not found or no baseUrl" }
 
     const base = baseUrl.replace(/\/+$/, "")
@@ -31,7 +35,7 @@ export async function callAgentAsk(alias: string, baseUrl: string, payload: any,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
-        })
+        }, timeoutMs)
         const timeMs = Date.now() - t0
         if (!res.ok) return { res }
         const data = await res.json().catch(() => ({}))
@@ -47,13 +51,15 @@ export async function callAgentAsk(alias: string, baseUrl: string, payload: any,
         const timeMs = Date.now() - t0
         if (!out.res.ok) {
             const msg = `HTTP ${out.res.status}`
-            if (retry > 0) return callAgentAsk(alias, baseUrl, payload, retry - 1)
+            if (retry > 0) return callAgentAsk(alias, baseUrl, payload, retry - 1, timeoutMs)
             return { alias, ok: false, timeMs, error: msg }
         }
         return { alias, ok: true, timeMs, data: out.data }
     } catch (e: any) {
         const timeMs = Date.now() - t0
-        if (retry > 0) return callAgentAsk(alias, baseUrl, payload, retry - 1)
+        // Hết giờ thì không gọi lại: trợ lý con vẫn đang xử lý lượt đầu, gọi thêm chỉ làm mô hình bận gấp đôi.
+        if (e?.name === "AbortError") return { alias, ok: false, timeMs, error: "timeout" }
+        if (retry > 0) return callAgentAsk(alias, baseUrl, payload, retry - 1, timeoutMs)
         return { alias, ok: false, timeMs, error: e?.message ?? "Fetch error" }
     }
 }
