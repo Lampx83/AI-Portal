@@ -58,6 +58,11 @@ const nextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
+        // Bộ hình ngày lễ: tên tệp không kèm phiên bản nên chỉ lưu một giờ.
+        source: '/:file(le-hoi.js|le-hoi-rieng/.*)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=3600' }],
+      },
+      {
         // Trang giao diện. /api và /embed do backend tự đặt tiêu đề nên bỏ qua để không lặp.
         // Không đặt X-Frame-Options: Portal chủ đích cho nhúng (CSP frame-ancestors đặt ở cổng).
         source: '/((?!api/|embed/|_next/).*)',
