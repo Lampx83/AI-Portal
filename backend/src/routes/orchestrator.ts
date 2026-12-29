@@ -10,6 +10,8 @@ import { LiveStreamGate } from "../lib/stream-gate"
 import { query } from "../lib/db"
 import { fetchAllDocuments } from "../lib/document-fetcher"
 import { getAgentsForOrchestrator } from "../lib/assistants"
+import { canSkipRouter, defaultAgentAlias } from "../lib/agent-routing"
+import { pickReplyExtra } from "../lib/chat/reply-meta"
 import { callAgentAsk, getAgentReplyContent } from "../lib/orchestrator/agent-client"
 import { getCentralLlmCredentials, getCentralSystemPrompt, DEFAULT_CENTRAL_SYSTEM_PROMPT, isCentralRoutingEnabled, llmExtraBody } from "../lib/central-agent-config"
 import { getToolsManifestsForCentral, ToolManifestForCentral, ToolFunctionSpec } from "../lib/tools"
@@ -1139,6 +1141,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
 
   // ─── Orchestration: route to agents (except main), call in parallel, fallback to OpenAI if no agent responds ───
   const routingEnabled = await isCentralRoutingEnabled()
+  let agentFallback = false // trợ lý con được chọn nhưng lỗi → Trợ lý chính trả lời thay
   try {
     const agents = routingEnabled ? await getAgentsForOrchestrator() : []
 
@@ -1168,13 +1171,14 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
           content: `Agents:\n${agentListText}\n\nCâu hỏi: ${prompt}`,
         },
       ]
-      const routingRes = await openai.chat.completions.create({
+      const skipRouter = canSkipRouter(agents, body?.context)
+      const routingRes = skipRouter ? null : await openai.chat.completions.create({
         model: centralModel,
         messages: routingMessages,
         max_tokens: 150,
         ...llmExtraBody(cred),
       } as any)
-      const routingContent = (routingRes.choices?.[0]?.message?.content ?? "").trim()
+      const routingContent = (routingRes?.choices?.[0]?.message?.content ?? "").trim()
       const agentAliases = new Set(agents.map((a) => a.alias.toLowerCase()))
       let selectedAliases: string[] = []
 
@@ -1231,6 +1235,12 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         }
       }
 
+      // Không trợ lý nào được chọn → trợ lý mặc định của Portal (nếu Admin đặt routing_default)
+      if (selectedAliases.length === 0) {
+        const fallbackAlias = defaultAgentAlias(agents, body?.context)
+        if (fallbackAlias) selectedAliases = [fallbackAlias]
+      }
+
       if (selectedAliases.length > 0) {
         const replies = await Promise.all(
           selectedAliases.map((alias) => {
@@ -1260,6 +1270,13 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
             const ag = agents.find((a) => a.alias === r.alias)!
             return { alias: ag.alias, name: ag.name, icon: ag.icon }
           })
+          // Một trợ lý trả lời: chuyển tiếp kết cục, mô hình thật, phiên bản câu lệnh để lưu kèm tin (messages.refs)
+          const subMeta = okReplies.length === 1 ? (okReplies[0].data as any)?.meta : null
+          const replyExtra = {
+            ...pickReplyExtra(subMeta),
+            ...(Number.isFinite(subMeta?.prompt_tokens) ? { prompt_tokens: subMeta.prompt_tokens } : {}),
+            ...(Number.isFinite(subMeta?.completion_tokens) ? { completion_tokens: subMeta.completion_tokens } : {}),
+          }
           let content_markdown: string
           if (okReplies.length === 1) {
             content_markdown = getAgentReplyContent(okReplies[0].data) || "*(không có nội dung)*"
@@ -1290,7 +1307,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
               session_id,
               status: "success",
               content_markdown,
-              meta: { model: model_id, response_time_ms, tokens_used: 0, agents: metaAgents },
+              meta: { model: model_id, response_time_ms, tokens_used: 0, agents: metaAgents, ...replyExtra },
               attachments,
             })
             res.end()
@@ -1305,11 +1322,13 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
               response_time_ms,
               tokens_used: 0,
               agents: metaAgents,
+              ...replyExtra,
             },
             attachments,
           })
         }
         // Agent được chọn nhưng không phản hồi → fallback xuống Central để vẫn có câu trả lời.
+        agentFallback = true
         const names = selectedAliases.map((a) => agents.find((ag) => ag.alias === a)?.name || a).join(", ")
         console.warn(`[orchestrator] Agents (${names}) không phản hồi — fallback sang Central.`)
         // Rơi xuống nhánh Central bên dưới (không return ở đây)
@@ -1866,7 +1885,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         content_markdown: fin.content || "*(không có nội dung)*",
         // Nội dung cuối đã được máy chủ hoàn thiện (sửa link, mục «Nguồn»…): chat.ts lưu bản này thay cho phần chữ đã phát.
         content_final: true,
-        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed },
+        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed, ...(agentFallback ? { fallback: true } : {}) },
         attachments,
       })
       res.end()
@@ -1937,6 +1956,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         agents: [],
         functions_called: functionsCalled,
         tools_used: fin.toolsUsed,
+        ...(agentFallback ? { fallback: true } : {}),
       },
       attachments,
     })

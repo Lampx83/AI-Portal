@@ -91,3 +91,23 @@ test("chat.ts: mọi nhánh lỗi của /send đều lưu tin trả lời (khôn
   assert.ok(body.includes("resolveAgentTimeoutMs("))
   assert.ok(body.includes("signal: ac.signal"))
 })
+
+test("refs nhận kết cục, mô hình thật, phiên bản câu lệnh; bỏ văn bản tự do và giá trị lạ", () => {
+  const refs = buildReplyRefs({
+    traffic: "test",
+    meta: { outcome: "no_info", intent: "regulation", model_served: "qwen/a-35b:int4", prompt_version: "v-2026.12.29", fallback: true },
+  })
+  assert.deepEqual(refs, {
+    v: 1, outcome: "no_info", intent: "regulation", model_served: "qwen/a-35b:int4", prompt_version: "v-2026.12.29", fallback: true, traffic: "test",
+  })
+  assert.deepEqual(buildReplyRefs({ traffic: "real", meta: { outcome: "Tôi tên là A, số 0912", intent: 5, model_served: "x y", fallback: "true" } }), { v: 1 })
+})
+
+test("REPLY_META_EXTRA=off tắt hẳn các trường mới", () => {
+  process.env.REPLY_META_EXTRA = "off"
+  try {
+    assert.deepEqual(buildReplyRefs({ traffic: "test", meta: { outcome: "answered", agents: ["a"] } }), { v: 1, agents: ["a"] })
+  } finally {
+    delete process.env.REPLY_META_EXTRA
+  }
+})

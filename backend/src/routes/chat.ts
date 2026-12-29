@@ -752,6 +752,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
 
     // ─── Lưu lượt hỏi/đáp (dùng chung cho mọi nhánh, kể cả khi trợ lý lỗi / hết giờ / người dùng dừng) ───
     const replyLang = (context as any)?.language
+    const traffic = (context as any)?.traffic // "test" | "load": lượt kiểm thử, đo tải (xem reply-meta.ts)
     const attachmentDocs = rawDocList
       .map((d: any) => {
         if (typeof d === "string") return { url: d.trim(), name: d.split("/").pop()?.split("?")[0] }
@@ -855,7 +856,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
             content,
             content_type: "text",
             status: opts.status ?? "error",
-            refs: buildReplyRefs({ meta: opts.meta, stream: opts.stream, error }),
+            refs: buildReplyRefs({ meta: opts.meta, stream: opts.stream, error, traffic }),
           })
         })
         console.warn(`[chat] lượt trả lời ${opts.status ?? "error"} (${effectiveAlias}, ${error.code}):`, error.message ?? "")
@@ -912,7 +913,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
             assistantMessageId = await saveAssistantMessage(client, {
               content: String(parsed?.content_markdown ?? ""),
               status: "ok",
-              refs: buildReplyRefs({ meta: parsed?.meta }),
+              refs: buildReplyRefs({ meta: parsed?.meta, traffic }),
               total_tokens: parsed?.meta?.tokens_used ?? null,
               response_time_ms: parsed?.meta?.response_time_ms ?? null,
             })
@@ -1052,7 +1053,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
           assistantMessageId = await saveAssistantMessage(client, {
             content: fullContent,
             status: "ok",
-            refs: buildReplyRefs({ meta: finalMeta, stream: true }),
+            refs: buildReplyRefs({ meta: finalMeta, stream: true, traffic }),
             prompt_tokens: finalMeta?.prompt_tokens ?? null,
             completion_tokens: finalMeta?.completion_tokens ?? null,
             total_tokens: totalTokens,
@@ -1183,7 +1184,7 @@ router.post("/sessions/:sessionId/send", async (req: Request, res: Response) => 
         assistantMessageId = await saveAssistantMessage(client, {
           content: contentMarkdown,
           status: "ok",
-          refs: buildReplyRefs({ meta: aiJson?.meta }),
+          refs: buildReplyRefs({ meta: aiJson?.meta, traffic }),
           prompt_tokens: promptTokens,
           completion_tokens: completionTokens,
           total_tokens: totalTokens,

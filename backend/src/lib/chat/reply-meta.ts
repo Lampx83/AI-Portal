@@ -7,9 +7,16 @@
 //     agents?: string[],                   // alias trợ lý con đã trả lời (điều phối)
 //     tools_used?: string[],               // công cụ Trợ lý chính nhắc tới/dùng (meta.tools_used)
 //     functions_called?: string[],         // hàm công cụ đã gọi (meta.functions_called, orchestrator executeToolCalls)
+//     outcome?: string,                    // kết cục do trợ lý tự báo, vd answered | partial | not_found | no_info (chữ thường, gạch dưới)
+//     intent?: string,                     // loại câu hỏi do trợ lý tự phân loại
+//     model_served?: string,               // mô hình thật sự đã trả lời (có thể khác messages.model_id)
+//     prompt_version?: string,             // phiên bản câu lệnh của trợ lý, để so dữ liệu trước và sau khi nâng cấp
+//     fallback?: true,                     // câu trả lời đi đường dự phòng (trợ lý con lỗi, mô hình lỗi…)
+//     traffic?: "test" | "load",           // lượt kiểm thử hoặc đo tải; không có = lượt bình thường
 //     error?: { code, message?, step?, http_status? }   // khi status = 'error' | 'partial'
 //   }
 // Trạng thái tin trả lời: 'ok' (bình thường), 'error' (trợ lý lỗi / hết giờ — nội dung là thông báo lỗi ngắn),
+// Các trường từ outcome tới traffic chỉ có khi trợ lý trả về trong meta; REPLY_META_EXTRA=off thì không ghi.
 // 'partial' (người dùng bấm dừng: refs.error.code = 'aborted'). getRecentTurns chỉ lấy status 'ok' nên tin lỗi
 // không lọt vào lịch sử gửi cho mô hình.
 
@@ -35,6 +42,12 @@ export type ReplyRefs = {
   agents?: string[]
   tools_used?: string[]
   functions_called?: string[]
+  outcome?: string
+  intent?: string
+  model_served?: string
+  prompt_version?: string
+  fallback?: true
+  traffic?: "test" | "load"
   error?: ReplyError
 }
 
@@ -60,8 +73,25 @@ export function shortErrorMessage(v: unknown): string | undefined {
   return s ? s.slice(0, MAX_ERR_MSG) : undefined
 }
 
+const CODE_RE = /^[a-z][a-z0-9_-]{0,39}$/
+const LABEL_RE = /^[\w./:@+-]{1,100}$/
+
+export type ReplyExtra = Pick<ReplyRefs, "outcome" | "intent" | "model_served" | "prompt_version" | "fallback">
+
+/** Các trường vận hành trong meta của trợ lý. Chỉ nhận mã ngắn đúng khuôn, không nhận văn bản tự do. */
+export function pickReplyExtra(meta: any): ReplyExtra {
+  const out: ReplyExtra = {}
+  if (!meta || typeof meta !== "object") return out
+  if (typeof meta.outcome === "string" && CODE_RE.test(meta.outcome)) out.outcome = meta.outcome
+  if (typeof meta.intent === "string" && CODE_RE.test(meta.intent)) out.intent = meta.intent
+  if (typeof meta.model_served === "string" && LABEL_RE.test(meta.model_served)) out.model_served = meta.model_served
+  if (typeof meta.prompt_version === "string" && LABEL_RE.test(meta.prompt_version)) out.prompt_version = meta.prompt_version
+  if (meta.fallback === true) out.fallback = true
+  return out
+}
+
 /** Dựng refs từ meta của trợ lý (agents, tools_used, functions_called) và lỗi (nếu có). Không bao giờ ném lỗi. */
-export function buildReplyRefs(input: { meta?: any; stream?: boolean; error?: ReplyError | null }): ReplyRefs {
+export function buildReplyRefs(input: { meta?: any; stream?: boolean; error?: ReplyError | null; traffic?: unknown }): ReplyRefs {
   const meta = input.meta && typeof input.meta === "object" ? input.meta : {}
   const refs: ReplyRefs = { v: 1 }
   if (input.stream) refs.stream = true
@@ -71,6 +101,10 @@ export function buildReplyRefs(input: { meta?: any; stream?: boolean; error?: Re
   if (tools) refs.tools_used = tools
   const fns = strList(meta.functions_called)
   if (fns) refs.functions_called = fns
+  if (process.env.REPLY_META_EXTRA !== "off") {
+    Object.assign(refs, pickReplyExtra(meta))
+    if (input.traffic === "test" || input.traffic === "load") refs.traffic = input.traffic
+  }
   if (input.error) {
     const e: ReplyError = { code: input.error.code }
     const msg = shortErrorMessage(input.error.message)
