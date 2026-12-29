@@ -1632,7 +1632,9 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     let forcedArgs: Record<string, unknown> | null = null
     if (effectiveScore != null && !mentionsOtherScale && ADMISSION_INTENT.test(promptText)) {
       forcedArgs = { score: effectiveScore, ...(nganhOrMa.length ? { nganh: nganhOrMa } : {}) }
-    } else if (effectiveScore == null && !mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(promptText)) {
+    } else if (!mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(promptText)) {
+      // Kể cả khi câu có số nhưng không hỏi khả năng đỗ ("điểm chuẩn Marketing 2026 là 25 đúng không?"):
+      // trước đây số 25 chặn nhánh này, mô hình không có điểm chuẩn thật để đính chính.
       forcedArgs = { nganh: nganhOrMa } // chỉ tra điểm chuẩn 2026 chính thức của ngành
     }
     // Bơm sẵn 1 lượt gọi hàm + kết quả vào messages: model coi như đã gọi, chỉ soạn đáp án.
@@ -1713,7 +1715,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         "khoa/viện, chỉ tiêu, mục tiêu, chuẩn đầu ra, cơ hội việc làm, học phần). KHÔNG bịa thông tin ngoài " +
         "kết quả; 'thieuNoiDung' nghĩa là chưa có mô tả chi tiết — nói thẳng, đừng lấy ngành khác thay. " +
         "Có 'danhSachHocPhan' thì kể học phần theo khối, chỉ dùng đúng tên trong danh sách. " +
-        "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào."
+        "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào. Chỉ tiêu trong kết quả này là chỉ tiêu " +
+        "NĂM 2026: chỉ nêu khi được hỏi và luôn ghi rõ \"năm 2026\" (chỉ tiêu 2027 chưa công bố)."
       await injectForced(f.entry, f.key, { nganh: target, ...(wantCourses ? { monHoc: true } : {}) }, note)
       console.log(`[orchestrator] forced program lookup nganh="${target}"`)
     } else {
