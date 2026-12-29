@@ -64,6 +64,19 @@ function track(type, fields = {}) {
 | `interest_edit` | xác nhận/bỏ/thêm sở thích | `{ action }` (Portal tự ghi) |
 | `advice_shown` / `advice_dismiss` | gợi ý dự án hiện/bị bỏ qua | `{ ruleId }` |
 
+Ba loại dưới đây do một đoạn mã chung của Portal tự gửi từ mọi công cụ nhúng (`backend/src/lib/embed-usage.ts`), ứng dụng
+**không** tự gửi. Mặc định **tắt**; chỉ chạy khi quản trị viên đặt cấu hình `TOOL_USAGE_EVENTS=on`, và chỉ nên bật sau khi
+trang «Quyền riêng tư và dữ liệu» đã ghi các mục này. Không ghi nội dung, tên tệp, chữ đã chép hay tham số trên địa chỉ.
+
+| `type` | Khi nào | Payload |
+|---|---|---|
+| `tool_result_shown` | công cụ trả xong một lượt chạy (lệnh gọi POST tới các đường dẫn hỏi, phân tích, kiểm tra, tạo) | `{ op, ok, status, ms }`, `op` là đường dẫn đã thay mã bằng `:id` |
+| `tool_result_action` | xuất tệp, chép, in | `{ action: export \| copy \| print, format?, via? }` |
+| `tool_active` | thời gian thật sự dùng | `{ seconds }`, chỉ tính khi trang đang hiện và có thao tác trong 60 giây gần nhất |
+
+«Chạy lại» và «bỏ kết quả» không ghi riêng mà suy ra khi phân tích: cùng `op` lặp lại, hoặc lượt chạy không có
+`tool_result_action` nào theo sau trong cùng `sessionKey`.
+
 `experiment_exposure` chỉ do máy chủ ghi; sự kiện loại này gửi từ trình duyệt bị bỏ.
 Loại không có trong bảng bị từ chối. Thêm loại mới: sửa `EVENT_TYPES` trong `backend/src/lib/events/record.ts`
 và `ALLOWED_TYPES` trong `frontend/components/event-bridge.tsx`.

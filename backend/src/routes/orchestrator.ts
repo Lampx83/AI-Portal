@@ -1887,7 +1887,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         content_markdown: fin.content || "*(không có nội dung)*",
         // Nội dung cuối đã được máy chủ hoàn thiện (sửa link, mục «Nguồn»…): chat.ts lưu bản này thay cho phần chữ đã phát.
         content_final: true,
-        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed, ...promptVersion, ...(agentFallback ? { fallback: true } : {}) },
+        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed, model_served: calledModel, ...promptVersion, ...(agentFallback ? { fallback: true } : {}) },
         attachments,
       })
       res.end()
@@ -1958,6 +1958,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         agents: [],
         functions_called: functionsCalled,
         tools_used: fin.toolsUsed,
+        model_served: calledModel,
         ...promptVersion,
         ...(agentFallback ? { fallback: true } : {}),
       },

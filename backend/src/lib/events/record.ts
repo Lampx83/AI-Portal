@@ -20,6 +20,10 @@ export const EVENT_TYPES = [
   "paper_feedback", // payload: { value: 1 | -1, query?, rank?, reasons? }
   "read_time", // payload: { seconds }
   "tool_open",
+  // Ba loại do đoạn mã chung lib/embed-usage.ts gửi, chỉ khi TOOL_USAGE_EVENTS=on
+  "tool_result_shown", // payload: { op, ok, status, ms }
+  "tool_result_action", // payload: { action: export | copy | print, format?, via? }
+  "tool_active", // payload: { seconds }
   "suggestion_shown",
   "suggestion_feedback", // payload: { value: 1 | -1 }
   "interest_edit", // xác nhận / bỏ / thêm sở thích
