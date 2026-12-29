@@ -1637,7 +1637,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     const mentionsOtherScale = /(?<![a-zA-Z])(sat|act|ielts|toefl|toeic|hsa|tsa|đgnl|apt|v-?act)\b/i.test(promptText)
     const promptScore = extractScoreFromPrompt(promptText)
     const effectiveScore = promptScore != null ? promptScore : latestScore
-    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có))/iu
+    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có)|nên (?:đăng ký|chọn|học|vào) (?:những |các )?ngành (?:nào|gì)|ngành nào (?:hợp|phù hợp|vừa sức|an toàn))/iu
     // Tìm theo spec.name (bền hơn hardcode: tên tool = alias đã sanitize "_" + spec.name).
     let duBaoKey = ""
     let duBaoEntry: AppToolEntry | undefined
