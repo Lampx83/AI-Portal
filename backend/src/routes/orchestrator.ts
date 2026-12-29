@@ -1644,7 +1644,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     const mentionsOtherScale = /(?<![a-zA-Z])(sat|act|ielts|toefl|toeic|hsa|tsa|đgnl|apt|v-?act)\b/i.test(promptText)
     const promptScore = extractScoreFromPrompt(promptText)
     const effectiveScore = promptScore != null ? promptScore : latestScore
-    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có)|nên (?:đăng ký|chọn|học|vào|cân nhắc|xét|nộp|thử) (?:vào )?(?:những |các )?ngành (?:nào|gì)|(?:những|các) ngành nào|ngành nào (?:hợp|phù hợp|vừa sức|an toàn|đỗ|đậu|vào được))/iu
+    const ADMISSION_INTENT = /(đỗ|đậu|trúng tuyển|trúng ngành|khả năng (?:trúng|đỗ|vào)|cơ hội (?:trúng|đỗ|vào)|vào (?:được )?ngành|đủ điểm|có (?:đỗ|đậu|vào)|phần trăm|bao nhiêu ?%|% (?:đỗ|vào)|vào (?:neu|trường|đhktqd|đại học)|vào\s+[\p{L}][\p{L} ]*?(?:được|có thể|có)|nên (?:đăng ký|chọn|học|vào|cân nhắc|xét|nộp|thử) (?:vào )?(?:những |các )?ngành (?:nào|gì)|có nên (?:đăng ký|chọn|học|vào|nộp|xét|thử)|(?:những|các) ngành nào|ngành nào (?:hợp|phù hợp|vừa sức|an toàn|đỗ|đậu|vào được))/iu
     // Tìm theo spec.name (bền hơn hardcode: tên tool = alias đã sanitize "_" + spec.name).
     let duBaoKey = ""
     let duBaoEntry: AppToolEntry | undefined
@@ -1669,6 +1669,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     const maXTearly = promptText.match(/\b(EP\s?\d{1,2}|POHE\s?\d{0,2}|CLC\s?\d|TT\s?\d|\d{7}(?:[A-Z]\d?)?)\b/i)?.[1]?.replace(/\s+/g, "")
     const nganhOrMa = nganh.length ? nganh : maXTearly ? [maXTearly] : []
     let forcedArgs: Record<string, unknown> | null = null
+    // Có tên ngành → nhớ bảng điểm chuẩn của ngành để soát số sau khi trả lời (cả khi không ép hàm).
+    if (nganhOrMa.length && duBaoEntry) cutoffHitsForFix = cutoffTable(nganhOrMa).hits
     if (effectiveScore != null && !mentionsOtherScale && ADMISSION_INTENT.test(promptText)) {
       forcedArgs = { score: effectiveScore, ...(nganhOrMa.length ? { nganh: nganhOrMa } : {}) }
     } else if (!mentionsOtherScale && nganhOrMa.length && CUTOFF_INTENT.test(lookupText)) {
