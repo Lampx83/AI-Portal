@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { RootBody } from "@/app/root-body"
-import { HOLIDAY_SKIP, holidayScripts } from "@/lib/holiday-decor"
+import { HOLIDAY_SKIP, holidayEarlyScript, holidayScripts } from "@/lib/holiday-decor"
 import { getAppUrl, getInitialBranding, getInitialLanguage } from "@/lib/server-branding"
 import {
   clampDescription,
@@ -149,6 +149,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const asset = (p: string) => (basePath ? `${basePath}${p.startsWith("/") ? p : "/" + p}` : p.startsWith("/") ? p : "/" + p)
   const [graph, initialBranding, initialLanguage] = await Promise.all([structuredData(), getInitialBranding(), getInitialLanguage()])
   const jsonLd = jsonLdScript(graph)
+  const holidayEarly = holidayEarlyScript(undefined, basePath)
   return (
     <html lang={getHtmlLang()} suppressHydrationWarning>
       <head>
@@ -159,6 +160,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="apple-touch-icon" href={asset("/apple-touch-icon.png")} />
         <script dangerouslySetInnerHTML={{ __html: noFlashScript }} />
         <script dangerouslySetInnerHTML={{ __html: brandColorScript }} />
+        {holidayEarly && <script dangerouslySetInnerHTML={{ __html: holidayEarly }} />}
         <script dangerouslySetInnerHTML={{ __html: safePerformanceMeasureScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         {GA_ENABLED && (
