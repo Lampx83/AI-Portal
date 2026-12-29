@@ -23,7 +23,7 @@ import { ASK_BACK_RULE } from "../lib/ask-back-rule"
 import { clipHistory, droppedUserTurns } from "../lib/history-clip"
 import { LARGE_TABLE_MARKER } from "../lib/spreadsheet-summary"
 import { detectForcedToolChoice } from "../lib/orchestrator/forced-tool"
-import { cutoffTable, findNganhInText, fixSwappedCutoffs, type CutoffHit } from "../lib/orchestrator/cutoff-table"
+import { cutoffTable, findNganhInText, fixSwappedCutoffs, stripDeanMonth, type CutoffHit } from "../lib/orchestrator/cutoff-table"
 
 const router = Router()
 
@@ -1620,6 +1620,9 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       const f = fixSwappedCutoffs(answer, cutoffHitsForFix)
       if (f.fixed) console.log(`[orchestrator] fixed ${f.fixed} swapped cutoff number(s)`)
       answer = f.text
+    }
+    if (answer && answer !== LEAK_REFUSAL && [...appRegistry.values()].some((e) => e.spec.name === "tra_cuu_thong_tin_tuyen_sinh")) {
+      answer = stripDeanMonth(answer)
     }
     const results = collectToolResults()
     const toolsUsed = Array.from(new Set(results.map((r) => r.alias)))

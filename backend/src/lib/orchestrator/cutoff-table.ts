@@ -181,3 +181,20 @@ export function fixSwappedCutoffs(answer: string, hits: CutoffHit[]): { text: st
   return { text, fixed }
 }
 
+
+/**
+ * Câu nói về Đề án / Kế hoạch tuyển sinh không gắn tháng: dữ liệu lộ trình còn dòng "Tháng 12/2026"
+ * nên mô hình hay viết "(dự kiến vào tháng 12/2026)". Chỉ dùng cho instance có công cụ tuyển sinh.
+ */
+const DEAN_MONTH_RE = /\s*\((?:dự kiến\s*)?(?:trong\s*|vào\s*)?(?:tháng\s*)?12\/2026\)|,?\s*(?:dự kiến\s*)?(?:trong|vào|sau)\s+tháng\s+12(?:\/2026)?/giu
+export function stripDeanMonth(answer: string): string {
+  return String(answer || "")
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=[.!?])\s+/)
+        .map((x) => (/Đề án|Kế hoạch tuyển sinh/i.test(x) ? x.replace(DEAN_MONTH_RE, "") : x))
+        .join(" "),
+    )
+    .join("\n")
+}
