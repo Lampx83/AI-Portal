@@ -81,7 +81,10 @@ function matchRows(rows: Row[], nganh: string[]): Row[] {
     if (r.code && codes.includes(r.code.toUpperCase())) return true
     const main = normVi(r.name.replace(/^\(\d+\)\s*/, "").split("/")[0])
     const major = normVi(r.major)
-    return wanted.some((w) => main === w || major === w || ` ${main} `.includes(` ${w} `))
+    // Khớp đúng tên ngành/chương trình, hoặc tên ngành bắt đầu bằng tên hỏi ("Logistics" → "Logistics và
+    // Quản lý chuỗi cung ứng"). Không khớp kiểu "chứa" để "Quản trị kinh doanh" không kéo theo
+    // "Quản trị Kinh doanh quốc tế" (ngành Kinh doanh quốc tế).
+    return wanted.some((w) => main === w || major === w || major.startsWith(`${w} `) || main.startsWith(`${w} va `))
   })
 }
 
