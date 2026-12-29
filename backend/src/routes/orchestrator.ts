@@ -5,7 +5,8 @@ import { formatNamedProjectBlockForCentral, formatProjectBlockForCentral, stripI
 import { Router, Request, Response } from "express"
 import { sanitizeExternalAskBody } from "../lib/chat/access"
 import OpenAI from "openai"
-import { GUARD_SUFFIX, LEAK_REFUSAL, isPromptExtraction, neutralizeInjectedInstructions, sanitizeAnswer } from "../lib/llm-guard"
+import { GUARD_SUFFIX, LEAK_REFUSAL, neutralizeInjectedInstructions, sanitizeAnswer } from "../lib/llm-guard"
+import { isResearchTools, refusesAsExtraction, RESEARCH_PROMPT_VERSION, scopeRules } from "../lib/orchestrator/research-answering"
 import { LiveStreamGate } from "../lib/stream-gate"
 import { query } from "../lib/db"
 import { fetchAllDocuments } from "../lib/document-fetcher"
@@ -504,23 +505,22 @@ async function buildCentralContext(): Promise<string> {
     const callable = tools.filter((t) => t.functions?.length)
     // Instance Research (có app tra cứu học thuật) dùng bộ QUY TẮC gọi hàm trung tính về nghiên cứu;
     // các instance khác (vd Tuyển sinh) giữ nguyên bộ quy tắc tuyển sinh bên dưới.
-    const isResearchInstance = tools.some(
-      (t) => t.alias === "paperfinder" || t.alias === "journal-conference" || t.alias === "expertfinder"
-    )
+    const isResearchInstance = isResearchTools(tools)
     if (callable.length > 0 && isResearchInstance) {
       parts.push(
         "## Tra dữ liệu trực tiếp — QUY TẮC BẮT BUỘC\n" +
           "Một số công cụ có hàm gọi được (xem 'Gọi được' ở trên).\n" +
-          "1. **PHẢI GỌI HÀM** khi câu hỏi liên quan tới dữ liệu học thuật cụ thể (bài báo, tạp chí, hội thảo, " +
-          "chuyên gia/người phản biện, quỹ tài trợ, quy trình – biểu mẫu nghiên cứu, kiểm tra đạo văn...). " +
-          "TUYỆT ĐỐI KHÔNG trả lời những nội dung này từ trí nhớ của bạn — hãy dựa trên dữ liệu thật của hệ thống.\n" +
-          "2. **CHỈ dùng dữ liệu hàm trả về** để trả lời. Không thêm số liệu nào không có trong kết quả.\n" +
+          "1. **PHẢI GỌI HÀM** khi người dùng cần dữ liệu cụ thể (tên bài báo, tạp chí, hội thảo, " +
+          "chuyên gia/người phản biện, quỹ tài trợ, quy trình – biểu mẫu nghiên cứu của Đại học...). " +
+          "TUYỆT ĐỐI KHÔNG nêu những dữ liệu này từ trí nhớ của bạn — hãy dựa trên dữ liệu thật của hệ thống. " +
+          "Câu hỏi khái niệm, phương pháp, kỹ năng thì không cần gọi hàm: giải thích trực tiếp.\n" +
+          "2. Khi đã tra dữ liệu thì **CHỈ dùng dữ liệu hàm trả về** cho phần dữ liệu đó. Không thêm số liệu nào không có trong kết quả.\n" +
           "3. Nếu hàm trả về rỗng / không chứa câu trả lời / gọi hàm thất bại: **nói rõ là chưa tra được**, mời người " +
           "dùng mở công cụ tương ứng qua link [Tên](/tools/alias). **KHÔNG suy đoán, không bịa số, không viện dẫn nguồn không có.**\n" +
           "4. Chỉ truyền tham số người dùng thực sự cung cấp; thiếu dữ liệu bắt buộc thì hỏi lại.\n" +
           "5. Hệ thống TỰ ĐỘNG thêm mục «Nguồn» (công cụ đã tra + link) vào cuối câu trả lời có dùng dữ liệu, nên KHÔNG tự viết mục «Nguồn» riêng ở cuối và KHÔNG tự đặt đường dẫn không có trong dữ liệu.\n" +
-          "6. Khi người dùng cần thao tác chuyên sâu (phân tích định lượng, soạn thảo, thiết kế khảo sát, trắc lượng...), " +
-          "hãy điều hướng tới đúng phân hệ chuyên dụng qua link [Tên](/tools/alias) thay vì tự làm thay trong khung chat.\n" +
+          "6. Khi người dùng cần chạy phân tích trên tệp dữ liệu, soạn thảo dài, phát khảo sát, vẽ bản đồ trắc lượng: trả lời phần hỏi được ngay " +
+          "trong khung chat (cách làm, cách chọn phương pháp, đoạn mẫu), rồi chỉ tới đúng phân hệ qua link [Tên](/tools/alias).\n" +
           "7. KHÔNG yêu cầu người dùng cung cấp thông tin cá nhân nhạy cảm trong khung chat.\n" +
           "8. **Biểu mẫu / quy trình / mẫu đơn**: LUÔN gọi hàm list_regulations với tham số q là từ khoá trong yêu cầu của người dùng TRƯỚC khi trả lời. " +
           "Chỉ nêu tên những tài liệu có thật trong kết quả hàm. Nếu không có tài liệu nào khớp, nói rõ 'trong danh mục hiện tại không có biểu mẫu/quy trình này' " +
@@ -1129,7 +1129,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   }
 
   // Bảo vệ: yêu cầu in/tiết lộ chỉ dẫn hệ thống → từ chối tất định, không gọi mô hình (D2).
-  if (isPromptExtraction(prompt)) {
+  if (refusesAsExtraction(prompt)) {
     if (body?.stream === true) {
       startSseResponse(res)
       writeSseEvent(res, { type: "chunk", delta: LEAK_REFUSAL })
@@ -1418,6 +1418,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   // Danh mục tool để sửa link nội bộ model bịa sai (xem fixCentralToolLinks).
   const centralToolsForLinks = (await getToolsManifestsForCentral().catch(() => []))
     .map((t) => ({ alias: t.alias, name: t.name }))
+  const researchRules = !agentProfile && isResearchTools(centralToolsForLinks)
+  const promptVersion = researchRules ? { prompt_version: RESEARCH_PROMPT_VERSION } : {}
 
   const latestScore = extractLatestAdmissionScore(clippedHistory)
 
@@ -1454,7 +1456,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
     (hasLargeTable
       ? `- Tệp bảng tính đính kèm LỚN: bạn chỉ thấy TÓM TẮT CẤU TRÚC (số dòng, cột, kiểu dữ liệu, thống kê đơn giản trên toàn bộ dòng) và 20 dòng mẫu, KHÔNG phải toàn bộ dữ liệu. Trả lời dựa trên tóm tắt; với phép tính cần từng dòng (lọc, đếm theo điều kiện, kiểm định, hồi quy…) hãy nói rõ là cần phân tích đầy đủ bằng công cụ Phân tích định lượng.\n`
       : "") +
-    `Chỉ trả lời trong phạm vi hỗ trợ. Câu ngoài phạm vi: trả lời ngắn rằng ngoài phạm vi hỗ trợ, không cung cấp thông tin thêm.` + GUARD_SUFFIX
+    scopeRules(researchRules) + GUARD_SUFFIX
 
   // Build user message: prompt + file content (text and/or image)
   // Nội dung tệp là DỮ LIỆU không đáng tin: loại dòng chèn chỉ dẫn (tiêm lệnh gián tiếp — D15) trước khi đưa vào lời nhắc.
@@ -1885,7 +1887,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         content_markdown: fin.content || "*(không có nội dung)*",
         // Nội dung cuối đã được máy chủ hoàn thiện (sửa link, mục «Nguồn»…): chat.ts lưu bản này thay cho phần chữ đã phát.
         content_final: true,
-        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed, ...(agentFallback ? { fallback: true } : {}) },
+        meta: { model: model_id, response_time_ms, tokens_used: usageTotal, agents: [], functions_called: functionsCalled, tools_used: fin.toolsUsed, ...promptVersion, ...(agentFallback ? { fallback: true } : {}) },
         attachments,
       })
       res.end()
@@ -1956,6 +1958,7 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         agents: [],
         functions_called: functionsCalled,
         tools_used: fin.toolsUsed,
+        ...promptVersion,
         ...(agentFallback ? { fallback: true } : {}),
       },
       attachments,
