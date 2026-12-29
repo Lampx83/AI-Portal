@@ -1755,8 +1755,8 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
   const EMPTY_TOOL_CHARS = 10_000
   const emptyFallbackText =
     answerLang === "en"
-      ? "Sorry, I could not compose an answer for this request (the lookup result may have been too long). Please try a shorter question, or use the paper search tool in the sidebar directly."
-      : "Xin lỗi, hệ thống chưa soạn được câu trả lời cho yêu cầu này (có thể do kết quả tra cứu quá dài). Bạn thử hỏi ngắn gọn hơn, hoặc dùng trực tiếp công cụ «Tra cứu bài báo» ở thanh bên."
+      ? "Sorry, I could not compose an answer for this request. Please ask again more briefly, or ask about one item at a time."
+      : "Xin lỗi, hệ thống chưa soạn được câu trả lời cho yêu cầu này. Bạn thử hỏi lại ngắn gọn hơn, hoặc hỏi từng ý một."
   const recoverEmptyAnswer = async (finishReason: string | null | undefined, usage: number): Promise<string> => {
     console.warn(`[orchestrator] empty answer after tool pass: finish_reason=${finishReason ?? "?"} tokens=${usage} messages=${messages.length}`)
     try {
@@ -1777,9 +1777,45 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         console.log(`[orchestrator] empty-answer retry ok (${cleaned.length} chars)`)
         return cleaned
       }
-      console.warn(`[orchestrator] empty-answer retry still empty: finish_reason=${retry.choices?.[0]?.finish_reason ?? "?"}`)
+      const retryToolCalls = (retry.choices?.[0]?.message as any)?.tool_calls?.length ?? 0
+      console.warn(`[orchestrator] empty-answer retry still empty: finish_reason=${retry.choices?.[0]?.finish_reason ?? "?"} raw_chars=${raw.length} tool_calls=${retryToolCalls}`)
     } catch (e: any) {
       console.warn("[orchestrator] empty-answer retry failed:", e?.message ?? e)
+    }
+    // Lần cuối: bỏ cấu trúc tool_call (mô hình có lúc muốn gọi tiếp hàm thay vì trả lời), đưa kết quả tra cứu thành văn bản thường.
+    try {
+      const sys = messages.find((m: any) => m?.role === "system")
+      const turns = messages.filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
+      const lastUser = [...turns].reverse().find((m: any) => m.role === "user")
+      const toolText = messages
+        .filter((m: any) => m?.role === "tool" && typeof m.content === "string")
+        .map((m: any) => m.content.slice(0, Math.floor(EMPTY_TOOL_CHARS / 2)))
+        .join("\n\n---\n\n")
+      const flat = [
+        ...(sys ? [sys] : []),
+        ...turns.filter((m: any) => m !== lastUser).slice(-4),
+        {
+          role: "user",
+          content:
+            (lastUser ? String((lastUser as any).content) : "") +
+            "\n\n[KẾT QUẢ TRA CỨU — dùng để trả lời, không gọi thêm hàm]\n" + toolText,
+        },
+      ]
+      const retry2 = await client.chat.completions.create({
+        model: calledModel,
+        messages: flat as any,
+        temperature: CENTRAL_TEMPERATURE,
+        ...llmExtraBody(cred),
+      } as any)
+      const raw2 = (retry2.choices?.[0]?.message?.content ?? "").trim()
+      const cleaned2 = sanitizeAnswer(raw2, typeof prompt === "string" ? prompt : "", baseSystemPrompt, CENTRAL_LEAK_MIN_WORDS)
+      if (cleaned2.trim()) {
+        console.log(`[orchestrator] empty-answer flat retry ok (${cleaned2.length} chars)`)
+        return cleaned2
+      }
+      console.warn(`[orchestrator] empty-answer flat retry still empty: finish_reason=${retry2.choices?.[0]?.finish_reason ?? "?"}`)
+    } catch (e: any) {
+      console.warn("[orchestrator] empty-answer flat retry failed:", e?.message ?? e)
     }
     return emptyFallbackText
   }
