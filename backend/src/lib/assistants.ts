@@ -374,6 +374,8 @@ export async function getAgentsForOrchestrator(): Promise<
     description: string
     supported_models?: SupportedModel[]
     routing_hint?: string
+    /** config_json.routing_default = true: nhận câu hỏi khi không trợ lý nào khác được chọn (Portal chuyên một việc). */
+    routing_default?: boolean
     sample_prompts?: string[]
   }>
 > {
@@ -386,7 +388,7 @@ export async function getAgentsForOrchestrator(): Promise<
   const configByAlias = new Map(withoutCentral.map((c) => [c.alias, c.configJson]))
   const assistants = await Promise.all(withoutCentral.map((c) => getAssistant(c)))
   const fromAssistants = assistants.map((a) => {
-    const cfg = configByAlias.get(a.alias) as { routing_hint?: string } | undefined
+    const cfg = configByAlias.get(a.alias) as { routing_hint?: string; routing_default?: unknown } | undefined
     const routingHint = typeof cfg?.routing_hint === "string" ? cfg.routing_hint : undefined
     return {
       alias: a.alias,
@@ -396,6 +398,7 @@ export async function getAgentsForOrchestrator(): Promise<
       description: String(a.description || a.name || a.alias).slice(0, 300),
       supported_models: a.supported_models ?? [],
       routing_hint: routingHint,
+      ...(cfg?.routing_default === true ? { routing_default: true } : {}),
       sample_prompts: a.sample_prompts ?? [],
     }
   })
