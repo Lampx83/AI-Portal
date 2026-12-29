@@ -324,8 +324,10 @@ const COURSE_LIST_INTENT = /(học (?:những |các )?(?:gì|môn)|môn học|h�
 function extractNganhFromPrompt(prompt: string): string[] {
   const text = String(prompt || "").trim()
   if (!text) return []
-  const TRIGGER = /(?:ngành|chuyên ngành|vào|đỗ|đậu|trúng tuyển vào|xét vào|học)\s+([\p{L}][\p{L}0-9 ]*)/giu
-  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu)\b.*$/iu
+  // "điểm chuẩn Marketing 2026…" (không có chữ "ngành") cũng nhận tên ngành; từ đứng sau mà là từ nối
+  // ("điểm chuẩn là gì", "điểm chuẩn các ngành") thì bị loại ở bộ lọc dưới.
+  const TRIGGER = /(?:ngành|chuyên ngành|vào|đỗ|đậu|trúng tuyển vào|xét vào|học|điểm chuẩn|điểm trúng tuyển)\s+([\p{L}][\p{L}0-9 ]*)/giu
+  const TAIL = /\s*(được|có|không|chưa|ạ|nhé|nhỉ|thì|hả|hay|năm nay|năm \d{4}|(?:19|20)\d{2}|điểm chuẩn|điểm trúng tuyển|điểm đầu vào|điểm sàn|bao nhiêu|là bao nhiêu|lấy bao nhiêu|của (?:neu|đhktqd|trường)|ở neu|tại neu)\b.*$/iu
   const out: string[] = []
   let m: RegExpExecArray | null
   while ((m = TRIGGER.exec(text)) !== null) {
@@ -336,7 +338,8 @@ function extractNganhFromPrompt(prompt: string): string[] {
     if (
       cand.length >= 2 &&
       !/^(ngành|trường|neu|điểm|em|tôi|mình|này|đó)$/i.test(cand) &&
-      !/^(nào|gì|mấy|bao nhiêu|nào đó|đâu|sao)$/i.test(cand)
+      !/^(nào|gì|mấy|bao nhiêu|nào đó|đâu|sao)$/i.test(cand) &&
+      !/^(?:là|các|những|mọi|tất cả|thế|như|năm|so|mỗi|trung bình|dự|tăng|giảm|cao|thấp|thường|có|được|và|hay|hoặc|với|cho|của|ở|tại)(?:\s|$)/iu.test(cand)
     ) {
       if (!out.some((x) => x.toLowerCase() === cand.toLowerCase())) out.push(cand)
     }
