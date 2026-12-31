@@ -1705,6 +1705,31 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       return null
     }
 
+    // Tra cứu thông tin tuyển sinh (quy chế, mùa 2027…). Dùng ở nhánh mặc định và nạp KÈM ở nhánh
+    // quy đổi / chương trình khi câu hỏi về điểm cộng, chỉ tiêu — hai công cụ kia chỉ có số năm 2026.
+    const GREETING_RE = /^(xin chào|chào|hello|hi\b|cảm ơn|cám ơn|thanks|ok\b|bạn là ai|bạn tên gì)/i
+    const mentions2027 = /\b2027\b|năm nay|năm tới|sắp tới|mùa tới/i.test(promptText)
+    const mentions2026 = /\b2026\b|năm ngoái|năm trước|năm rồi/i.test(promptText)
+    const injectInfoLookup = async (opts: { limit?: number; defaultSeason?: "2027" } = {}): Promise<boolean> => {
+      const f = findEntry("tra_cuu_thong_tin_tuyen_sinh")
+      if (!f || promptText.trim().length < 10 || GREETING_RE.test(promptText.trim())) return false
+      const note =
+        "HƯỚNG DẪN TRẢ LỜI: Dưới đây là kết quả tra cứu, có thể gồm mục KHÔNG liên quan. " +
+        "CHỈ dùng (các) mục trả lời ĐÚNG câu hỏi của thí sinh; BỎ QUA phần còn lại. Trả lời " +
+        "NGẮN GỌN, đi thẳng vào câu hỏi; KHÔNG thêm chiến lược đăng ký, mốc thời gian, hay " +
+        "thông tin ngoài điều được hỏi. Nếu không có mục nào trả lời đúng, nói thẳng là chưa có thông tin."
+      // Nhận mùa từ câu hỏi để kết quả mùa kia không chiếm chỗ; lấy 8 mục để ngành có nhiều mã
+      // (vd Kiểm toán: 734030, EP12, EP21, CLC3) không bị rơi mã. Không rõ / nhắc cả hai năm → không lọc.
+      const infoArgs: Record<string, unknown> = { q: lookupText, limit: opts.limit ?? 8 }
+      if (mentions2027 !== mentions2026) infoArgs.season = mentions2027 ? "2027" : "2026"
+      else if (opts.defaultSeason && !mentions2026) infoArgs.season = opts.defaultSeason
+      await injectForced(f.entry, f.key, infoArgs, note)
+      console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}" season=${infoArgs.season ?? "-"}`)
+      return true
+    }
+    const BONUS_INTENT = /(điểm cộng|cộng điểm|được cộng|cộng thêm|cộng bao nhiêu)/iu
+    const QUOTA_INTENT = /chỉ tiêu/iu
+
     const hoSoCreds = extractHoSoCreds(promptText)
     const quyDoiArgs = mentionsOtherScale ? extractQuyDoiArgs(promptText) : null
     const mbtiType = promptText.match(MBTI_RE)?.[1]?.toUpperCase()
@@ -1738,9 +1763,12 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
       const f = findEntry("quy_doi_diem")!
       const note =
         "KẾT QUẢ QUY ĐỔI ĐIỂM: Trả lời NGẮN GỌN điểm quy đổi cao nhất (trường 'best'/'diemXetTuyen'); " +
-        "nếu thí sinh hỏi đỗ ngành nào thì dùng 'nganhKhaNang'. Không liệt kê mọi bảng số."
+        "nếu thí sinh hỏi đỗ ngành nào thì dùng 'nganhKhaNang'. Không liệt kê mọi bảng số. " +
+        "Cách quy đổi và điểm chuẩn trong kết quả này theo NĂM 2026; nêu ra thì ghi rõ \"theo cách tính năm 2026\"."
       await injectForced(f.entry, f.key, quyDoiArgs, note)
       console.log(`[orchestrator] forced quy_doi ${JSON.stringify(quyDoiArgs)}`)
+      // Hỏi điểm cộng: công cụ quy đổi không trả lời được quy định điểm cộng (đổi theo năm) → nạp thêm quy chế.
+      if (BONUS_INTENT.test(promptText)) await injectInfoLookup({ limit: 6, defaultSeason: "2027" })
     } else if (forcedArgs && duBaoEntry) {
       const nganhArg = Array.isArray(forcedArgs.nganh) ? (forcedArgs.nganh as string[]) : []
       const table = cutoffTable(nganhArg, typeof forcedArgs.score === "number" ? forcedArgs.score : null)
@@ -1765,34 +1793,16 @@ router.post("/v1/ask", async (req: Request, res: Response) => {
         "kết quả; 'thieuNoiDung' nghĩa là chưa có mô tả chi tiết — nói thẳng, đừng lấy ngành khác thay. " +
         "Có 'danhSachHocPhan' thì kể học phần theo khối, chỉ dùng đúng tên trong danh sách. " +
         "'nhieuKetQua' thì hỏi lại thí sinh chọn chương trình nào. Chỉ tiêu trong kết quả này là chỉ tiêu " +
-        "NĂM 2026: chỉ nêu khi được hỏi và luôn ghi rõ \"năm 2026\" (chỉ tiêu 2027 chưa công bố)."
+        "NĂM 2026: chỉ nêu khi được hỏi và luôn ghi rõ \"năm 2026\". Chỉ tiêu 2027 (theo mã tuyển sinh) lấy " +
+        "từ kết quả tra cứu thông tin tuyển sinh mùa 2027 nếu có."
       await injectForced(f.entry, f.key, { nganh: target, ...(wantCourses ? { monHoc: true } : {}) }, note)
       console.log(`[orchestrator] forced program lookup nganh="${target}"`)
+      if (QUOTA_INTENT.test(promptText)) await injectInfoLookup({ limit: 6, defaultSeason: "2027" })
     } else {
       // MẶC ĐỊNH TÍCH CỰC: mọi câu hỏi thực chất (không phải chào hỏi) đều được nạp
       // sẵn kết quả tra cứu quy chế/thông tin — model 14b hay trả từ trí nhớ nếu
-      // không có dữ liệu trước mặt. Note ở dưới đã ghìm "chỉ dùng mục liên quan".
-      const GREETING_RE = /^(xin chào|chào|hello|hi\b|cảm ơn|cám ơn|thanks|ok\b|bạn là ai|bạn tên gì)/i
-      let infoKey = ""
-      let infoEntry: AppToolEntry | undefined
-      for (const [k, e] of appRegistry) {
-        if (e.spec.name === "tra_cuu_thong_tin_tuyen_sinh") { infoKey = k; infoEntry = e; break }
-      }
-      if (infoEntry && promptText.trim().length >= 10 && !GREETING_RE.test(promptText.trim())) {
-        const note =
-          "HƯỚNG DẪN TRẢ LỜI: Dưới đây là kết quả tra cứu, có thể gồm mục KHÔNG liên quan. " +
-          "CHỈ dùng (các) mục trả lời ĐÚNG câu hỏi của thí sinh; BỎ QUA phần còn lại. Trả lời " +
-          "NGẮN GỌN, đi thẳng vào câu hỏi; KHÔNG thêm chiến lược đăng ký, mốc thời gian, hay " +
-          "thông tin ngoài điều được hỏi. Nếu không có mục nào trả lời đúng, nói thẳng là chưa có thông tin."
-        // Nhận mùa từ câu hỏi để kết quả mùa kia không chiếm chỗ; lấy 8 mục để ngành có nhiều mã
-        // (vd Kiểm toán: 73403, EP12, EP21, CLC3) không bị rơi mã. Không rõ / nhắc cả hai năm → không lọc.
-        const mentions2027 = /\b2027\b|năm nay|năm tới|sắp tới|mùa tới/i.test(promptText)
-        const mentions2026 = /\b2026\b|năm ngoái|năm trước|năm rồi/i.test(promptText)
-        const infoArgs: Record<string, unknown> = { q: lookupText, limit: 8 }
-        if (mentions2027 !== mentions2026) infoArgs.season = mentions2027 ? "2027" : "2026"
-        await injectForced(infoEntry, infoKey, infoArgs, note)
-        console.log(`[orchestrator] forced info lookup q="${promptText.slice(0, 60)}" season=${infoArgs.season ?? "-"}`)
-      }
+      // không có dữ liệu trước mặt. Note trong injectInfoLookup ghìm "chỉ dùng mục liên quan".
+      await injectInfoLookup()
     }
   } catch (e: any) {
     console.warn("[orchestrator] forced call skipped:", e?.message ?? e)
